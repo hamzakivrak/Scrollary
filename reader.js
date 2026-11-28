@@ -702,6 +702,27 @@ function refreshRealLinks(art) {
     ['modalLinkExt', 'stickyOpenLink', 'aiResultLink'].forEach(id => { const a = $id(id); if (a) a.href = real; });
 }
 
+// Ekranı değiştirmeden haber metnini (paragraf listesi) getirir; kart arkasındaki özet / soru-cevap kullanır. Bulamazsa null.
+const _paraJobs = new Map();
+window.fetchArticleParas = function (art) {
+    if (!art || !art.link) return Promise.resolve(null);
+    const c = READER_CACHE.get(art.link);
+    if (c && c.paras) return Promise.resolve(c.paras);
+    if (_paraJobs.has(art.link)) return _paraJobs.get(art.link);
+    const job = (async () => {
+        if (art.content) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return fp; }
+        let url = art.link;
+        if (workerBase()) {
+            try { const w = await workerRead(url, art); if (w) { workerRemember(url, w); READER_CACHE.set(art.link, { paras: w.paras, via: 'hızlı sunucu' }); persistReaderCache(); return w.paras; } } catch (e) {}
+        }
+        if (/news\.google\.com/.test(url)) { const real = await resolveGoogleNewsUrl(url, art); if (!real) return null; url = real; }
+        try { const res = await extractArticle(url, art, false); READER_CACHE.set(art.link, res); persistReaderCache(); return res.paras; }
+        catch (e) { return null; }
+    })().finally(() => { setTimeout(() => _paraJobs.delete(art.link), 3000); });
+    _paraJobs.set(art.link, job);
+    return job;
+};
+
 async function loadReaderText(art, token, urlOverride, fresh) {
     const t = TRANSLATIONS[currentRegion];
     const box = $id('fullTextContainer');

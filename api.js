@@ -249,7 +249,7 @@ async function fetchAllRSS(isSilent = false, isAuto = false) {
         renderTimer = null;
         allArticles = interlaceArticles(allArticles).slice(0, MAX_ARTICLES);
         saveToLocalMemory();
-        if (window.scrollY < 100) handleSearch(true);
+        if (window.scrollY < 100 && !document.querySelector('.swipe-wrapper.flipped')) handleSearch(true);   // çevrilmiş kart (özet/soru-cevap) açıkken liste yeniden çizilmez
     };
 
     const worker = async () => {
@@ -283,7 +283,7 @@ async function fetchAllRSS(isSilent = false, isAuto = false) {
     if (fetchBtn) { fetchBtn.innerText = t.fetchBtnText; fetchBtn.style.opacity = '1'; }
     isFetchingRefresh = false;
     if (window.warmGoogleLinks) setTimeout(() => window.warmGoogleLinks(allArticles), 800);   // Google linkleri kullanıcı dokunmadan çözülsün
-    if (!isSilent) handleSearch(true);
+    if (!isSilent && !document.querySelector('.swipe-wrapper.flipped')) handleSearch(true);
 }
 
 // ---------- Otomatik yenileme: haberler kullanıcı beklemeden düşsün ----------

@@ -276,7 +276,7 @@ async function handleAIRequest() {
     
     if (currentArticleChatHistory.length > 0) return; 
 
-    await getAIResponseWithHistory("Bu haberi benim için özetle ve en önemli detayları maddeler halinde listele.");
+    await getAIResponseWithHistory("Bu haberi benim için özetle ve en önemli detayları maddeler halinde listele.", true);
 }
 
 async function handleNewChatMessage(inputId = 'aiChatInput') {
@@ -305,13 +305,29 @@ async function handleNewChatMessage(inputId = 'aiChatInput') {
     await getAIResponseWithHistory(userInput);
 }
 
-async function getAIResponseWithHistory(query) {
+// Yapay zeka kullanılamıyorsa (anahtar yok / kota dolu / hata) yerel yedek: özet için en önemli cümleler, soru için haberdeki ilgili cümleler
+function localFallbackHtml(query, isSummary, reason) {
+    const ctx = String(currentArticleContext || '').replace(/^TAM METİN ÇEKİLEMEDİ\. HABER ÖZETİ: /, '');
+    const hint = { title: (document.getElementById('modalTitle') || {}).textContent || '', description: '' };
+    if (isSummary && window.localSummaryHtml) {
+        return window.localSummaryHtml(ctx, hint, reason ? 'Yapay zeka şu an kullanılamadı (' + reason + '); haberdeki en önemli cümleler seçildi.' : 'Yapay zeka anahtarı tanımlı değil; haberdeki en önemli cümleler seçildi.');
+    }
+    const ans = window.localAnswer ? window.localAnswer(query, ctx) : '';
+    const note = reason ? 'Yapay zeka şu an kullanılamadı (' + reason + ').' : 'Yapay zeka anahtarı tanımlı değil.';
+    return ans ? '<p>' + escapeHtml(ans) + '</p><p style="opacity:.65;font-size:.8rem;">' + escapeHtml(note) + ' Haberdeki en ilgili cümleler gösterildi.</p>'
+               : '<p>Haberde bu soruyla eşleşen bir cümle bulamadım.</p><p style="opacity:.65;font-size:.8rem;">' + escapeHtml(note) + '</p>';
+}
+
+async function getAIResponseWithHistory(query, isSummary = false) {
     const historyDiv = document.getElementById('aiChatHistory');
     const sendBtn = document.getElementById('aiChatSendBtn');
     
     const apiKeys = allAIKeys();
     if (apiKeys.length === 0) {
-        historyDiv.insertAdjacentHTML('beforeend', `<div class="ai-msg assistant" style="background: var(--danger);">⚠️ API anahtarı eksik. Ayarlardan Groq API anahtarı ekleyin.</div>`);
+        historyDiv.insertAdjacentHTML('beforeend', `<div class="ai-msg assistant">${localFallbackHtml(query, isSummary, '')}</div>`);
+        currentArticleChatHistory.push({ role: "user", content: query });
+        currentArticleChatHistory.push({ role: "assistant", content: "(yerel yanıt)" });
+        historyDiv.scrollTop = historyDiv.scrollHeight;
         return;
     }
 
@@ -344,7 +360,8 @@ async function getAIResponseWithHistory(query) {
         currentArticleChatHistory.push({ role: "user", content: query });
         currentArticleChatHistory.push({ role: "assistant", content: cleanHtml });
     } catch (err) {
-        loadingDiv.innerText = "⚠️ " + err.message;
+        loadingDiv.remove();
+        historyDiv.insertAdjacentHTML('beforeend', `<div class="ai-msg assistant">${localFallbackHtml(query, isSummary, String(err.message || err).slice(0, 70))}</div>`);
     }
     if(sendBtn) { sendBtn.disabled = false; sendBtn.innerText = "Gönder"; }
     historyDiv.scrollTop = historyDiv.scrollHeight;

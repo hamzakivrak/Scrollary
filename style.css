@@ -901,3 +901,36 @@ body.lite-fx:not(.tv-mode) .modal-content { animation: none !important; }
 .ws-win { display: flex; gap: 6px; flex-wrap: wrap; }
 .ws-win button { padding: 5px 11px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: var(--text-muted); font-weight: 700; font-size: .78rem; cursor: pointer; }
 .ws-win button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ---- Kartı çevir: arka yüz (kartcevir.js) ---- */
+.card-back { display: none; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; width: 100%; position: relative; z-index: 2;
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.14); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); user-select: text; -webkit-user-select: text; cursor: default; }
+.swipe-wrapper.flipped .news-card { display: none; }
+.swipe-wrapper.flipped .card-back { display: flex; }
+.card-back.cb-anim { animation: cbFlipIn .35s ease both; transform-origin: center; }
+@keyframes cbFlipIn { from { opacity: 0; transform: perspective(900px) rotateY(80deg); } to { opacity: 1; transform: perspective(900px) rotateY(0); } }
+body.lite-fx .card-back.cb-anim { animation: cbFade .18s ease both; }
+@keyframes cbFade { from { opacity: 0; } to { opacity: 1; } }
+.cb-head { display: flex; align-items: flex-start; gap: 10px; }
+.cb-title { flex: 1; font-weight: 800; font-size: .95rem; line-height: 1.3; color: var(--text-main); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cb-x { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.1); color: var(--text-main); cursor: pointer; font-size: .9rem; }
+.cb-sum { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 10px 12px; }
+.cb-label { font-size: .75rem; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+.cb-p, .cb-list { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--text-main); }
+.cb-list { padding-left: 18px; } .cb-list li { margin-bottom: 5px; }
+.cb-note { margin-top: 8px; font-size: .74rem; color: var(--text-muted); }
+.cb-chat { display: flex; flex-direction: column; gap: 6px; }
+.cb-chat:empty { display: none; }
+.cb-msg { max-width: 92%; padding: 8px 11px; border-radius: 12px; font-size: .86rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.cb-msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.cb-msg.bot { align-self: flex-start; background: rgba(255,255,255,0.09); color: var(--text-main); }
+.cb-ask { display: flex; gap: 8px; }
+.cb-ask input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.25); color: var(--text-main); font-size: .9rem; outline: none; }
+.cb-ask input:focus { border-color: var(--accent); }
+.cb-send { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+.cb-send:disabled { opacity: .5; }
+.cb-actions { display: flex; gap: 8px; }
+.cb-actions button { flex: 1; padding: 10px 8px; border-radius: 12px; border: 0; font-weight: 700; font-size: .85rem; cursor: pointer; }
+.cb-open { background: var(--primary); color: #fff; }
+.cb-flip { background: rgba(255,255,255,0.1); color: var(--text-main); }
+body.shorts-mode .card-back { height: 100%; overflow-y: auto; border-radius: 0; }

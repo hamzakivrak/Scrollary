@@ -711,11 +711,11 @@ function renderNextBatch(forceClear = false) {
         card.onclick = (e) => {
             if (e.target.tagName === 'A' || e.target.closest('.source-badge')) return;
             const single = getTapAction('single'), dbl = getTapAction('double');
-            if (dbl === 'off') { runTapAction(art, single); return; }   // çift dokunuş kapalıysa bekleme yok
+            if (dbl === 'off') { runTapAction(art, single, wrapper); return; }   // çift dokunuş kapalıysa bekleme yok
             const now = Date.now();
-            if (now - lastTap < 350) { clearTimeout(tapTimer); lastTap = 0; runTapAction(art, dbl); return; }
+            if (now - lastTap < 350) { clearTimeout(tapTimer); lastTap = 0; runTapAction(art, dbl, wrapper); return; }
             lastTap = now;
-            tapTimer = setTimeout(() => { lastTap = 0; runTapAction(art, single); }, 300);
+            tapTimer = setTimeout(() => { lastTap = 0; runTapAction(art, single, wrapper); }, 300);
         };
         const gh = wrapper.querySelector('.gn-hint'); if (gh) gh.textContent = gnHintText();
         grid.appendChild(wrapper);
@@ -736,7 +736,10 @@ if (!localStorage.getItem('tapMigrated_v36')) {            // bir kerelik: tek d
 }
 function getTapAction(kind) {
     const v = localStorage.getItem('tapAction_' + kind);
-    return ['last', 'reader', 'embedded', 'browser', 'off'].includes(v) && !(kind === 'single' && v === 'off') ? v : TAP_DEFAULTS[kind];
+    return ['last', 'reader', 'embedded', 'browser', 'flip', 'off'].includes(v) && !(kind === 'single' && v === 'off') ? v : TAP_DEFAULTS[kind];
+}
+if (!window.IS_TV && !localStorage.getItem('tapMigrated_flip1')) {   // bir kerelik: tek dokunuş = kartı çevir (özet), çift dokunuş = son kullanılan mod
+    localStorage.setItem('tapAction_single', 'flip'); localStorage.setItem('tapAction_double', 'last'); localStorage.setItem('tapMigrated_flip1', '1');
 }
 // Google linkine dayanan kartlarda, ayarlardaki 'orijinal haber' (tarayıcıda aç) dokunuş sayısını ipucu olarak göster
 function gnHintText() {
@@ -750,7 +753,11 @@ window.setTapAction = function (kind, value) {
     refreshGnHints();
     showToastGlobal('✔️ Kaydedildi', 1500);
 };
-function runTapAction(art, mode) {
+function runTapAction(art, mode, wrapper) {
+    if (mode === 'flip') {                  // kartı çevir: özet + soru-cevap (kartcevir.js); okundu işaretlenmez, liste yeniden çizilmez
+        if (window.cardFlipToggle && wrapper) { cardFlipToggle(wrapper, art); return; }
+        mode = 'last';
+    }
     markAsRead(art.link);
     if (mode === 'browser') { window.open(realLinkOf(art), '_blank', 'noopener'); return; }
     const last = (window.getLastMode && getLastMode()) || 'reader';
