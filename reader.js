@@ -299,7 +299,7 @@ async function resolveGoogleNewsUrlRaw(link, art, id) {
 
     // 1) İsteğe bağlı: window.GN_RESOLVER_URL = 'https://senin-worker.workers.dev/?url=' (config.js'e eklenir)
     const resolverBase = workerBase() ? workerBase() + '/resolve?url=' : window.GN_RESOLVER_URL;
-    if (resolverBase) tasks.push(tracedTask('worker', 0, async () => {
+    if (resolverBase && !(window.__gnWorkerBad && Date.now() - window.__gnWorkerBad < 120000)) tasks.push(tracedTask('worker', 0, async () => {   // worker az önce Google imzasını alamadıysa aynı isteği tekrarlama
         const res = await fetchWithTimeout(resolverBase + encodeURIComponent(gUrl), 12000);
         if (!res.ok) throw new Error('http');
         const j = await res.json();
@@ -362,7 +362,7 @@ async function resolveGoogleNewsUrlRaw(link, art, id) {
     // 5) Son çare: başlık + yayıncı adıyla arama motorunda gerçek haberi bul (RSS eşleşmesine zaman tanı)
     if (art) tasks.push(tracedTask('arama(ddg/bing)', artDomain(art) ? 1500 : 0, () => searchPublisherUrl(art)));
 
-    try { return gnRemember(id, await Promise.race([raceStaggered(tasks), new Promise((_, rej) => setTimeout(() => rej(new Error('zaman aşımı (10 sn)')), 10000))])); }
+    try { return gnRemember(id, await Promise.race([raceStaggered(tasks), new Promise((_, rej) => setTimeout(() => rej(new Error('zaman aşımı (14 sn)')), 14000))])); }
     catch (e) { console.warn('[GN çözümü başarısız]', e); return null; }
 }
 
@@ -544,9 +544,9 @@ async function workerRead(url, hint) {
     const base = workerBase();
     if (!base) return null;
     let res;
-    try { res = await fetchWithTimeout(`${base}/read?url=${encodeURIComponent(url)}`, 14000); }
+    try { res = await fetchWithTimeout(`${base}/read?url=${encodeURIComponent(url)}`, 22000); }
     catch (e) { rtrace('worker /read: ulaşılamadı/zaman aşımı (' + ((e && e.message) || e) + ')'); return null; }
-    if (!res.ok) { let b = ''; try { b = (await res.text()).replace(/\s+/g, ' ').slice(0, 90); } catch (e) {} rtrace('worker /read: http ' + res.status + ' ' + b); return null; }
+    if (!res.ok) { let b = ''; try { b = (await res.text()).replace(/\s+/g, ' ').slice(0, 90); } catch (e) {} rtrace('worker /read: http ' + res.status + ' ' + b); if (/imza al/.test(b)) window.__gnWorkerBad = Date.now(); return null; }
     const j = await res.json();
     if (!j || !Array.isArray(j.paras)) { rtrace('worker /read: geçersiz yanıt'); return null; }
     const paras = finalizeParas(j.paras, hint);
@@ -740,7 +740,7 @@ function renderFailUI(art, url) {
                 </div>
             </details>
         </div>
-        <details class="reader-trace"><summary>Ayrıntı (hangi yol neden başarısız)</summary><pre style="white-space:pre-wrap;font-size:.72rem;opacity:.8;margin:6px 0 0;">${escapeHtml(READER_TRACE.filter((l, i, a) => a.findIndex(m => m.slice(9) === l.slice(9)) === i).slice(0, 30).join('\n') || 'kayıt yok')}</pre></details>
+        <details class="reader-trace"><summary>Ayrıntı (hangi yol neden başarısız)</summary><pre style="white-space:pre-wrap;font-size:.72rem;opacity:.8;margin:6px 0 0;">${escapeHtml(READER_TRACE.concat(GN_TRACE.map(x => '  [google] +' + (x.at / 1000).toFixed(1) + 's ' + x.step + ': ' + x.status + (x.extra ? ' | ' + x.extra : ''))).filter((l, i, a) => a.findIndex(m => m.slice(9) === l.slice(9)) === i).slice(0, 45).join('\n') || 'kayıt yok')}</pre></details>
         <div class="reader-fallback-desc"><strong>Özet:</strong><br>${escapeHtml(art.description)}</div>`;
     if (typeof resetArticleChat === 'function') resetArticleChat('Bu haberin sadece özeti mevcut:\n' + art.description, art.description);
     const token = readerToken;

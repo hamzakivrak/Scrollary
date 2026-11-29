@@ -122,8 +122,15 @@ async function resolveGnews(link) {
 
   let sg, ts, cookie, notes = [];
   // Üç çerez varyantı aynı anda denenir (her biri 4,5 sn ile sınırlı); ilk imza veren kazanır
-  const tryCookie = async (c) => {
-    const r = await fetch(`https://news.google.com/rss/articles/${id}?hl=en-US&gl=US&ceid=US:en`, { headers: gnHeaders(c), redirect: 'follow', signal: AbortSignal.timeout(4500) });
+  // Google bazı Cloudflare çıkışlarına yavaş yanıt verir (4,5 sn yetmiyordu): süre 9 sn; farklı adres biçimleri de aynı anda denenir
+  const variants = [
+    [GN_COOKIES[0], `https://news.google.com/rss/articles/${id}?hl=tr&gl=TR&ceid=TR:tr`],
+    [GN_COOKIES[1], `https://news.google.com/rss/articles/${id}?hl=en-US&gl=US&ceid=US:en`],
+    [GN_COOKIES[2], `https://news.google.com/articles/${id}?hl=tr&gl=TR&ceid=TR:tr`],
+    [GN_COOKIES[0], `https://news.google.com/read/${id}?hl=en-US&gl=US&ceid=US:en`],
+  ];
+  const tryCookie = async ([c, u]) => {
+    const r = await fetch(u, { headers: gnHeaders(c), redirect: 'follow', signal: AbortSignal.timeout(9000) });
     const html = await r.text();
     if (/consent\.google\.com/.test(r.url)) throw new Error('onay duvarı');
     if (r.status === 429) throw new Error('429 sınır');
@@ -132,7 +139,7 @@ async function resolveGnews(link) {
     if (!s || !t) throw new Error('imza yok (' + r.status + ')');
     return { s, t, c };
   };
-  try { const got = await Promise.any(GN_COOKIES.map(tryCookie)); sg = got.s; ts = got.t; cookie = got.c; }
+  try { const got = await Promise.any(variants.map(tryCookie)); sg = got.s; ts = got.t; cookie = got.c; }
   catch (e) { notes = ((e && e.errors) || [e]).map((x) => (x && x.message) || String(x)); }
   if (!sg || !ts) throw new Error('imza alınamadı: ' + [...new Set(notes)].join(', '));
 
@@ -142,7 +149,7 @@ async function resolveGnews(link) {
     method: 'POST',
     headers: { ...gnHeaders(cookie), 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
     body,
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(8000),
   });
   if (!r2.ok) throw new Error('batchexecute ' + r2.status);
   const real = parseGnBatch(await r2.text());
