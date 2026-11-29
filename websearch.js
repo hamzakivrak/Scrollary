@@ -72,7 +72,7 @@
     }
 
     // Sorgu ana dilde yazıldıysa, seçili haber dilinin (bölge) diline çevir: Google/Bing o dildeki haberleri bulur
-    let wsTrQ = '', wsNoTr = false;
+    let wsTrQ = '', wsNoTr = false, wsTrFail = false;
     async function queryForRegion(q) {
         wsTrQ = '';
         if (wsNoTr || typeof getTranslation !== 'function') return q;
@@ -80,10 +80,14 @@
         if (!rc) return q;
         const qLang = (window.detectLang && window.detectLang(q)) || (window.nativeLang ? window.nativeLang() : '');
         if (!qLang || qLang === rc) return q;
-        try {
-            const r = await getTranslation(q, rc);
-            if (r && !r.startsWith('⚠️') && r.trim().toLowerCase() !== q.toLowerCase() && r.length < 160) { wsTrQ = r.trim(); return wsTrQ; }
-        } catch (e) {}
+        wsTrFail = false;
+        for (let i = 0; i < 2; i++) {                          // ücretsiz çeviri bazen ilk denemede düşer: bir kez daha dene
+            try {
+                const r = await getTranslation(q, rc);
+                if (r && !r.startsWith('⚠️')) { if (r.trim().toLowerCase() !== q.toLowerCase() && r.length < 160) { wsTrQ = r.trim(); return wsTrQ; } return q; }
+            } catch (e) {}
+        }
+        wsTrFail = true;
         return q;
     }
     window.wsToggleTranslate = function (e) {
@@ -146,7 +150,7 @@
         const b = ensureBar(); if (!b) return;
         const info = wsLoading ? '⏳ Web\'de aranıyor…' : `${window.wsArticles.length} sonuç`;
         b.innerHTML =
-            `<div class="ws-top"><div class="ws-info"><b>🌐 “${esc(wsQuery)}”${wsTrQ ? ' → “' + esc(wsTrQ) + '” (' + esc(String(currentRegion)) + ')' : ''}</b><span>${info} • ${winLabel(wsWin)}${(wsTrQ || wsNoTr) ? ` • <a href="#" onclick="wsToggleTranslate(event);return false;" style="color:var(--accent);">${wsNoTr ? 'haber diline çevirerek ara' : 'çevirmeden ara'}</a>` : ''}</span></div>` +
+            `<div class="ws-top"><div class="ws-info"><b>🌐 “${esc(wsQuery)}”${wsTrQ ? ' → “' + esc(wsTrQ) + '” (' + esc(String(currentRegion)) + ')' : ''}</b><span>${info} • ${winLabel(wsWin)}${wsTrFail ? ' • ⚠️ sorgu çevrilemedi, yazdığın gibi arandı' : ''}${(wsTrQ || wsNoTr) ? ` • <a href="#" onclick="wsToggleTranslate(event);return false;" style="color:var(--accent);">${wsNoTr ? 'haber diline çevirerek ara' : 'çevirmeden ara'}</a>` : ''}</span></div>` +
             `<button class="ws-back" onclick="wsExit(event)">✕ Akışa dön</button></div>` +
             `<div class="ws-win">${WINS.map(([k, n]) => `<button class="${k === wsWin ? 'on' : ''}" onclick="wsSetWindow('${k}')">${n}</button>`).join('')}</div>`;
         b.style.display = 'flex';

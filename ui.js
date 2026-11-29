@@ -365,17 +365,19 @@ function uniqueFeedName(name) {
     return n;
 }
 
+// Haber dili (bölge) -> Google/Bing yerel ayarı. Ülke kodu dille aynı olmak zorunda değil (AR → Arjantin olurdu, HI geçersizdi).
+const REGION_LOCALE = { TR: ['tr', 'TR'], EN: ['en-US', 'US'], ES: ['es', 'ES'], DE: ['de', 'DE'], FR: ['fr', 'FR'], RU: ['ru', 'RU'], AR: ['ar', 'SA'], HI: ['hi', 'IN'] };
+function regionLocale() {
+    const r = REGION_LOCALE[currentRegion];
+    return r ? { hl: r[0], gl: r[1] } : { hl: currentRegion.toLowerCase(), gl: currentRegion.toUpperCase() };
+}
 function googleNewsFeedUrl(q) {
-    let hl = currentRegion.toLowerCase(), gl = currentRegion.toUpperCase();
-    if (currentRegion === 'EN') { hl = 'en-US'; gl = 'US'; }
-    else if (currentRegion === 'ES') { hl = 'es'; gl = 'ES'; }
+    const { hl, gl } = regionLocale();
     return `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl.split('-')[0]}`;
 }
 
 function searchLocale() {
-    let hl = currentRegion.toLowerCase(), gl = currentRegion.toUpperCase();
-    if (currentRegion === 'EN') { hl = 'en-US'; gl = 'US'; }
-    else if (currentRegion === 'ES') { hl = 'es'; gl = 'ES'; }
+    const { hl, gl } = regionLocale();
     return { hl, gl, kl: gl.toLowerCase() + '-' + hl.split('-')[0] };
 }
 function bingNewsFeedUrl(q) { const l = searchLocale(); return `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&qft=sortbydate%3D%221%22&setlang=${l.hl}&cc=${l.gl}`; }
