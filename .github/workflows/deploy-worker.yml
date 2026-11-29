@@ -31,9 +31,25 @@ jobs:
           curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/workers/scripts" | python3 -c "import sys,json; j=json.load(sys.stdin); print('başarılı:', j.get('success'), '| hata:', j.get('errors')); print('Worker adları:', [x.get('id') for x in (j.get('result') or [])])"
           echo "--- hesaplar ---"
           curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/accounts | python3 -c "import sys,json; j=json.load(sys.stdin); print('başarılı:', j.get('success'), '| hata:', j.get('errors')); print('hesap adları:', [x.get('name') for x in (j.get('result') or [])], '| kimlik uyuyor mu:', any(x.get('id')==__import__('os').environ['CF_ACC'] for x in (j.get('result') or [])))"
-      - uses: cloudflare/wrangler-action@v3
+      - id: wr
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
         with:
           wranglerVersion: "4"
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+      # Wrangler "No access to the specified service" derse: aynı token ile Cloudflare API'sine doğrudan yükle
+      - name: Yedek yol - API ile doğrudan yükle
+        if: steps.wr.outcome == 'failure'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cp scrollary-worker.js worker.js
+          curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$CF_ACC/workers/scripts/scrollary" \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            -F 'metadata={"main_module":"worker.js","compatibility_date":"2025-01-01","keep_bindings":["plain_text","secret_text","kv_namespace"]};type=application/json' \
+            -F 'worker.js=@worker.js;type=application/javascript+module;filename=worker.js' \
+            | tee out.json | python3 -c "import sys,json; j=json.load(sys.stdin); print('başarılı:', j.get('success')); print('hata:', j.get('errors')); print('mesaj:', j.get('messages'))"
+          python3 -c "import json,sys; sys.exit(0 if json.load(open('out.json')).get('success') else 1)"
