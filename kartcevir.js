@@ -48,7 +48,28 @@
         flipBack.onclick = e => { e.stopPropagation(); unflip(wrapper); };
         act.appendChild(open); act.appendChild(flipBack);
         back.appendChild(head); back.appendChild(sum); back.appendChild(chat); back.appendChild(ask); back.appendChild(act);
-        back.addEventListener('click', e => e.stopPropagation());
+        // Arka yüzde boş alana/özete/başlığa: tek dokunuş = kartı geri çevir, çift dokunuş = haberi aç (ayardaki çift dokunuş modu).
+        // Soru-cevap alanı, giriş kutusu ve düğmeler hariçtir; metin seçerken ve kaydırırken tetiklenmez.
+        let lastTap = 0, tapTimer = null;
+        back.addEventListener('click', e => {
+            e.stopPropagation();
+            if (e.target.closest('input,button,a,.cb-chat,.cb-ask')) return;
+            const now = Date.now();
+            const isDbl = now - lastTap < 350;   // çift dokunuş kelime seçer; seçim yalnızca tekil dokunuşta engel sayılır
+            const sel = window.getSelection ? String(window.getSelection()) : '';
+            if (!isDbl && sel && sel.length > 0) return;
+            clearTimeout(tapTimer);
+            if (isDbl) {
+                try { window.getSelection().removeAllRanges(); } catch (x) {}
+                lastTap = 0;
+                let m = typeof getTapAction === 'function' ? getTapAction('double') : 'last';
+                if (m === 'flip' || m === 'off') m = 'last';
+                if (typeof runTapAction === 'function') runTapAction(art, m);
+                return;
+            }
+            lastTap = now;
+            tapTimer = setTimeout(() => { lastTap = 0; unflip(wrapper); }, 300);
+        });
 
         // Haber metni: bir kez çekilir, özet ve sorular paylaşır (en fazla 15 sn; olmazsa RSS özeti)
         const getText = () => {

@@ -550,8 +550,22 @@ const HTML_ROUTES = [
     { delay: 600,  via: 'corsproxy',  url: u => `https://corsproxy.io/?url=${encodeURIComponent(u)}` },
     { delay: 1200, via: 'jina-html',  url: u => 'https://r.jina.ai/' + u, headers: { 'X-Return-Format': 'html' } },   // gerçek tarayıcıyla çeker: bot korumalı sitelerde işe yarar
     { delay: 1800, via: 'allorigins2',url: u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, json: true },
-    { delay: 2600, via: 'codetabs',   url: u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}` }
+    { delay: 2600, via: 'codetabs',   url: u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}` },
+    { delay: 3400, via: 'gçeviri-cors', url: u => `https://corsproxy.io/?url=${encodeURIComponent(translateGoogUrl(u))}` },
+    { delay: 4000, via: 'gçeviri-ao',   url: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(translateGoogUrl(u))}` }
 ];
+
+// Hangi yolun neden başarısız olduğu (okuma ekranındaki "Ayrıntı" bölümünde görünür)
+const READER_TRACE = [];
+function rtrace(s) { READER_TRACE.push(new Date().toLocaleTimeString().slice(0, 8) + ' ' + s); if (READER_TRACE.length > 40) READER_TRACE.shift(); }
+// Google Çeviri vekil adresi: sayfa Google sunucuları üzerinden çekilir (bot korumalı bazı sitelerde işe yarar)
+function translateGoogUrl(u) {
+    try {
+        const x = new URL(u);
+        const host = x.hostname.replace(/-/g, '--').replace(/\./g, '-') + '.translate.goog';
+        return 'https://' + host + x.pathname + (x.search ? x.search + '&' : '?') + '_x_tr_sl=auto&_x_tr_tl=tr&_x_tr_hl=tr';
+    } catch (e) { return u; }
+}
 
 async function fetchViaRoute(route, url, timeout = 11000) {
     const res = await fetchWithTimeout(route.url(url), timeout, route.headers ? { headers: route.headers } : {});
@@ -576,7 +590,9 @@ async function fetchHtmlRace(url) {
     return raceStaggered(routesFor().map(r => ({
         delay: r.delay,
         run: async () => {
-            const html = await fetchViaRoute(r, url);
+            let html;
+            try { html = await fetchViaRoute(r, url); }
+            catch (e) { rtrace(r.via + ': ' + (e && e.message ? e.message : 'hata')); throw e; }
             if (!won) { won = true; try { localStorage.setItem('bestRoute', r.via); } catch (e) {} }
             return html;
         }
@@ -612,27 +628,39 @@ async function extractArticle(url, hint, fresh) {
     const accept = (paras, via) => {
         const len = paras.join(' ').length;
         if (paras.length >= 1 && len >= 150 && (!shortBest || len > shortBest.paras.join(' ').length)) shortBest = { paras, via };
-        if (paras.length < 2 || len < 350) throw new Error('kısa');
+        if (paras.length < 2 || len < 350) throw new Error('kısa (' + len + ' karakter, ' + paras.length + ' paragraf)');
         return { paras, via };
     };
-    const page = { delay: 0, run: async () => accept(extractFromHtml(await getHtmlShared(url, fresh), hint), 'sayfa') };
+    let finished = false;
+    const traced = (name, fn) => async () => { try { return await fn(); } catch (e) { rtrace(name + ': ' + (e && e.message ? e.message : 'hata')); throw e; } };
+    const page = { delay: 0, run: traced('sayfa', async () => accept(extractFromHtml(await getHtmlShared(url, fresh), hint), 'sayfa')) };
+    // İlk inen sayfa işe yaramazsa (engel sayfası/eksik içerik) diğer yollardan inenleri de dene: her yol kendi HTML'ini ayrı çıkarır
+    const extra = routesFor().filter(r => r.delay >= 600).map(r => ({
+        delay: 2500 + r.delay,
+        run: traced('yol ' + r.via, async () => {
+            if (finished) throw new Error('iptal');
+            return accept(extractFromHtml(await fetchViaRoute(r, url), hint), 'sayfa (' + r.via + ')');
+        })
+    }));
     const jina = {
         delay: 1200,
         run: async () => {
             const res = await fetchWithTimeout('https://r.jina.ai/' + url, 14000, { headers: { Accept: 'application/json' } });
-            if (!res.ok) throw new Error('jina');
+            if (!res.ok) throw new Error('http ' + res.status);
             const j = await res.json();
-            if (!j || !j.data || !j.data.content) throw new Error('jina boş');
+            if (!j || !j.data || !j.data.content) throw new Error('boş yanıt');
             return accept(cleanMarkdown(j.data.content, hint), 'jina');
         }
     };
-    try { return await raceStaggered([page, jina]); }
+    jina.run = traced('jina', jina.run);
+    try { const r = await raceStaggered([page, jina, ...extra]); finished = true; return r; }
     catch (e) {
         if (shortBest) {
             const hs = hintWords(hint), txt = shortBest.paras.join(' ').toLocaleLowerCase('tr');
             let hit = 0; hs.forEach(w => { if (txt.includes(w)) hit++; });
             if (!hs.size || hit >= Math.min(2, hs.size)) return { paras: shortBest.paras, via: shortBest.via + ' • kısa haber' };
         }
+        finished = true;
         throw e;
     }
 }
@@ -684,6 +712,7 @@ function renderFailUI(art, url) {
                 </div>
             </details>
         </div>
+        <details class="reader-trace"><summary>Ayrıntı (hangi yol neden başarısız)</summary><pre style="white-space:pre-wrap;font-size:.72rem;opacity:.8;margin:6px 0 0;">${escapeHtml(READER_TRACE.slice(-14).join('\n') || 'kayıt yok')}</pre></details>
         <div class="reader-fallback-desc"><strong>Özet:</strong><br>${escapeHtml(art.description)}</div>`;
     if (typeof resetArticleChat === 'function') resetArticleChat('Bu haberin sadece özeti mevcut:\n' + art.description, art.description);
     const token = readerToken;
@@ -732,7 +761,9 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     if (art.content && !urlOverride) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return renderReaderText(fp, art, 'yayıncı feed'); }
 
     box.innerHTML = skeletonHtml(t.extracting);
+    READER_TRACE.length = 0;
     let url = urlOverride || art.link;
+    rtrace('açılıyor: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
     if (workerBase() && !urlOverride) {                       // hızlı yol: çöz + indir + ayıkla tek istekte
         try {
             const w = await workerRead(url, art);

@@ -904,7 +904,8 @@ body.lite-fx:not(.tv-mode) .modal-content { animation: none !important; }
 
 /* ---- Kartı çevir: arka yüz (kartcevir.js) ---- */
 .card-back { display: none; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; width: 100%; position: relative; z-index: 2;
-    background: var(--surface); border: 1px solid rgba(255,255,255,0.14); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); user-select: text; -webkit-user-select: text; cursor: default; }
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.14); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); user-select: text; -webkit-user-select: text; cursor: pointer; }
+.cb-chat, .cb-ask, .cb-msg { cursor: auto; }
 .swipe-wrapper.flipped .news-card { display: none; }
 .swipe-wrapper.flipped .card-back { display: flex; }
 .card-back.cb-anim { animation: cbFlipIn .35s ease both; transform-origin: center; }
