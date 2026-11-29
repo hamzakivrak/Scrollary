@@ -496,7 +496,12 @@ function extractFromHtml(html, hint) {
     }
     if (best.join('').length >= 350) return best;
 
-    // 3) Son çare: sayfadaki tüm paragraflar (eski davranış)
+    // 3) <p> kullanmayan siteler (MSN, bazı SPA'lar): içinde başka blok olmayan uzun div/span metinleri
+    const leaf = Array.from(work.querySelectorAll('div,span,section,li')).filter(n => !n.querySelector('div,p,section,ul,ol,h1,h2,h3,table') && (n.textContent || '').trim().length >= 80 && linkDensity(n) < 0.4).map(n => n.textContent);
+    const leafPs = finalizeParas(leaf, hint);
+    if (leafPs.join('').length >= 350 && leafPs.join('').length > best.join('').length) return leafPs;
+
+    // 4) Son çare: sayfadaki tüm paragraflar (eski davranış)
     return finalizeParas(grab(doc), hint);
 }
 
@@ -655,7 +660,21 @@ async function extractArticle(url, hint, fresh) {
         }
     };
     jina.run = traced('jina', jina.run);
-    try { const r = await raceStaggered([page, jina, ...extra]); finished = true; return r; }
+    // MSN: haber metni sayfada değil, kendi içerik API'sinde (JSON) durur
+    const msn = (url.match(/msn\.com\/.*?\/(?:ar-)?(AA[0-9A-Za-z]{3,})/) || [])[1];
+    const msnTask = msn ? { delay: 0, run: traced('msn-api', async () => {
+        const api = 'https://assets.msn.com/content/view/v2/Detail/tr-tr/' + msn;
+        let j = null;
+        for (const u of [api, 'https://api.allorigins.win/raw?url=' + encodeURIComponent(api), 'https://corsproxy.io/?url=' + encodeURIComponent(api)]) {
+            try { const r = await fetchWithTimeout(u, 7000); if (r.ok) { j = await r.json(); if (j && j.body) break; } } catch (e) {}
+        }
+        if (!j || !j.body) throw new Error('api yanıtı yok');
+        const d = new DOMParser().parseFromString(String(j.body), 'text/html');
+        let ps = Array.from(d.querySelectorAll('p,h2,h3')).map(n => n.textContent);
+        if (!ps.join('').trim()) ps = (d.body.textContent || '').split(/\n+/);
+        return accept(finalizeParas(ps, hint), 'msn');
+    }) } : null;
+    try { const r = await raceStaggered([...(msnTask ? [msnTask] : []), page, jina, ...extra]); finished = true; return r; }
     catch (e) {
         if (shortBest) {
             const hs = hintWords(hint), txt = shortBest.paras.join(' ').toLocaleLowerCase('tr');
