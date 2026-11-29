@@ -212,6 +212,24 @@
         } catch (e) {}
     };
 
+    // Orijinal sekmesindeki temiz metin için: paragrafları ana dile çevirir. Çevrilecek bir şey yoksa / çeviri alınamadıysa null.
+    window.nlTranslateParas = async function (paras) {
+        try {
+            if (!active() || !paras || !paras.length) return null;
+            const l = window.detectLang(paras.join(' '));
+            if (!l || l === window.nativeLang()) return null;
+            const out = new Array(paras.length).fill(''); let next = 0, ok = 0;
+            const worker = async () => {
+                while (next < paras.length) {
+                    const i = next++;
+                    try { const r = await getTranslation(paras[i], window.nativeLang()); if (r && !r.startsWith('⚠️')) { out[i] = r; ok++; } } catch (e) {}
+                }
+            };
+            await Promise.all([worker(), worker(), worker()]);
+            return ok ? out : null;
+        } catch (e) { return null; }
+    };
+
     /* ---------- Özet / soru-cevap için yapay zeka dili ---------- */
     window.nlSummaryLangName = () => window.nativeLangName();
     // Yerel (yapay zekasız) özet cümleleri yabancı dildeyse ana dile çevirir

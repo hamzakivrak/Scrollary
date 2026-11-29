@@ -1046,11 +1046,16 @@ window.reloadFrameInteractive = function () {
     setBanner('⚡ Etkileşimli mod', { mode: 'interactive' });
 };
 
-function buildCleanPage(art, paras) {
+function buildCleanPage(art, paras, trans, title) {
     const e = escapeHtml;
+    const body = trans
+        ? paras.map((p, i) => trans[i] ? `<p>${e(trans[i])}</p><p class="o">${e(p)}</p>` : `<p>${e(p)}</p>`).join('')
+        : paras.map(p => `<p>${e(p)}</p>`).join('');
+    const bar = trans ? `<input type="checkbox" id="so"><label for="so">🌐 Orijinal metni de göster</label>` : '';
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">` +
-        `<style>body{font:18px/1.75 Georgia,serif;margin:0 auto;padding:18px 18px 40px;max-width:720px;color:#1e293b;background:#fff}h1{font:700 1.45rem/1.3 system-ui,sans-serif;margin:.3em 0 .6em}img{max-width:100%;border-radius:8px;margin:0 0 14px}.m{color:#64748b;font:.8rem system-ui,sans-serif}p{margin:0 0 1em}</style></head><body>` +
-        `<div class="m">${e(art.source)}</div><h1>${e(art.title)}</h1>${art.image ? `<img src="${e(art.image)}" alt="">` : ''}${paras.map(p => `<p>${e(p)}</p>`).join('')}</body></html>`;
+        `<style>body{font:18px/1.75 Georgia,serif;margin:0 auto;padding:18px 18px 40px;max-width:720px;color:#1e293b;background:#fff}h1{font:700 1.45rem/1.3 system-ui,sans-serif;margin:.3em 0 .6em}img{max-width:100%;border-radius:8px;margin:0 0 14px}.m{color:#64748b;font:.8rem system-ui,sans-serif}p{margin:0 0 1em}` +
+        `.o{display:none;color:#64748b;font-size:.85em;border-left:3px solid #cbd5e1;padding-left:10px}#so:checked~.o,#so:checked~p.o{display:block}#so{display:none}label{display:inline-block;margin:6px 0 14px;padding:4px 10px;border:1px solid #cbd5e1;border-radius:14px;font:.78rem system-ui,sans-serif;color:#475569}#so:checked+label{background:#e0f2fe}</style></head><body>` +
+        `<div class="m">${e(art.source)}</div><h1>${e(title || art.title)}</h1>${bar}${art.image ? `<img src="${e(art.image)}" alt="">` : ''}${body}</body></html>`;
 }
 
 // Site proxylere izin vermiyorsa: metni başka yoldan alıp temiz bir sayfa olarak göster (+ yapay zeka bağlamı)
@@ -1062,6 +1067,14 @@ async function showCleanFallback(art, link) {
         if (originalState.art !== art) return true;
         originalState.mounted = true;
         mountFrame(buildCleanPage(art, hit.paras), false);
+        if (window.nlTranslateParas) {   // ana dilde okuma modu: yabancı metin çevrilince sayfa yenilenir (orijinal metin açılır kapanır)
+            setBanner('🌐 Metin ana dile çevriliyor…', { mode: 'clean', readerBtn: true });
+            window.nlTranslateParas(hit.paras).then(tr => {
+                if (!tr || originalState.art !== art) { if (originalState.art === art && tr === null) setBanner('📄 Site önizlemeyi engelledi — temiz metin görünümü', { mode: 'clean', readerBtn: true }); return; }
+                mountFrame(buildCleanPage(art, hit.paras, tr, window.nlTitle ? window.nlTitle(art) : art.title), false);
+                setBanner('🌐 Ana dile çevrildi — temiz metin görünümü', { mode: 'clean', readerBtn: true });
+            });
+        }
         if (typeof resetArticleChat === 'function') resetArticleChat(hit.paras.join('\n'), art.description);
         setBanner('📄 Site önizlemeyi engelledi — temiz metin görünümü', { mode: 'clean', readerBtn: true });
         return true;
