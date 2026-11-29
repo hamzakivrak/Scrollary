@@ -2,6 +2,7 @@
 let readerToken = 0;
 const originalState = { art: null, loaded: false, html: null, link: null };
 const READER_CACHE = new Map();
+window.READER_CACHE = READER_CACHE;
 try { localStorage.removeItem('readerCacheV1'); (JSON.parse(localStorage.getItem('readerCacheV3')) || []).forEach(([k, v]) => READER_CACHE.set(k, v)); } catch (e) {}
 const $id = id => document.getElementById(id);
 
@@ -734,6 +735,17 @@ function renderReaderText(paras, art, via) {
     if (window.nlReaderHook) window.nlReaderHook(paras, art);   // ana dilde okuma modu
 }
 
+// Orijinal sekmesi (temiz metin) metni çekmeyi başardıysa, okuma sekmesinde hata ekranı kalmasın
+window.readerSyncFromCache = function () {
+    try {
+        const art = originalState && originalState.art;
+        const box = $id('fullTextContainer');
+        if (!art || !box || !box.querySelector('.reader-fail')) return;
+        const hit = READER_CACHE.get(art.link);
+        if (hit && hit.paras && hit.paras.length) renderReaderText(hit.paras, art, hit.via);
+    } catch (e) {}
+};
+
 function renderFailUI(art, url) {
     const box = $id('fullTextContainer');
     box.innerHTML = `
@@ -838,14 +850,22 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     }
     if (urlOverride) { const ext = $id('modalLinkExt'); if (ext) ext.href = url; }
 
-    try {
-        const res = await extractArticle(url, art, fresh);
-        if (token !== readerToken) return;           // kullanıcı başka habere geçti
-        READER_CACHE.set(art.link, res); persistReaderCache();
-        renderReaderText(res.paras, art, res.via);
-    } catch (e) {
-        if (token === readerToken) renderFailUI(art, url);
+    let res = null;
+    try { res = await extractArticle(url, art, fresh); }
+    catch (e) {
+        if (token !== readerToken) return;
+        // Orijinal sekmesi veya ön yükleme araya girip aynı haberi başarıyla çekmiş olabilir
+        const late = READER_CACHE.get(art.link);
+        if (late) res = late;
+        else {                                       // ilk deneme yolların ısınmasına (worker, uygulama tarayıcısı) takılabilir: bir kez daha dene
+            rtrace('ilk deneme başarısız, otomatik yeniden deneniyor');
+            try { res = await extractArticle(url, art, true); } catch (e2) { res = null; }
+        }
     }
+    if (token !== readerToken) return;               // kullanıcı başka habere geçti
+    if (!res) return renderFailUI(art, url);
+    READER_CACHE.set(art.link, res); persistReaderCache();
+    renderReaderText(res.paras, art, res.via);
 }
 
 // ---------- Orijinal site sekmesi ----------

@@ -77,12 +77,17 @@
         // Haber metni: bir kez çekilir, özet ve sorular paylaşır (en fazla 15 sn; olmazsa RSS özeti)
         const getText = () => {
             if (!st.textP) {
-                const to = new Promise(r => setTimeout(() => r(null), 15000));
-                st.textP = Promise.race([window.fetchArticleParas ? window.fetchArticleParas(art) : Promise.resolve(null), to]).then(paras => {
+                const tryOnce = ms => Promise.race([window.fetchArticleParas ? window.fetchArticleParas(art) : Promise.resolve(null), new Promise(r => setTimeout(() => r(null), ms))]).catch(() => null);
+                st.textP = (async () => {
+                    let paras = await tryOnce(25000);
+                    if (!(paras && paras.length)) {   // ilk deneme boş: okuma/orijinal sekmesi veya arka plan işi çekmiş olabilir, bir kez daha dene
+                        const c = window.READER_CACHE && window.READER_CACHE.get ? window.READER_CACHE.get(art.link) : null;
+                        paras = c && c.paras && c.paras.length ? c.paras : await tryOnce(20000);
+                    }
                     if (paras && paras.length) { st.text = paras.join('\n').slice(0, 7000); st.hasFull = true; }
                     else { st.text = strip(art.description); st.hasFull = false; }
                     return st.text;
-                }).catch(() => { st.text = strip(art.description); return st.text; });
+                })().catch(() => { st.text = strip(art.description); return st.text; });
             }
             return st.textP;
         };

@@ -785,6 +785,7 @@ function switchTab(tab) {
         document.getElementById('iframeView').style.display = 'none';
         if (aiStickyBar) aiStickyBar.style.display = 'flex'; 
         document.getElementById('iframeView').style.height = '';
+        if (window.readerSyncFromCache) window.readerSyncFromCache();   // Orijinal sekmesinde çekilen metin burada da görünsün
     } else { 
         document.getElementById('tabWeb').classList.add('active');
         document.getElementById('readerView').style.display = 'none'; 
