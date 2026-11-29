@@ -89,8 +89,24 @@
         });
     }
 
+    // Ayırt edicilik puanı: cümle ortasındaki büyük harfli kelimeler (özel isim) + özetten gelen özel isimler = 1 puan; rakam = 0,5.
+    // Küçük harfli genel başlıklar ("Borçla dönen hayat, baskıyla geçen mesai") puan alamaz; Bing bunlara rastgele görsel döndürür.
+    function hasAnchors(title, extras) {
+        const raw = String(title || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
+        if (!/[a-zçğıöşü]/.test(raw.join(' '))) return true;   // TAMAMI BÜYÜK HARF başlıkta ayrım yapılamaz
+        const names = new Set();
+        raw.forEach((w, i) => {
+            const c = w.replace(/^["'“”‘’(]+/, '');
+            const base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
+            if (i > 0 && base.length >= 3 && /^[A-ZÇĞİÖŞÜ]/.test(c) && !STOP.has(base.toLocaleLowerCase('tr'))) names.add(base.toLocaleLowerCase('tr'));
+        });
+        extras.forEach(e => names.add(String(e).toLocaleLowerCase('tr')));
+        const nums = /\d/.test(title) ? 0.5 : 0;
+        return names.size + nums >= 1.5;
+    }
+
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
-    //   1) başlık + özetten özel isimler   2) yalnızca başlık   3) başlığın ilk 4 kelimesi
+    //   1) başlık + özetten özel isimler   2) yalnızca başlık (kısaltılmış arama yok: genel sorgu alakasız sonuç getirir)
     async function findPhoto(art) {
         const key = art.link || art.title || '';
         const title = cleanTitleOf(art.title);
@@ -98,12 +114,12 @@
         const base = tw.join(' ');
         if (base.length < 5) return '';
         const extras = summaryExtras(art.description, tw);
+        // Alakasız fotoğraftansa fotoğrafsız: başlıkta yeterince ayırt edici unsur (özel isim / rakam) yoksa arama yapma
+        if (!hasAnchors(title, extras)) return '';
 
         const queries = [];
         if (extras.length) queries.push(base + ' ' + extras.join(' '));
         queries.push(base);
-        const short = tw.slice(0, 4).join(' ');
-        if (tw.length > 4 && short.length >= 8) queries.push(short);
 
         for (const q of queries) {
             const ok = await probe(bingThumb(q, key, 800, 450, title), 4000, 200, 100);

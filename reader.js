@@ -733,7 +733,7 @@ function renderFailUI(art, url) {
                 </div>
             </details>
         </div>
-        <details class="reader-trace"><summary>Ayrıntı (hangi yol neden başarısız)</summary><pre style="white-space:pre-wrap;font-size:.72rem;opacity:.8;margin:6px 0 0;">${escapeHtml(READER_TRACE.slice(-14).join('\n') || 'kayıt yok')}</pre></details>
+        <details class="reader-trace"><summary>Ayrıntı (hangi yol neden başarısız)</summary><pre style="white-space:pre-wrap;font-size:.72rem;opacity:.8;margin:6px 0 0;">${escapeHtml(READER_TRACE.filter((l, i, a) => a.findIndex(m => m.slice(9) === l.slice(9)) === i).slice(0, 30).join('\n') || 'kayıt yok')}</pre></details>
         <div class="reader-fallback-desc"><strong>Özet:</strong><br>${escapeHtml(art.description)}</div>`;
     if (typeof resetArticleChat === 'function') resetArticleChat('Bu haberin sadece özeti mevcut:\n' + art.description, art.description);
     const token = readerToken;
