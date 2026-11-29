@@ -1,0 +1,5 @@
+# Scrollary Cloudflare Worker (GitHub'dan otomatik yükleme için)
+name = "scrollary"
+main = "scrollary-worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true

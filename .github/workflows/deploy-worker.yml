@@ -1,0 +1,26 @@
+name: Cloudflare Worker yükle
+
+# scrollary-worker.js her değiştiğinde (ya da elle "Run workflow" ile) Worker otomatik güncellenir.
+# Tek seferlik kurulum: GitHub > Settings > Secrets and variables > Actions altına iki gizli anahtar ekle:
+#   CLOUDFLARE_API_TOKEN  (Cloudflare > My Profile > API Tokens > "Edit Cloudflare Workers" şablonu)
+#   CLOUDFLARE_ACCOUNT_ID (Cloudflare panelinde Workers & Pages sayfasının sağ tarafında)
+on:
+  push:
+    branches: [main]
+    paths: ['scrollary-worker.js', 'wrangler.toml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anahtarlar tanımlı mı?
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID gizli anahtarları eklenmemiş (Settings > Secrets and variables > Actions)"; exit 1; fi
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

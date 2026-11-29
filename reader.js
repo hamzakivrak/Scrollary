@@ -720,6 +720,7 @@ function renderReaderText(paras, art, via) {
     const mins = Math.max(1, Math.round(paras.join(' ').split(/\s+/).length / 200));
     box.insertAdjacentHTML('afterbegin', `<div class="reader-meta">⏱️ ~${mins} dk okuma${via ? ' • ' + escapeHtml(via) : ''}</div>`);
     if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
+    if (window.nlReaderHook) window.nlReaderHook(paras, art);   // ana dilde okuma modu
 }
 
 function renderFailUI(art, url) {
@@ -1101,6 +1102,7 @@ async function openModal(art) {
     refreshRealLinks(art);
     $id('modalTitle').innerText = art.title;
     $id('modalDesc').innerText = art.description;
+    if (window.nlModalHook) window.nlModalHook(art);
 
     const chatInput = $id('aiChatInput');
     if (chatInput) chatInput.value = 'Bu haberi özetle';

@@ -697,7 +697,7 @@ function renderNextBatch(forceClear = false) {
                     <div class="source-badge" onclick="openSourceFilterModal(event)">${escapeHtml(art.source)} ${catText ? '• '+escapeHtml(catText) : ''}</div>
                     ${imgHtml}
                 </div>
-                <div class="news-content"><h3>${escapeHtml(art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : ''}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
+                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : ''}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
             </div>
         `;
 
@@ -719,6 +719,7 @@ function renderNextBatch(forceClear = false) {
         };
         const gh = wrapper.querySelector('.gn-hint'); if (gh) gh.textContent = gnHintText();
         grid.appendChild(wrapper);
+        if (window.nlCardHook) nlCardHook(wrapper, art);          // ana dilde okuma modu: yabancı başlığı çevir (anadil.js)
         if (window.cardPhotoHook) cardPhotoHook(wrapper, art);   // fotoğrafı olmayan karta başlığa göre görsel bul (kartfoto.js)
     }); 
     displayedCount += nextBatch.length;

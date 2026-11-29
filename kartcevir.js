@@ -15,8 +15,11 @@
     const strip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     const short = e => String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 70);
 
-    const SUM_PROMPT = 'Sen bir haber editörüsün. Verilen haberi Türkçe, tarafsız ve en fazla 4 kısa madde halinde özetle. Her madde tek cümle olsun ve "- " ile başlasın. Markdown başlık, kalın yazı ve HTML kullanma. Metinde olmayan bilgi ekleme.';
-    const QA_PROMPT = 'Sen bir haber asistanısın. SADECE verilen haber metnine dayanarak Türkçe, kısa (en çok 3-4 cümle) ve net yanıtla. Metinde yoksa "Haberde bu bilgi yer almıyor." de. Markdown ve HTML kullanma.';
+    const SUM_PROMPT_T = 'Sen bir haber editörüsün. Verilen haberi Türkçe, tarafsız ve en fazla 4 kısa madde halinde özetle. Her madde tek cümle olsun ve "- " ile başlasın. Markdown başlık, kalın yazı ve HTML kullanma. Metinde olmayan bilgi ekleme.';
+    const QA_PROMPT_T = 'Sen bir haber asistanısın. SADECE verilen haber metnine dayanarak Türkçe, kısa (en çok 3-4 cümle) ve net yanıtla. Metinde yoksa "Haberde bu bilgi yer almıyor." de. Markdown ve HTML kullanma.';
+    const nlName = () => (window.nativeLangName ? window.nativeLangName() : 'Türkçe');   // ana dil (anadil.js)
+    const SUM_PROMPT = { toString: () => SUM_PROMPT_T.replace('Türkçe', nlName()) };
+    const QA_PROMPT = { toString: () => QA_PROMPT_T.replace('Türkçe', nlName()) };
 
     function closeOthers(except) {
         document.querySelectorAll('.swipe-wrapper.flipped').forEach(w => { if (w !== except) unflip(w); });
@@ -105,7 +108,7 @@
             if (aiOn() && text.length > 60) {
                 if (rss) renderSum('📰 Haber özeti (RSS)', [rss], '🤖 Yapay zeka özeti hazırlanıyor…');
                 try {
-                    const out = await groqChat([{ role: 'system', content: SUM_PROMPT }, { role: 'user', content: 'Başlık: ' + art.title + '\n\nMetin:\n' + text }], { temperature: 0.3, maxTokens: 450 });
+                    const out = await groqChat([{ role: 'system', content: String(SUM_PROMPT) }, { role: 'user', content: 'Başlık: ' + art.title + '\n\nMetin:\n' + text }], { temperature: 0.3, maxTokens: 450 });
                     const items = out.split('\n').map(l => l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 8).slice(0, 5);
                     if (!items.length) throw new Error('boş yanıt');
                     sumCache.set(art.link, items); saveSum();
@@ -118,8 +121,9 @@
             }
             localSummary(text, aiOn() ? '' : 'API anahtarı tanımlı değil', noFull);
         }
-        function localSummary(text, why, noFull) {
-            const items = window.localSummarize ? window.localSummarize(text, hint) : [];
+        async function localSummary(text, why, noFull) {
+            let items = window.localSummarize ? window.localSummarize(text, hint) : [];
+            if (items.length && window.nlTranslateLines) items = await window.nlTranslateLines(items);   // ana dilde okuma modunda yabancı haber özeti çevrilir
             if (!items.length) { renderSum('📰 Haber özeti', [strip(art.description) || 'Özet çıkarılamadı.'], why); return; }
             renderSum('📝 Yerel özet' + (why ? ' (' + why + ')' : ''), items, noFull ? 'Not: haber metni alınamadı, RSS özetine dayanır.' : 'Yapay zeka kullanılmadı: haberdeki en önemli cümleler seçildi.');
         }
@@ -135,7 +139,7 @@
             let ans = '', note = '';
             if (aiOn()) {
                 try {
-                    const msgs = [{ role: 'system', content: QA_PROMPT }, { role: 'user', content: '[HABER]\nBaşlık: ' + art.title + '\n' + text }].concat(st.history.slice(-6), [{ role: 'user', content: q }]);
+                    const msgs = [{ role: 'system', content: String(QA_PROMPT) }, { role: 'user', content: '[HABER]\nBaşlık: ' + art.title + '\n' + text }].concat(st.history.slice(-6), [{ role: 'user', content: q }]);
                     ans = (await groqChat(msgs, { temperature: 0.3, maxTokens: 500 })).replace(/\*\*/g, '').trim();
                     st.history.push({ role: 'user', content: q }, { role: 'assistant', content: ans });
                 } catch (e) { note = 'Yapay zeka şu an kullanılamadı (' + short(e) + ').'; }
@@ -145,6 +149,7 @@
                 ans = loc ? loc : 'Haberde bu soruyla eşleşen bir cümle bulamadım.';
                 if (note) ans += '\n\n' + note + (loc ? ' Haberdeki en ilgili cümleler gösterildi.' : '');
             }
+            if (window.nlTranslateLines && ans) { try { ans = (await window.nlTranslateLines([ans]))[0] || ans; } catch (e) {} }
             a.textContent = ans;
             st.busy = false; send.disabled = false;
             a.scrollIntoView({ block: 'nearest' });

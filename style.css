@@ -935,3 +935,11 @@ body.lite-fx .card-back.cb-anim { animation: cbFade .18s ease both; }
 .cb-open { background: var(--primary); color: #fff; }
 .cb-flip { background: rgba(255,255,255,0.1); color: var(--text-main); }
 body.shorts-mode .card-back { height: 100%; overflow-y: auto; border-radius: 0; }
+
+/* ===== Ana dil / kendi dilimde okuma (anadil.js) ===== */
+.nl-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:10px 0 14px; padding:8px 12px; border-radius:10px; background:rgba(59,130,246,.12); border:1px solid rgba(59,130,246,.3); font-size:.82rem; }
+.nl-bar .nl-toggle { background:transparent; border:1px solid rgba(59,130,246,.5); color:var(--accent, #60a5fa); border-radius:8px; padding:4px 10px; font-size:.78rem; cursor:pointer; width:auto; }
+#fullTextContainer.nl-translated:not(.nl-show-orig) .p-text { display:none; }
+#fullTextContainer.nl-translated:not(.nl-show-orig) .translated-text { margin-top:0; border:0; padding-left:0; font-size:var(--reader-font, 17px); line-height:1.75; color:var(--text-main, inherit); opacity:1; }
+#fullTextContainer.nl-translated:not(.nl-show-orig) .p-container p { margin:0; }
+.news-content h3[data-orig-title] { cursor:inherit; }
