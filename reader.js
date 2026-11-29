@@ -501,6 +501,13 @@ function extractFromHtml(html, hint) {
     const leafPs = finalizeParas(leaf, hint);
     if (leafPs.join('').length >= 350 && leafPs.join('').length > best.join('').length) return leafPs;
 
+    // 3b) Orijinal Site sekmesindeki sade önizlemenin gösterdiği gibi: sınıf adına bakmadan, yalnızca script/menü/altbilgi atılmış sayfadaki uzun metin blokları
+    const raw2 = doc.cloneNode(true);
+    raw2.querySelectorAll('script,style,noscript,nav,footer,aside,form,iframe,svg,button,select,header').forEach(n => n.remove());
+    const leaf2 = Array.from(raw2.querySelectorAll('p,div,span,section,li,h2,h3')).filter(n => !n.querySelector('div,p,section,ul,ol,h1,h2,h3,table') && (n.textContent || '').trim().length >= 60 && linkDensity(n) < 0.4).map(n => n.textContent);
+    const leaf2Ps = finalizeParas(leaf2, hint);
+    if (leaf2Ps.join('').length >= 350) return leaf2Ps;
+
     // 4) Son çare: sayfadaki tüm paragraflar (eski davranış)
     return finalizeParas(grab(doc), hint);
 }
