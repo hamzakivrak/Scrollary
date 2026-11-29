@@ -71,6 +71,27 @@
         return list.slice(0, 150);
     }
 
+    // Sorgu ana dilde yazıldıysa, seçili haber dilinin (bölge) diline çevir: Google/Bing o dildeki haberleri bulur
+    let wsTrQ = '', wsNoTr = false;
+    async function queryForRegion(q) {
+        wsTrQ = '';
+        if (wsNoTr || typeof getTranslation !== 'function') return q;
+        const rc = String(currentRegion || '').toLowerCase();
+        if (!rc) return q;
+        const qLang = (window.detectLang && window.detectLang(q)) || (window.nativeLang ? window.nativeLang() : '');
+        if (!qLang || qLang === rc) return q;
+        try {
+            const r = await getTranslation(q, rc);
+            if (r && !r.startsWith('⚠️') && r.trim().toLowerCase() !== q.toLowerCase() && r.length < 160) { wsTrQ = r.trim(); return wsTrQ; }
+        } catch (e) {}
+        return q;
+    }
+    window.wsToggleTranslate = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        wsNoTr = !wsNoTr;
+        if (wsQuery) window.wsSearch(wsQuery, wsWin);
+    };
+
     window.wsSearch = async function (query, w) {
         query = String(query || '').replace(/\s+/g, ' ').trim();
         if (!query) { if (typeof showToastGlobal === 'function') showToastGlobal('🌐 Önce aranacak konuyu yazın', 2500); return []; }
@@ -85,7 +106,10 @@
         window.scrollTo({ top: 0 });
         render();
         let list = [];
-        try { list = await fetchWeb(wsQuery, wsWin); } catch (e) { list = []; }
+        const effQ = await queryForRegion(wsQuery);
+        if (my !== wsToken || !window.wsActive) return [];
+        if (wsTrQ) renderBar();                                 // çevrilen arama ifadesi hemen görünsün
+        try { list = await fetchWeb(effQ, wsWin); } catch (e) { list = []; }
         if (my !== wsToken || !window.wsActive) return list;
         window.wsArticles = list; wsLoading = false;
         render();
@@ -122,7 +146,7 @@
         const b = ensureBar(); if (!b) return;
         const info = wsLoading ? '⏳ Web\'de aranıyor…' : `${window.wsArticles.length} sonuç`;
         b.innerHTML =
-            `<div class="ws-top"><div class="ws-info"><b>🌐 “${esc(wsQuery)}”</b><span>${info} • ${winLabel(wsWin)}</span></div>` +
+            `<div class="ws-top"><div class="ws-info"><b>🌐 “${esc(wsQuery)}”${wsTrQ ? ' → “' + esc(wsTrQ) + '” (' + esc(String(currentRegion)) + ')' : ''}</b><span>${info} • ${winLabel(wsWin)}${(wsTrQ || wsNoTr) ? ` • <a href="#" onclick="wsToggleTranslate(event);return false;" style="color:var(--accent);">${wsNoTr ? 'haber diline çevirerek ara' : 'çevirmeden ara'}</a>` : ''}</span></div>` +
             `<button class="ws-back" onclick="wsExit(event)">✕ Akışa dön</button></div>` +
             `<div class="ws-win">${WINS.map(([k, n]) => `<button class="${k === wsWin ? 'on' : ''}" onclick="wsSetWindow('${k}')">${n}</button>`).join('')}</div>`;
         b.style.display = 'flex';
