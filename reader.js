@@ -531,12 +531,14 @@ window.saveWorkerUrl = function (v) {
 async function workerRead(url, hint) {
     const base = workerBase();
     if (!base) return null;
-    const res = await fetchWithTimeout(`${base}/read?url=${encodeURIComponent(url)}`, 14000);
-    if (!res.ok) return null;
+    let res;
+    try { res = await fetchWithTimeout(`${base}/read?url=${encodeURIComponent(url)}`, 14000); }
+    catch (e) { rtrace('worker /read: ulaşılamadı/zaman aşımı (' + ((e && e.message) || e) + ')'); return null; }
+    if (!res.ok) { let b = ''; try { b = (await res.text()).replace(/\s+/g, ' ').slice(0, 90); } catch (e) {} rtrace('worker /read: http ' + res.status + ' ' + b); return null; }
     const j = await res.json();
-    if (!j || !Array.isArray(j.paras)) return null;
+    if (!j || !Array.isArray(j.paras)) { rtrace('worker /read: geçersiz yanıt'); return null; }
     const paras = finalizeParas(j.paras, hint);
-    if (paras.length < 2 || paras.join(' ').length < 350) return null;
+    if (paras.length < 2 || paras.join(' ').length < 350) { rtrace('worker /read: metin kısa (' + paras.length + ' paragraf, ' + paras.join(' ').length + ' karakter, via ' + (j.via || '?') + ')'); return null; }
     return { url: j.url, paras, image: j.image || '' };
 }
 function workerRemember(link, w) {
@@ -763,7 +765,7 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     box.innerHTML = skeletonHtml(t.extracting);
     READER_TRACE.length = 0;
     let url = urlOverride || art.link;
-    rtrace('açılıyor: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
+    rtrace((workerBase() ? 'worker açık' : (workerDown() ? 'worker ulaşılamıyor (10 dk devre dışı)' : 'worker yok')) + ' | açılıyor: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
     if (workerBase() && !urlOverride) {                       // hızlı yol: çöz + indir + ayıkla tek istekte
         try {
             const w = await workerRead(url, art);
@@ -774,7 +776,7 @@ async function loadReaderText(art, token, urlOverride, fresh) {
                 READER_CACHE.set(art.link, res); persistReaderCache();
                 return renderReaderText(res.paras, art, res.via);
             }
-        } catch (e) { if (token !== readerToken) return; }
+        } catch (e) { rtrace('worker hata: ' + ((e && e.message) || e)); if (token !== readerToken) return; }
     }
     if (/news\.google\.com/.test(url)) {
         const real = await resolveGoogleNewsUrl(url, art);
