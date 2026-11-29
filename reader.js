@@ -393,9 +393,12 @@ window.warmGoogleLinks = async function (list) {
     } finally { warming = false; }
 };
 
-const BLOCK_RE = /security service to protect itself|Just a moment\.\.\.|cf-browser-verification|Attention Required|Enable JavaScript and cookies|Access Denied|Pardon Our Interruption|Request unsuccessful|Incapsula incident|captcha-delivery|Checking your browser|Verify you are human|px-captcha|robot or human/i;
+const BLOCK_RE = /security service to protect itself|Just a moment\.\.\.|cf-browser-verification|Attention Required|Enable JavaScript and cookies|Access Denied|Pardon Our Interruption|Request unsuccessful|Incapsula incident|captcha-delivery|Checking your browser|Verify you are human|px-captcha|robot or human|automatisierten? Zugriff|unbefugten und automatisierten|Data[- ]?Mining|text and data mining|crawl-request@|Sie sind kein Roboter|bot detection|unusual traffic|erişim engellendi|otomatik erişime karşı/i;
 // Gerçek haber sayfaları büyüktür; küçük + engel ifadesi içeren sayfa bot korumasıdır
 function isBlockedHtml(html) { return !html || html.length < 800 || (html.length < 60000 && BLOCK_RE.test(html.slice(0, 8000))); }
+// Çıkarılan metnin kendisi "robot engellendi / otomatik erişim yasak" uyarısıysa haber sayma
+const WALL_TEXT_RE = /(automatisierten? Zugriff|Zugriff.{0,40}(blockiert|verweigert)|unbefugten|Data[- ]?Mining|text and data mining|automated (access|means)|scrapers?, ?(crawlers|spiders)|crawlers?, ?spiders?|bot[- ]?traffic|unusual traffic|are you a robot|erişim engellendi|otomatik (erişim|araç)|veri madenciliği|kazıyıcı)/i;
+function looksLikeWallText(paras) { const t = (paras || []).join(' '); return t.length < 6000 && (t.match(new RegExp(WALL_TEXT_RE.source, 'gi')) || []).length >= 2; }
 const JUNK_RE = /(abone ol|tüm hakları saklıdır|çerez|cookie|©|haberi paylaş|follow us|subscribe|newsletter|sign up|advertisement|reklam)/i;
 // Metnin içine/sonuna sıkışan "ilgili haberler, yorumlar, reklam..." bölümleri: görülünce bundan sonrası kesilir
 const END_RE = /^(ilgili haberler|ilgili içerikler|ilgili başlıklar|bunlar da ilginizi|bunları da okuyun|bunu da okuyun|ilginizi çekebilir|çok okunanlar|gündemden|etiketler|yorumlar|yorum yap|yorum yaz|reklam\b|sponsorlu|haberi paylaş|paylaş\b|bizi takip|whatsapp|telegram|google haberler|google news|abone ol|tüm hakları|copyright|©|read more|related|you may also like|recommended|advertisement|sponsored|follow us|share this|editör|kaynak\s*:)/i;
@@ -550,6 +553,7 @@ async function workerRead(url, hint) {
     const j = await res.json();
     if (!j || !Array.isArray(j.paras)) { rtrace('worker /read: geçersiz yanıt'); return null; }
     const paras = finalizeParas(j.paras, hint);
+    if (looksLikeWallText(paras)) { rtrace('worker /read: site robot uyarı sayfası döndürdü'); return null; }
     if (paras.length < 2 || paras.join(' ').length < 350) { rtrace('worker /read: metin kısa (' + paras.length + ' paragraf, ' + paras.join(' ').length + ' karakter, via ' + (j.via || '?') + ')'); return null; }
     return { url: j.url, paras, image: j.image || '' };
 }
@@ -640,6 +644,7 @@ async function extractArticle(url, hint, fresh) {
     // Kısa haberler (KAP/ajans bildirimi: 2-3 cümle) normal eşiğin altında kalır; hiçbir yol uzun metin bulamazsa en iyi kısa sonuç kullanılır
     let shortBest = null;
     const accept = (paras, via) => {
+        if (looksLikeWallText(paras)) throw new Error('site otomatik erişimi engelliyor (robot uyarı sayfası)');
         const len = paras.join(' ').length;
         if (paras.length >= 1 && len >= 150 && (!shortBest || len > shortBest.paras.join(' ').length)) shortBest = { paras, via };
         if (paras.length < 2 || len < 350) throw new Error('kısa (' + len + ' karakter, ' + paras.length + ' paragraf)');
