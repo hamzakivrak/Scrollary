@@ -1,6 +1,6 @@
-// sw.js v29 — ağ öncelikli: güncellemeler anında gelir, internet yoksa önbellekten açılır
-const CACHE = 'scrollary-shell-v29';
-const SHELL = ['./', './index.html', './style.css', './config.js', './auth.js', './api.js', './ai.js', './ui.js', './kartfoto.js', './native-voice.js', './websearch.js', './kartcevir.js', './anadil.js', './ozet-yerel.js', './sondakika.js', './reader.js', './sesli-asistan.js', './manifest.json', './icon.png', './splash.png'];
+// sw.js v30 — ağ öncelikli: güncellemeler anında gelir, internet yoksa önbellekten açılır
+const CACHE = 'scrollary-shell-v30';
+const SHELL = ['./', './index.html', './style.css', './config.js', './auth.js', './api.js', './ai.js', './ui.js', './kartfoto.js', './native-voice.js', './websearch.js', './kartcevir.js', './anadil.js', './native-page.js', './ozet-yerel.js', './sondakika.js', './reader.js', './sesli-asistan.js', './manifest.json', './icon.png', './splash.png'];
 
 self.addEventListener('install', e => {
     self.skipWaiting();

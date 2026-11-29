@@ -418,6 +418,76 @@ jobs:
               runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(code, null); } });
           }
 
+          // ---- Görünmeyen tarayıcı: haber sayfasını telefonun kendi internetiyle, gerçek WebView ile açıp HTML'ini web uygulamasına verir ----
+          private final java.util.HashMap<String, WebView> fetchers = new java.util.HashMap<String, WebView>();
+
+          @SuppressLint("SetJavaScriptEnabled")
+          private void startFetch(final String id, final String url, final int timeoutMs) {
+              if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) { fetchDone(id, "", "", "gecersiz adres"); return; }
+              final WebView w = new WebView(this);   // ekrana eklenmez; köprü (addJavascriptInterface) EKLENMEZ: sayfa uygulamaya erişemez
+              WebSettings ws = w.getSettings();
+              ws.setJavaScriptEnabled(true);
+              ws.setDomStorageEnabled(true);
+              ws.setLoadsImagesAutomatically(false);
+              ws.setBlockNetworkImage(true);
+              ws.setMediaPlaybackRequiresUserGesture(true);
+              ws.setAllowFileAccess(false);
+              ws.setAllowContentAccess(false);
+              ws.setUserAgentString(ws.getUserAgentString().replace("; wv)", ")").replaceAll("Version/\\d+\\.\\d+ ", ""));
+              CookieManager.getInstance().setAcceptCookie(true);
+              CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+              w.setWebViewClient(new WebViewClient() {
+                  @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                      String u = r.getUrl().toString();
+                      return !(u.startsWith("http://") || u.startsWith("https://"));   // intent:, market: gibi adresleri açma
+                  }
+              });
+              fetchers.put(id, w);
+              final long deadline = System.currentTimeMillis() + Math.max(6000, Math.min(timeoutMs, 30000));
+              final Handler h = new Handler(Looper.getMainLooper());
+              final int[] stable = new int[] { 0 };
+              final Runnable[] tick = new Runnable[1];
+              tick[0] = new Runnable() { public void run() {
+                  if (!fetchers.containsKey(id)) return;
+                  if (System.currentTimeMillis() > deadline) { grabFetch(id, w); return; }
+                  w.evaluateJavascript("(function(){try{var b=document.body;return JSON.stringify([location.hostname,document.readyState,b?b.innerText.length:0]);}catch(e){return '[]';}})()", new ValueCallback<String>() {
+                      public void onReceiveValue(String v) {
+                          boolean ready = false;
+                          try {
+                              String sj = (String) new org.json.JSONTokener(v).nextValue();
+                              org.json.JSONArray a = new org.json.JSONArray(sj);
+                              String host = a.optString(0, "");
+                              boolean google = host.endsWith("google.com") || host.endsWith("google.com.tr") || host.length() == 0;
+                              ready = !google && "complete".equals(a.optString(1, "")) && a.optInt(2, 0) >= 500;
+                          } catch (Exception e) { }
+                          if (ready) stable[0]++; else stable[0] = 0;
+                          if (stable[0] >= 2) grabFetch(id, w); else h.postDelayed(tick[0], 600);
+                      }
+                  });
+              } };
+              w.loadUrl(url);
+              h.postDelayed(tick[0], 1200);
+          }
+
+          private void grabFetch(final String id, final WebView w) {
+              if (!fetchers.containsKey(id)) return;
+              final String finalUrl = w.getUrl() == null ? "" : w.getUrl();
+              w.evaluateJavascript("document.documentElement.outerHTML", new ValueCallback<String>() {
+                  public void onReceiveValue(String v) {
+                      String html = "";
+                      try { html = (String) new org.json.JSONTokener(v).nextValue(); } catch (Exception e) { }
+                      if (html != null && html.length() > 1500000) html = html.substring(0, 1500000);
+                      fetchDone(id, finalUrl, html == null ? "" : html, html == null || html.length() < 200 ? "bos sayfa" : "");
+                  }
+              });
+          }
+
+          private void fetchDone(final String id, final String url, final String html, final String err) {
+              WebView w = fetchers.remove(id);
+              if (w != null) { try { w.stopLoading(); } catch (Exception e) { } try { w.destroy(); } catch (Exception e) { } }
+              js("window.__nvPage&&window.__nvPage.ev(" + JSONObject.quote(id) + "," + JSONObject.quote(url) + "," + JSONObject.quote(html) + "," + JSONObject.quote(err) + ")");
+          }
+
           public class NativeVoice {
                   @JavascriptInterface public void openAuth(final String url) {
                       runOnUiThread(new Runnable() { public void run() {
@@ -433,6 +503,12 @@ jobs:
                       String a = pendingAuth; pendingAuth = null;
                       return a == null ? "" : a;
                   }
+              @JavascriptInterface public void fetchPage(final String id, final String url, final int timeoutMs) {
+                  runOnUiThread(new Runnable() { public void run() { startFetch(id, url, timeoutMs); } });
+              }
+              @JavascriptInterface public void cancelFetch(final String id) {
+                  runOnUiThread(new Runnable() { public void run() { fetchDone(id, "", "", "iptal"); } });
+              }
               @JavascriptInterface public void sttStart(final String lang) {
                   runOnUiThread(new Runnable() { public void run() { startListening(lang); } });
               }

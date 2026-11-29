@@ -586,6 +586,11 @@ function translateGoogUrl(u) {
 }
 
 async function fetchViaRoute(route, url, timeout = 11000) {
+    if (route.native) {                                   // APK: görünmeyen gerçek tarayıcı penceresi
+        const r = await window.nativeFetchPageShared(url, 18000);
+        if (isBlockedHtml(r.html)) throw new Error('engel');
+        return r.html;
+    }
     const res = await fetchWithTimeout(route.url(url), timeout, route.headers ? { headers: route.headers } : {});
     if (!res.ok) throw new Error('http ' + res.status);
     const html = route.json ? ((await res.json()).contents || '') : await res.text();
@@ -598,7 +603,8 @@ function routesFor() {
     let best = null;
     try { best = localStorage.getItem('bestRoute'); } catch (e) {}
     const wb = workerBase();
-    const routes = wb ? [{ delay: 0, via: 'worker', url: u => `${wb}/raw?url=${encodeURIComponent(u)}` }, ...HTML_ROUTES.map(x => ({ ...x, delay: Math.max(x.delay, 900) }))] : HTML_ROUTES;
+    const nat = (window.nativePageAvailable && window.nativePageAvailable()) ? [{ delay: 1200, via: 'uygulama', native: true }] : [];
+    const routes = nat.concat(wb ? [{ delay: 0, via: 'worker', url: u => `${wb}/raw?url=${encodeURIComponent(u)}` }, ...HTML_ROUTES.map(x => ({ ...x, delay: Math.max(x.delay, 900) }))] : HTML_ROUTES);
     if (!best || !routes.some(x => x.via === best)) return routes;
     return routes.map(x => x.via === best ? { ...x, delay: 0 } : { ...x, delay: Math.max(x.delay, 700) });
 }
@@ -798,6 +804,9 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     READER_TRACE.length = 0;
     let url = urlOverride || art.link;
     rtrace((workerBase() ? 'worker açık' : (workerDown() ? 'worker ulaşılamıyor (10 dk devre dışı)' : 'worker yok')) + ' | açılıyor: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
+    // APK: Google Haberler linkini görünmeyen gerçek tarayıcıda aç (yönlendirmeyi tarayıcı çözer) — worker ile paralel başlar
+    const natP = (window.nativePageAvailable && window.nativePageAvailable() && /news\.google\.com/.test(url) && !urlOverride)
+        ? window.nativeFetchPageShared(url, 20000).catch(e => { rtrace('uygulama tarayıcısı: ' + ((e && e.message) || e)); return null; }) : null;
     if (workerBase() && !urlOverride) {                       // hızlı yol: çöz + indir + ayıkla tek istekte
         try {
             const w = await workerRead(url, art);
@@ -809,6 +818,17 @@ async function loadReaderText(art, token, urlOverride, fresh) {
                 return renderReaderText(res.paras, art, res.via);
             }
         } catch (e) { rtrace('worker hata: ' + ((e && e.message) || e)); if (token !== readerToken) return; }
+    }
+    if (natP) {
+        const r = await natP;
+        if (token !== readerToken) return;
+        let host = ''; try { host = new URL(r && r.url).hostname; } catch (e) {}
+        if (r && host && !/(^|\.)google\.com(\.tr)?$/.test(host) && !isBlockedHtml(r.html)) {
+            rtrace('uygulama tarayıcısı: ' + host);
+            HTML_SHARED.set(r.url, { t: Date.now(), p: Promise.resolve(r.html) });
+            const gid = gnId(url); if (gid) gnRemember(gid, r.url);
+            url = r.url; refreshRealLinks(art);
+        } else if (r) rtrace('uygulama tarayıcısı: yönlendirme tamamlanmadı (' + (host || 'adres yok') + ')');
     }
     if (/news\.google\.com/.test(url)) {
         const real = await resolveGoogleNewsUrl(url, art);
