@@ -98,7 +98,9 @@
         raw.forEach((w, i) => {
             const c = w.replace(/^["'“”‘’(]+/, '');
             const base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
-            if (i > 0 && base.length >= 3 && /^[A-ZÇĞİÖŞÜ]/.test(c) && !STOP.has(base.toLocaleLowerCase('tr'))) names.add(base.toLocaleLowerCase('tr'));
+            const sentStart = i === 0 || /[:;.!?…\-–—]$/.test(raw[i - 1]);   // cümle/alt başlık başı: büyük harf özel isim anlamına gelmez
+            const hasSuffix = /['’]/.test(c);                                 // "Mut'ta": ek alan kelime özel isimdir
+            if (base.length >= 3 && /^[A-ZÇĞİÖŞÜ]/.test(c) && (!sentStart || hasSuffix) && !STOP.has(base.toLocaleLowerCase('tr'))) names.add(base.toLocaleLowerCase('tr'));
         });
         extras.forEach(e => names.add(String(e).toLocaleLowerCase('tr')));
         const nums = /\d/.test(title) ? 0.5 : 0;
