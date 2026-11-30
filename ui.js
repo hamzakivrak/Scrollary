@@ -110,7 +110,8 @@ function applyTranslations(regionCode, skipRender = false) {
     const t = TRANSLATIONS[regionCode] || TRANSLATIONS['EN'];
     document.querySelectorAll('[data-i18n]').forEach(el => { 
         const key = el.getAttribute('data-i18n'); 
-        if(t[key]) el.innerText = t[key]; 
+        const val = t[key] || (regionCode !== 'TR' && TRANSLATIONS['EN'] && TRANSLATIONS['EN'][key]);
+        if(val) el.innerText = val; 
     });
     document.querySelectorAll('[data-i18n-ph]').forEach(el => { 
         const key = el.getAttribute('data-i18n-ph'); 
