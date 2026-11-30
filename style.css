@@ -1033,3 +1033,4 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 .gd-row b { color: #fb923c; font-size: .74rem; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 .gd-row span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
 .gd-row i { color: var(--text-muted); font-style: normal; font-size: .72rem; white-space: nowrap; }
+.gd-row.on { border-color: #fb923c; background: rgba(251,146,60,.16); }
