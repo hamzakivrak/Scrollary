@@ -67,10 +67,16 @@
             .sort((x, y) => x.timestamp - y.timestamp);
         const cl = [];
         // Genel kelimeler: toplam haberin %4'ünden fazlasında (en az 6) geçen kökler kilit sayılmaz
-        const df = new Map(), tkOf = new Map();
-        items.forEach(a => { const t = tokens(a); tkOf.set(a, t); t.forEach(w => df.set(w, (df.get(w) || 0) + 1)); });
+        const df = new Map(), tkOf = new Map(), times = new Map();
+        items.forEach(a => { const t = tokens(a); tkOf.set(a, t); t.forEach(w => { df.set(w, (df.get(w) || 0) + 1); (times.get(w) || times.set(w, []).get(w)).push(a.timestamp); }); });
         const lim = Math.max(6, Math.round(items.length * 0.04)), common = new Set();
-        df.forEach((c, w) => { if (c > lim) common.add(w); });
+        // Genel kelime = çok haberde geçen VE zamana yayılmış olan ("başkan", "açıklama"). Kısa sürede yığılan kelime bir olayın kelimesidir, genel sayılmaz.
+        df.forEach((c, w) => {
+            if (c <= lim) return;
+            const ts = times.get(w); let best = 0, j = 0;                    // ts zaten zamana göre sıralı
+            for (let i = 0; i < ts.length; i++) { while (ts[i] - ts[j] > 3 * 3600000) j++; best = Math.max(best, i - j + 1); }
+            if (best / c < 0.6) common.add(w);
+        });
         items.forEach(a => {
             const tk = tkOf.get(a); if (tk.size < 2) return;
             const lo = loose();
@@ -166,10 +172,10 @@
     window.gdToggleList = function (ev, link) {
         if (ev) { ev.stopPropagation(); ev.preventDefault(); }
         const card = ev && ev.target && ev.target.closest('.news-card'); if (!card) return;
-        const old = card.querySelector('.gd-list'); if (old) { old.remove(); return; }
+        const old = card.querySelector('.gd-list'); if (old) { old.remove(); card.classList.remove('gd-open'); return; }
         const members = (window.__gdMembers || {})[link] || []; if (!members.length) return;
         const box = document.createElement('div'); box.className = 'gd-list';
-        box.addEventListener('click', e => e.stopPropagation());
+        ['click', 'dblclick', 'pointerup', 'pointerdown', 'touchend'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
         const rows = [];
         members.forEach(m => {
             const row = document.createElement('button'); row.type = 'button'; row.className = 'gd-row';
@@ -182,7 +188,7 @@
             box.appendChild(row); rows.push([m, row]);
         });
         box.__row = mm => (rows.find(x => x[0] === mm) || [])[1];
-        card.querySelector('.news-content').appendChild(box);
+        card.querySelector('.news-content').appendChild(box); card.classList.add('gd-open');
     };
     // Seçilen kaynağın haberi kartın yerine geçer (başlık, kaynak, görsel, saat) ve kartın arkasında o kaynağın içeriği özetlenir
     function swapCard(card, key, m, box) {
@@ -212,7 +218,7 @@
                 if (window.cardPhotoHook && !art.image) window.cardPhotoHook(wrapper, art);
             }
             box.querySelectorAll('.gd-row').forEach(r => r.classList.toggle('on', r === box.__row(m)));
-            if (window.cardFlipToggle) window.cardFlipToggle(wrapper, art);   // arka yüzde o kaynağın içeriği özetlenir, soru sorulabilir
+            // Kart yalnızca bu kaynağa geçer; karta dokununca arka yüzde bu kaynağın özeti, çift dokunuşta bu kaynağın haberi açılır
         } catch (e) {}
     }
     window.gdSetLoose = function (on) { try { localStorage.setItem(LOOSE_KEY, on ? '1' : '0'); } catch (e) {} if (typeof handleSearch === 'function') handleSearch(); };

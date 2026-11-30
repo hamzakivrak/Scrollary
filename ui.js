@@ -716,7 +716,7 @@ function renderNextBatch(forceClear = false) {
         ['pointermove', 'pointercancel'].forEach(ev => card.addEventListener(ev, () => clearTimeout(pfTimer), { passive: true }));
         let lastTap = 0, tapTimer = null;
         card.onclick = (e) => {
-            if (e.target.tagName === 'A' || e.target.closest('.source-badge')) return;
+            if (e.target.tagName === 'A' || e.target.closest('.source-badge') || e.target.closest('.gd-list, .gd-also')) return;   // Gündem kaynak listesi/rozeti kartı çevirmez
             const single = getTapAction('single'), dbl = getTapAction('double');
             if (dbl === 'off') { runTapAction(art, single, wrapper); return; }   // çift dokunuş kapalıysa bekleme yok
             const now = Date.now();
@@ -829,6 +829,7 @@ let swipeCurrentX = 0;
 let isVerticalScroll = false;
 
 function handleDragStart(clientX, clientY, target) { 
+    if (target && target.closest && target.closest('.gd-list')) { touchStartY = 0; return; }   // Gündem kaynak listesinde kaydırma: kart kaydırma/yenileme hareketi başlamasın
     if (window.scrollY <= 5) touchStartY = clientY;
     const card = target.closest('.news-card'); 
     if(card) { 

@@ -1034,3 +1034,8 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 .gd-row span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
 .gd-row i { color: var(--text-muted); font-style: normal; font-size: .72rem; white-space: nowrap; }
 .gd-row.on { border-color: #fb923c; background: rgba(251,146,60,.16); }
+.news-card.gd-open { height: auto !important; min-height: 140px; }
+.gd-list { max-height: min(300px, 38vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+body.shorts-mode .news-card.gd-open .news-content { height: auto; }
+/* .news-content dokunuşu karta bırakır (pointer-events:none); Gündem rozeti ve kaynak listesi ise kendi dokunuşlarını almalı */
+.news-content .gd-list, .news-content .gd-list *, .news-content .gd-also { pointer-events: auto; }
