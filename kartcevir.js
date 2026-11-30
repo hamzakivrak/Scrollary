@@ -95,6 +95,7 @@
 
         function renderSum(label, items, note) {
             sum.textContent = '';
+            try { sum.dataset.rt = localStorage.getItem('readerTheme') || 'sepya'; } catch (e) { sum.dataset.rt = 'sepya'; }   // okuma temasıyla aynı renkler
             sum.appendChild(el('div', 'cb-label', label));
             if (items.length === 1) sum.appendChild(el('p', 'cb-p', items[0]));
             else { const ul = el('ul', 'cb-list'); items.forEach(i => ul.appendChild(el('li', null, i))); sum.appendChild(ul); }
