@@ -748,13 +748,23 @@ window.changeReaderFont = function (d) {
     const v = Math.min(26, Math.max(14, readerFontPx() + d * 2));
     localStorage.setItem('readerFontPx', v); applyReaderFont();
 };
+const READER_THEMES = [['sepya', 'Sepya'], ['kagit', 'Kâğıt'], ['orman', 'Orman'], ['okyanus', 'Okyanus'], ['gunbatimi', 'Gün batımı'], ['gece', 'Gece']];
+function readerTheme() { let t = 'sepya'; try { t = localStorage.getItem('readerTheme') || 'sepya'; } catch (e) {} return READER_THEMES.some(x => x[0] === t) ? t : 'sepya'; }
+function applyReaderTheme() {
+    const rv = $id('readerView'); if (!rv) return;
+    const t = readerTheme(); rv.dataset.rt = t;
+    document.querySelectorAll('.rt-dot').forEach(b => b.classList.toggle('on', b.dataset.rt === t));
+}
+window.setReaderTheme = function (t) { try { localStorage.setItem('readerTheme', t); } catch (e) {} applyReaderTheme(); };
 function initReaderFontControls() {
     const rc = $id('readerControls');
     if (!rc || $id('fontCtl')) return;
     const d = document.createElement('div');
     d.id = 'fontCtl'; d.className = 'font-ctl';
-    d.innerHTML = '<button onclick="changeReaderFont(-1)" aria-label="Yazıyı küçült">A−</button><button onclick="changeReaderFont(1)" aria-label="Yazıyı büyüt">A+</button>';
+    d.innerHTML = '<span class="rt-dots">' + READER_THEMES.map(x => `<button type="button" class="rt-dot" data-rt="${x[0]}" title="${x[1]}" aria-label="Okuma teması: ${x[1]}" onclick="setReaderTheme('${x[0]}')"></button>`).join('') + '</span>' +
+        '<button onclick="changeReaderFont(-1)" aria-label="Yazıyı küçült">A−</button><button onclick="changeReaderFont(1)" aria-label="Yazıyı büyüt">A+</button>';
     rc.appendChild(d);
+    applyReaderTheme();
 }
 
 function skeletonHtml(msg) {

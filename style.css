@@ -943,3 +943,58 @@ body.shorts-mode .card-back { height: 100%; overflow-y: auto; border-radius: 0; 
 #fullTextContainer.nl-translated:not(.nl-show-orig) .translated-text { margin-top:0; border:0; padding-left:0; font-size:var(--reader-font, 17px); line-height:1.75; color:var(--text-main, inherit); opacity:1; }
 #fullTextContainer.nl-translated:not(.nl-show-orig) .p-container p { margin:0; }
 .news-content h3[data-orig-title] { cursor:inherit; }
+
+/* ===== v7.3: okuma temaları (renkli, göz yormayan) + ana dilde okuma modunda çeviri/seslendirme düğmelerini gizle ===== */
+#readerView {
+    --rt-bg: #f6edd9; --rt-text: #2f2a22; --rt-head: #8a3b12; --rt-muted: #7a6d58; --rt-accent: #c2571a;
+    --rt-box: rgba(194,87,26,.10); --rt-tr: #2a5a3a; --rt-panel: rgba(120,80,30,.08); --rt-line: rgba(120,80,30,.22);
+    background: var(--rt-bg); color: var(--rt-text); border-radius: 18px; padding: 24px 22px 30px; margin-top: 12px; margin-bottom: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.28);
+}
+#readerView[data-rt="gece"]   { --rt-bg: transparent; --rt-text: #cbd5e1; --rt-head: #f8fafc; --rt-muted: #94a3b8; --rt-accent: #3b82f6; --rt-box: rgba(59,130,246,.10); --rt-tr: #a7f3d0; --rt-panel: rgba(0,0,0,.2); --rt-line: rgba(255,255,255,.1); box-shadow: none; padding: 30px 25px; border-radius: 0; margin-top: 0; }
+#readerView[data-rt="kagit"]  { --rt-bg: #fbfbf8; --rt-text: #1f2933; --rt-head: #0f3d6b; --rt-muted: #667085; --rt-accent: #2563eb; --rt-box: rgba(37,99,235,.08); --rt-tr: #14532d; --rt-panel: rgba(15,61,107,.06); --rt-line: rgba(15,61,107,.18); }
+#readerView[data-rt="orman"]  { --rt-bg: #e3efe2; --rt-text: #1f3326; --rt-head: #14643a; --rt-muted: #5b7564; --rt-accent: #1f8f55; --rt-box: rgba(31,143,85,.12); --rt-tr: #1a4d8f; --rt-panel: rgba(20,100,58,.08); --rt-line: rgba(20,100,58,.25); }
+#readerView[data-rt="okyanus"]{ --rt-bg: #dfeaf6; --rt-text: #1b2a3d; --rt-head: #144a86; --rt-muted: #5a6f87; --rt-accent: #1d6fd1; --rt-box: rgba(29,111,209,.10); --rt-tr: #7a3b0c; --rt-panel: rgba(20,74,134,.08); --rt-line: rgba(20,74,134,.22); }
+#readerView[data-rt="gunbatimi"] { --rt-bg: #2b1f3a; --rt-text: #f1e6d8; --rt-head: #ffb86b; --rt-muted: #c3a9b8; --rt-accent: #ff7a59; --rt-box: rgba(255,122,89,.14); --rt-tr: #9be7c4; --rt-panel: rgba(255,255,255,.07); --rt-line: rgba(255,184,107,.28); }
+
+#readerView .reader-title { color: var(--rt-head); }
+#readerView .summary-box { background: var(--rt-box); border-left-color: var(--rt-accent); }
+#readerView .summary-box p { color: var(--rt-text); }
+#readerView .reader-controls { background: var(--rt-panel); border-color: var(--rt-line); }
+#readerView .reader-controls span { color: var(--rt-muted) !important; }
+#readerView .reader-controls select { background: transparent; color: var(--rt-text); border-color: var(--rt-accent); }
+#readerView .reader-controls select option { color: #111; }
+#readerView .font-ctl button { background: var(--rt-panel); color: var(--rt-text); border: 1px solid var(--rt-line); }
+#readerView .reader-meta { color: var(--rt-muted); }
+#fullTextContainer .p-container p { color: var(--rt-text); font-family: Georgia, 'Noto Serif', 'Times New Roman', serif; line-height: 1.85; letter-spacing: .005em; }
+#fullTextContainer .p-container { margin-bottom: 20px; }
+#fullTextContainer .translated-text { color: var(--rt-tr); border-left-color: var(--rt-accent); }
+#fullTextContainer.nl-translated:not(.nl-show-orig) .translated-text { color: var(--rt-text); font-family: Georgia, 'Noto Serif', 'Times New Roman', serif; line-height: 1.85; }
+#readerView .p-tools .btn-action-p { color: var(--rt-text); }
+#readerView .p-tools .btn-action-p:hover, #readerView .p-tools .btn-action-p:active { background: var(--rt-panel); }
+#readerView .nl-bar { background: var(--rt-box); border-color: var(--rt-line); color: var(--rt-text); }
+#readerView .nl-bar .nl-toggle { color: var(--rt-accent); border-color: var(--rt-accent); }
+#readerView .reader-fail { background: var(--rt-box); border-color: var(--rt-line); }
+#readerView .reader-fail p, #readerView .reader-fail summary + * { color: var(--rt-text); }
+#readerView .reader-fail h3 { color: var(--rt-accent); }
+#readerView .skel-line { background: linear-gradient(90deg, var(--rt-panel) 25%, var(--rt-line) 50%, var(--rt-panel) 75%); background-size: 200% 100%; }
+#readerView .reader-image { box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+.rt-dots { display: inline-flex; gap: 7px; align-items: center; margin-right: 8px; }
+.rt-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(128,128,128,.55); padding: 0; cursor: pointer; min-width: 0; }
+.rt-dot.on { border-color: var(--rt-accent); box-shadow: 0 0 0 2px var(--rt-accent); }
+.rt-dot[data-rt="sepya"] { background: #f6edd9; } .rt-dot[data-rt="kagit"] { background: #fbfbf8; } .rt-dot[data-rt="orman"] { background: #e3efe2; }
+.rt-dot[data-rt="okyanus"] { background: #dfeaf6; } .rt-dot[data-rt="gunbatimi"] { background: #2b1f3a; } .rt-dot[data-rt="gece"] { background: #0f172a; }
+
+/* Ana dilde okuma modu: çeviri ve seslendirme düğmeleri gereksiz */
+body.nl-readmode #fullTextContainer .p-tools { display: none !important; }
+body.nl-readmode #readerControls > div:first-child { display: none !important; }
+body.nl-readmode #readerControls { justify-content: space-between; }
+#readerView .reader-controls { flex-wrap: wrap; justify-content: space-between; row-gap: 10px; }
+#readerView .font-ctl { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+#readerView .rt-dots { flex-wrap: wrap; }
+#readerView .font-ctl .rt-dot { width: 24px; height: 24px; min-width: 24px; border-radius: 50%; border: 2px solid rgba(128,128,128,.6); padding: 0; }
+#readerView .font-ctl .rt-dot.on { border-color: var(--rt-accent); box-shadow: 0 0 0 2px var(--rt-accent); }
+#readerView .font-ctl .rt-dot[data-rt="sepya"] { background: #f6edd9; } #readerView .font-ctl .rt-dot[data-rt="kagit"] { background: #fbfbf8; }
+#readerView .font-ctl .rt-dot[data-rt="orman"] { background: #bfe0bf; } #readerView .font-ctl .rt-dot[data-rt="okyanus"] { background: #a9c9ee; }
+#readerView .font-ctl .rt-dot[data-rt="gunbatimi"] { background: #5a3d78; } #readerView .font-ctl .rt-dot[data-rt="gece"] { background: #0f172a; }

@@ -146,6 +146,7 @@
     /* ---------- Okuma penceresi: başlık, açıklama ve tüm metin ---------- */
     window.nlModalHook = function (art) {
         try {
+            document.body.classList.toggle('nl-readmode', active());   // ana dilde okuma modunda çeviri/seslendirme düğmeleri gizlenir
             if (!active() || !isForeign(art)) { document.body.classList.remove('nl-read'); return; }
             document.body.classList.add('nl-read');
             const t = $id('modalTitle'); if (t && TR[ckey(art.title)]) t.innerText = TR[ckey(art.title)];
