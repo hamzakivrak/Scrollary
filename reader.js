@@ -173,7 +173,11 @@ async function searchPublisherUrl(art) {
         const isHtml = /^\s*(<!doctype|<html)/i.test(xml);          // Bing çoğu zaman RSS yerine HTML sayfası döndürüyor
         const x = isHtml ? null : new DOMParser().parseFromString(xml, 'text/xml');
         const c = isHtml
-            ? [...new DOMParser().parseFromString(xml, 'text/html').querySelectorAll('a.title, a[class*="title"][href^="http"]')].map(a => ({ href: a.getAttribute('href') || '', text: a.textContent || '' })).filter(i => /^https?:/.test(i.href))
+            ? [...new DOMParser().parseFromString(xml, 'text/html').querySelectorAll('a.title, a[class*="title"][href^="http"]')].map(a => {
+                let h = a.getAttribute('href') || '';
+                if (/bing\.com\/news\/apiclick/i.test(h)) { try { h = new URL(h.replace(/&amp;/g, '&'), 'https://www.bing.com').searchParams.get('url') || h; } catch (e) {} }   // Bing yönlendirme adresinden gerçek haber adresini al
+                return { href: h, text: a.textContent || '' };
+            }).filter(i => /^https?:/.test(i.href) && !/bing\.com\/news\/apiclick/i.test(i.href))
             : [...x.getElementsByTagName('item')].map(n => {
             const t = (n.getElementsByTagName('title')[0] || {}).textContent || '';
             const l = ((n.getElementsByTagName('link')[0] || {}).textContent || '').trim();
