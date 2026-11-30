@@ -74,10 +74,24 @@
         items.forEach(a => {
             const tk = tkOf.get(a); if (tk.size < 2) return;
             const lo = loose();
-            const hit = cl.find(c => similar(c.tk, tk) || (lo && a.timestamp - c.last <= 2 * 3600000 && keyShared(c.tku, tk, common) >= 2));
+            const hit = cl.find(c => (similar(c.tk, tk) && keyShared(c.tk, tk, common) >= (Math.min(c.tk.size, tk.size) <= 4 ? 2 : 3)) || (lo && a.timestamp - c.last <= 2 * 3600000 && keyShared(c.tku, tk, common) >= 3));
             if (hit) { hit.arts.push(a); hit.last = a.timestamp; tk.forEach(w => hit.tku.add(w)); }
             else cl.push({ tk, tku: new Set(tk), arts: [a], last: a.timestamp });
         });
+        // İkinci geçiş: sonradan oluşan kümeler ortak 3 kilit kelimede buluşuyorsa birleştir
+        if (loose()) {
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let i = 0; i < cl.length && !changed; i++) for (let j = i + 1; j < cl.length; j++) {
+                    if (Math.abs(cl[i].last - cl[j].last) <= 2 * 3600000 && keyShared(cl[i].tku, cl[j].tku, common) >= 3) {
+                        cl[i].arts = cl[i].arts.concat(cl[j].arts).sort((x, y) => x.timestamp - y.timestamp);
+                        cl[j].tku.forEach(w => cl[i].tku.add(w)); cl[i].last = Math.max(cl[i].last, cl[j].last);
+                        cl.splice(j, 1); changed = true; break;
+                    }
+                }
+            }
+        }
         const out = [];
         cl.forEach(c => {
             const srcs = new Set(c.arts.map(srcKey).filter(Boolean));
@@ -141,8 +155,12 @@
         } catch (e) {}
         const res = window.gdScore(merged, Date.now(), winH());
         renderBar(res.length);
-        window.__gdMembers = {};
-        return res.map(r => { window.__gdMembers[r.art.link] = r.members; return Object.assign({}, r.art, { _gd: { n: r.n, hot: r.hot, key: r.art.link } }); });
+        window.__gdMembers = {}; window.__gdPick = window.__gdPick || {};
+        return res.map(r => {
+            window.__gdMembers[r.art.link] = r.members;
+            const pick = r.members.find(m => m.link === window.__gdPick[r.art.link]);   // kullanıcının seçtiği kaynak yenilemede de korunur
+            return Object.assign({}, pick || r.art, { _gd: { n: r.n, hot: r.hot, key: r.art.link } });
+        });
     };
     // Rozete dokununca: konuyu yazan tüm kaynaklar listelenir, her biri tek dokunuşla açılır
     window.gdToggleList = function (ev, link) {
@@ -173,13 +191,25 @@
             const art = (typeof filteredArticles !== 'undefined' ? filteredArticles : []).find(a => a._gd && a._gd.key === key);
             if (!wrapper || !art) { if (typeof runTapAction === 'function') runTapAction(m, 'last'); return; }
             if (art.link !== m.link) {
-                wrapper.classList.remove('flipped'); const b = wrapper.querySelector('.card-back'); if (b) b.remove();   // eski haberin özeti kalmasın
-                Object.assign(art, { title: m.title, source: m.source, link: m.link, timestamp: m.timestamp, date: m.date || new Date(m.timestamp), description: m.description || '', content: m.content, image: m.image || art.image });
+                wrapper.classList.remove('flipped'); const bk = wrapper.querySelector('.card-back'); if (bk) bk.remove();   // eski haberin özeti kalmasın
+                const keep = art._gd;
+                Object.keys(art).forEach(k => { delete art[k]; });          // eski kaynağın hiçbir alanı (içerik, çözülmüş link, görsel…) kalmasın
+                Object.assign(art, m, { _gd: keep });
+                window.__gdPick = window.__gdPick || {}; window.__gdPick[key] = m.link;
                 wrapper.dataset.link = art.link; card.dataset.gdCur = art.link;
+                card.classList.toggle('read-article', typeof readArticles !== 'undefined' && readArticles.includes(art.link));
                 const h3 = card.querySelector('.news-content h3'); if (h3) h3.textContent = window.nlTitle ? window.nlTitle(art) : art.title;
                 const badge = card.querySelector('.source-badge'); if (badge) badge.textContent = art.source;
                 const when = card.querySelector('.meta span'); if (when) { const ago = Math.max(0, Math.round((Date.now() - art.timestamp) / 60000)); when.textContent = '🕒 ' + (ago < 60 ? ago + ' dk önce' : ago < 1440 ? Math.floor(ago / 60) + ' sa önce' : Math.floor(ago / 1440) + ' gün önce'); }
-                if (m.image) { const img = card.querySelector('img.main-img'); if (img) { img.style.opacity = 1; img.style.display = ''; img.src = m.image; } }
+                // görsel: yalnızca bu kaynağın görseli; yoksa eski görsel kalmasın, kartfoto başlığa göre yenisini arasın
+                const wrap = card.querySelector('.card-img-wrapper');
+                let img = card.querySelector('img.main-img');
+                if (art.image) {
+                    if (!img && wrap) { img = document.createElement('img'); img.className = 'main-img'; wrap.appendChild(img); }
+                    if (img) { img.style.display = ''; img.style.opacity = 1; img.src = art.image; }
+                } else if (img) { img.remove(); if (wrap) wrap.setAttribute('data-default-img', 'true'); }
+                if (window.nlCardHook) window.nlCardHook(wrapper, art);
+                if (window.cardPhotoHook && !art.image) window.cardPhotoHook(wrapper, art);
             }
             box.querySelectorAll('.gd-row').forEach(r => r.classList.toggle('on', r === box.__row(m)));
             if (window.cardFlipToggle) window.cardFlipToggle(wrapper, art);   // arka yüzde o kaynağın içeriği özetlenir, soru sorulabilir
