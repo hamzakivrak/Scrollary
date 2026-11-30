@@ -434,7 +434,13 @@ const BLOCK_RE = /security service to protect itself|Just a moment\.\.\.|cf-brow
 function isBlockedHtml(html) { return !html || html.length < 800 || (html.length < 60000 && BLOCK_RE.test(html.slice(0, 8000))); }
 // Çıkarılan metnin kendisi "robot engellendi / otomatik erişim yasak" uyarısıysa haber sayma
 const WALL_TEXT_RE = /(automatisierten? Zugriff|Zugriff.{0,40}(blockiert|verweigert)|unbefugten|Data[- ]?Mining|text and data mining|automated (access|means)|scrapers?, ?(crawlers|spiders)|crawlers?, ?spiders?|bot[- ]?traffic|unusual traffic|are you a robot|erişim engellendi|otomatik (erişim|araç)|veri madenciliği|kazıyıcı)/i;
-function looksLikeWallText(paras) { const t = (paras || []).join(' '); return t.length < 6000 && (t.match(new RegExp(WALL_TEXT_RE.source, 'gi')) || []).length >= 2; }
+// Tek başına yeterli kesin engel cümleleri (Cloudflare / WAF / Imperva güvenlik sayfaları)
+const WALL_STRONG_RE = /(security service to protect itself|triggered the security solution|you have been blocked|sorry, you have been blocked|performance (&|and) security by|cloudflare ray id|ray id:\s*[0-9a-f]{8,}|checking (if the site connection is secure|your browser before)|verify(ing)? you are human|enable javascript and cookies to continue|why have i been blocked|incapsula incident|request unsuccessful)/i;
+function looksLikeWallText(paras) {
+    const t = (paras || []).join(' ');
+    if (t.length >= 6000) return false;
+    return WALL_STRONG_RE.test(t) || (t.match(new RegExp(WALL_TEXT_RE.source, 'gi')) || []).length >= 2;
+}
 const JUNK_RE = /(abone ol|tüm hakları saklıdır|çerez|cookie|©|haberi paylaş|follow us|subscribe|newsletter|sign up|advertisement|reklam)/i;
 // Metnin içine/sonuna sıkışan "ilgili haberler, yorumlar, reklam..." bölümleri: görülünce bundan sonrası kesilir
 const END_RE = /^(ilgili haberler|ilgili içerikler|ilgili başlıklar|bunlar da ilginizi|bunları da okuyun|bunu da okuyun|ilginizi çekebilir|çok okunanlar|gündemden|etiketler|yorumlar|yorum yap|yorum yaz|reklam\b|sponsorlu|haberi paylaş|paylaş\b|bizi takip|whatsapp|telegram|google haberler|google news|abone ol|tüm hakları|copyright|©|read more|related|you may also like|recommended|advertisement|sponsored|follow us|share this|editör|kaynak\s*:)/i;
@@ -818,7 +824,8 @@ const _paraJobs = new Map();
 window.fetchArticleParas = function (art) {
     if (!art || !art.link) return Promise.resolve(null);
     const c = READER_CACHE.get(art.link);
-    if (c && c.paras) return Promise.resolve(c.paras);
+    if (c && c.paras && looksLikeWallText(c.paras)) { READER_CACHE.delete(art.link); persistReaderCache(); }
+    else if (c && c.paras) return Promise.resolve(c.paras);
     if (_paraJobs.has(art.link)) return _paraJobs.get(art.link);
     const job = (async () => {
         if (art.content) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return fp; }
@@ -838,7 +845,8 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     const t = TRANSLATIONS[currentRegion];
     const box = $id('fullTextContainer');
 
-    const cached = READER_CACHE.get(art.link);
+    let cached = READER_CACHE.get(art.link);
+    if (cached && looksLikeWallText(cached.paras)) { READER_CACHE.delete(art.link); persistReaderCache(); cached = null; }   // eski sürümde kaydedilmiş robot uyarı sayfasını at
     if (cached && !urlOverride) return renderReaderText(cached.paras, art, cached.via);
     if (art.content && !urlOverride) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return renderReaderText(fp, art, 'yayıncı feed'); }
 
