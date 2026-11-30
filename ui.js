@@ -269,6 +269,7 @@ function setGridSize(size, btnElement, skipSave = false) {
 
 function filterCategory(catKey, btnElement) {
     if (window.sdSetActive) sdSetActive(false, true);   // Son Dakika modundan çık
+    if (window.gdSetActive) gdSetActive(false, true);   // Gündem modundan çık
     isArchiveView = (catKey === 'Arşiv' || catKey === 'Archive');
     document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active')); 
     if(btnElement) btnElement.classList.add('active'); 
@@ -642,6 +643,7 @@ function handleSearch(isSilentRefresh = false) {
         return searchTerms.length === 0 || searchTerms.every(term => searchSpace.includes(term)); 
     });
     if (window.sdActive && window.sdApply) filteredArticles = sdApply(filteredArticles);   // Son Dakika: yeni + tekrarsız
+    else if (window.gdActive && window.gdApply) filteredArticles = gdApply(filteredArticles);   // Gündem: çok kaynağın yazdığı haberler
     if (!isSilentRefresh) {
         document.getElementById('newsGrid').innerHTML = '';
         displayedCount = 0;
@@ -652,7 +654,7 @@ function handleSearch(isSilentRefresh = false) {
     
     if (filteredArticles.length === 0) { 
         const t = TRANSLATIONS[currentRegion];
-        const statusMsg = isFetchingRefresh ? t.waitingText : (window.sdActive && window.sdEmptyText ? sdEmptyText() : t.notFoundText);
+        const statusMsg = isFetchingRefresh ? t.waitingText : (window.sdActive && window.sdEmptyText ? sdEmptyText() : (window.gdActive && window.gdEmptyText ? gdEmptyText() : t.notFoundText));
         const icon = isFetchingRefresh ? '⏳' : '🔍';
         const _wsq = (document.getElementById('searchInput').value || '').trim();
         const _wsBtn = (!isFetchingRefresh && _wsq && window.wsSearchFromBox) ? `<br><button class="ws-empty-btn" onclick="wsSearchFromBox(event)">🌐 “${escapeHtml(_wsq)}” için web'de ara</button>` : '';
@@ -700,7 +702,7 @@ function renderNextBatch(forceClear = false) {
                     <div class="source-badge" onclick="openSourceFilterModal(event)">${escapeHtml(art.source)} ${catText ? '• '+escapeHtml(catText) : ''}</div>
                     ${imgHtml}
                 </div>
-                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : ''}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
+                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._gd ? `<span class="sd-also gd-also">${gdSrcText(art._gd.n, art._gd.hot)}</span>` : (art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : '')}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
             </div>
         `;
 

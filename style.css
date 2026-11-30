@@ -1024,3 +1024,6 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 .set-pane { display: none; }
 .set-pane.on { display: block; }
 .set-pane > .setting-item:first-child { margin-top: 0; }
+.gd-btn.active { background: #fff; color: #d9480f; border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.25); }
+.sd-also.gd-also { color: #fb923c; background: rgba(251,146,60,.14); }
+@media (max-width: 420px) { #gdBtnTxt { display: none; } .gd-btn { padding: 0 9px; } }

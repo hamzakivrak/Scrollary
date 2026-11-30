@@ -20,7 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-analytics-compat.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6.4">
+    <link rel="stylesheet" href="style.css?v=6.5">
     <style id="readerUiV2">
         /* ===== Haber penceresi v2: dar çubuklar, geniş okuma alanı ===== */
         #newsModal .modal-header{padding:6px 10px 0!important}
@@ -76,6 +76,7 @@
                 </div>
                 <div class="menu-right-part">
                     <button id="sdBtn" class="sd-btn" onclick="sdToggle(event)" title="Son dakika haberleri">⚡ <span id="sdBtnTxt">Son Dk</span></button>
+                    <button id="gdBtn" class="sd-btn gd-btn" onclick="gdToggle(event)" title="Gündem: çok kaynağın yazdığı haberler">🔥 <span id="gdBtnTxt">Gündem</span></button>
                     <select id="regionSelect" class="sticky-region-select" onchange="switchGlobalRegion(this.value); event.stopPropagation();" onclick="event.stopPropagation();">
                         <option value="EN">🌐 English (Global/US)</option>
                         <option value="TR">🇹🇷 Türkçe (Türkiye)</option>
@@ -197,7 +198,8 @@
                     <li style="margin-bottom: 12px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--text-main);" data-i18n="g12">🎨 Okuma temaları: Okuma ekranındaki renkli noktalardan Sepya, Kâğıt, Orman, Okyanus, Gün batımı veya Gece seç. A− / A+ ile yazıyı ayarla</li>
                     <li style="margin-bottom: 12px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--text-main);" data-i18n="g13">🔎 Web aramasında yazdığın konu, seçili haber dilinde (örn. Almanca) aranıp o dilin kaynaklarından bulunur</li>
                     <li style="margin-bottom: 12px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--text-main);" data-i18n="g14">🔁 Haber metni gelmezse: "Tekrar dene" veya Orijinal Site sekmesine bak; oradan alınan metin okuma modunda da görünür</li>
-                    <li style="margin-bottom: 0px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--text-main);" data-i18n="g15">⚡ Uygulama, hangi sitenin hangi yolla çekildiğini hatırlar ve en hızlı yolu önce dener</li>
+                    <li style="margin-bottom: 12px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--text-main);" data-i18n="g15">⚡ Uygulama, hangi sitenin hangi yolla çekildiğini hatırlar ve en hızlı yolu önce dener</li>
+                    <li style="margin-bottom: 0px; display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--accent);" data-i18n="g16">🔥 Gündem (üst çubuk): Birden çok kaynağın kısa sürede yazdığı, tepki çeken haberler. Yapay zeka kullanmaz, kota harcamaz. 6 sa / 1 gün / 3 gün seçilebilir</li>
                 </ul>
             </div>
         </div>
@@ -582,16 +584,17 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script>
 (function(){var s=document.getElementById('voiceIdleSec');if(!s)return;var v=null;try{v=localStorage.getItem('voiceIdleSec');}catch(e){}s.value=(v===null||v==='')?'6':v;})();
 </script>
-<script src="config.js?v=5.7"></script>
+<script src="config.js?v=5.8"></script>
 <script src="auth.js?v=5.7"></script>
 <script src="api.js?v=5.5"></script>
 <script src="ozet-yerel.js?v=1"></script>
 <script src="ai.js?v=5.8"></script>
-<script src="ui.js?v=6.5"></script>
+<script src="ui.js?v=6.6"></script>
 <script src="kartfoto.js?v=6.0"></script>
 <script src="kartcevir.js?v=6"></script>
 <script src="anadil.js?v=3"></script>
 <script src="sondakika.js?v=5.4"></script>
+<script src="gundem.js?v=1"></script>
 <script src="websearch.js?v=3"></script>
 <script src="reader.js?v=7.3"></script>
 <script src="native-voice.js?v=1"></script>
