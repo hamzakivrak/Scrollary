@@ -275,8 +275,39 @@ async function matchViaPublisherFeed(art) {
 window.GN_TRACE = [];
 let gnTraceT0 = Date.now();
 function gnT(step, status, ms, extra) { GN_TRACE.push({ at: Date.now() - gnTraceT0, step, status, ms, extra: String(extra == null ? '' : extra).slice(0, 90) }); if (GN_TRACE.length > 80) GN_TRACE.shift(); }
+// ---------- Yol hafızası: hangi kaynak (site) için hangi yol işe yaradıysa onu hatırla ----------
+// Anahtar: 'html:<site>' (sayfa indirme), 'ext:<site>' (metin çıkarma), 'gn' (Google Haberler adresi çözme).
+// Kazanan yol hemen, diğerleri 0.6 sn sonra başlar. Bir yol üst üste başarısız olursa geri atılır; 30 dk sonra tekrar şans verilir.
+const MEM_KEY = 'routeMem2';
+let _mem = null;
+function memLoad() { if (!_mem) { try { _mem = JSON.parse(localStorage.getItem(MEM_KEY) || '{}'); } catch (e) { _mem = {}; } } return _mem; }
+function memSave() { try { const k = Object.keys(_mem); if (k.length > 150) k.slice(0, k.length - 150).forEach(x => delete _mem[x]); localStorage.setItem(MEM_KEY, JSON.stringify(_mem)); } catch (e) {} }
+function memSite(url) { try { return new URL(url).hostname.replace(/^(www|m|amp)\./, ''); } catch (e) { return 'x'; } }
+function memEntry(key, name) { const m = memLoad(); return (m[key] || {})[name] || null; }
+function memWin(key, name) { const m = memLoad(); const e = ((m[key] = m[key] || {})[name] = m[key][name] || { w: 0, f: 0 }); e.w++; e.f = 0; e.t = Date.now(); delete e.ft; memSave(); }
+function memFail(key, name) { const m = memLoad(); const e = ((m[key] = m[key] || {})[name] = m[key][name] || { w: 0, f: 0 }); e.f++; e.ft = Date.now(); memSave(); }
+function memRace(key, tasks) {   // tasks: [{ name, delay, run }]
+    const now = Date.now();
+    let best = null;
+    tasks.forEach(t => {
+        const e = memEntry(key, t.name);
+        if (e && e.w > 0 && !(e.f >= 2 && now - (e.ft || 0) < 1800000) && now - (e.t || 0) < 14 * 86400000 && (!best || e.w > best.w)) best = { name: t.name, w: e.w };
+    });
+    let won = false;
+    return raceStaggered(tasks.map(t => {
+        const e = memEntry(key, t.name);
+        let delay = t.delay;
+        if (best) delay = t.name === best.name ? 0 : Math.max(delay, 600);
+        if (e && e.f >= 3 && now - (e.ft || 0) < 1800000 && !(best && t.name === best.name)) delay += 2500;   // sürekli başarısız yol: son çare
+        return { delay, run: async () => {
+            try { const v = await t.run(); if (!won) { won = true; memWin(key, t.name); } return v; }
+            catch (err) { if (!(err && /iptal/.test(err.message || ''))) memFail(key, t.name); throw err; }
+        } };
+    }));
+}
+
 function tracedTask(name, delay, run) {
-    return { delay, run: async () => {
+    return { name, delay, run: async () => {
         const t = Date.now();
         try { const v = await run(); gnT(name, 'OK', Date.now() - t, v); return v; }
         catch (e) { gnT(name, 'HATA', Date.now() - t, e && e.message); throw e; }
@@ -363,7 +394,7 @@ async function resolveGoogleNewsUrlRaw(link, art, id) {
     // 5) Son çare: başlık + yayıncı adıyla arama motorunda gerçek haberi bul (RSS eşleşmesine zaman tanı)
     if (art) tasks.push(tracedTask('arama(ddg/bing)', artDomain(art) ? 1500 : 0, () => searchPublisherUrl(art)));
 
-    try { return gnRemember(id, await Promise.race([raceStaggered(tasks), new Promise((_, rej) => setTimeout(() => rej(new Error('zaman aşımı (14 sn)')), 14000))])); }
+    try { return gnRemember(id, await Promise.race([memRace('gn', tasks), new Promise((_, rej) => setTimeout(() => rej(new Error('zaman aşımı (14 sn)')), 14000))])); }
     catch (e) { console.warn('[GN çözümü başarısız]', e); return null; }
 }
 
@@ -601,25 +632,18 @@ async function fetchViaRoute(route, url, timeout = 11000) {
 
 // Son kazanan rota ilk sırada, hemen başlar; diğerleri yedek olarak biraz gecikmeyle
 function routesFor() {
-    let best = null;
-    try { best = localStorage.getItem('bestRoute'); } catch (e) {}
     const wb = workerBase();
     const nat = (window.nativePageAvailable && window.nativePageAvailable()) ? [{ delay: 1200, via: 'uygulama', native: true }] : [];
     const routes = nat.concat(wb ? [{ delay: 0, via: 'worker', url: u => `${wb}/raw?url=${encodeURIComponent(u)}` }, ...HTML_ROUTES.map(x => ({ ...x, delay: Math.max(x.delay, 900) }))] : HTML_ROUTES);
-    if (!best || !routes.some(x => x.via === best)) return routes;
-    return routes.map(x => x.via === best ? { ...x, delay: 0 } : { ...x, delay: Math.max(x.delay, 700) });
+    return routes;
 }
 
 async function fetchHtmlRace(url) {
-    let won = false;
-    return raceStaggered(routesFor().map(r => ({
-        delay: r.delay,
+    return memRace('html:' + memSite(url), routesFor().map(r => ({
+        name: r.via, delay: r.delay,
         run: async () => {
-            let html;
-            try { html = await fetchViaRoute(r, url); }
+            try { return await fetchViaRoute(r, url); }
             catch (e) { rtrace(r.via + ': ' + (e && e.message ? e.message : 'hata')); throw e; }
-            if (!won) { won = true; try { localStorage.setItem('bestRoute', r.via); } catch (e) {} }
-            return html;
         }
     })));
 }
@@ -659,9 +683,10 @@ async function extractArticle(url, hint, fresh) {
     };
     let finished = false;
     const traced = (name, fn) => async () => { try { return await fn(); } catch (e) { rtrace(name + ': ' + (e && e.message ? e.message : 'hata')); throw e; } };
-    const page = { delay: 0, run: traced('sayfa', async () => accept(extractFromHtml(await getHtmlShared(url, fresh), hint), 'sayfa')) };
+    const page = { name: 'sayfa', delay: 0, run: traced('sayfa', async () => accept(extractFromHtml(await getHtmlShared(url, fresh), hint), 'sayfa')) };
     // İlk inen sayfa işe yaramazsa (engel sayfası/eksik içerik) diğer yollardan inenleri de dene: her yol kendi HTML'ini ayrı çıkarır
     const extra = routesFor().filter(r => r.delay >= 600).map(r => ({
+        name: 'yol ' + r.via,
         delay: 2500 + r.delay,
         run: traced('yol ' + r.via, async () => {
             if (finished) throw new Error('iptal');
@@ -669,6 +694,7 @@ async function extractArticle(url, hint, fresh) {
         })
     }));
     const jina = {
+        name: 'jina',
         delay: 1200,
         run: async () => {
             const res = await fetchWithTimeout('https://r.jina.ai/' + url, 14000, { headers: { Accept: 'application/json' } });
@@ -681,7 +707,7 @@ async function extractArticle(url, hint, fresh) {
     jina.run = traced('jina', jina.run);
     // MSN: haber metni sayfada değil, kendi içerik API'sinde (JSON) durur
     const msn = (url.match(/msn\.com\/.*?\/(?:ar-)?(AA[0-9A-Za-z]{3,})/) || [])[1];
-    const msnTask = msn ? { delay: 0, run: traced('msn-api', async () => {
+    const msnTask = msn ? { name: 'msn', delay: 0, run: traced('msn-api', async () => {
         const api = 'https://assets.msn.com/content/view/v2/Detail/tr-tr/' + msn;
         let j = null;
         for (const u of [api, 'https://api.allorigins.win/raw?url=' + encodeURIComponent(api), 'https://corsproxy.io/?url=' + encodeURIComponent(api)]) {
@@ -693,7 +719,7 @@ async function extractArticle(url, hint, fresh) {
         if (!ps.join('').trim()) ps = (d.body.textContent || '').split(/\n+/);
         return accept(finalizeParas(ps, hint), 'msn');
     }) } : null;
-    try { const r = await raceStaggered([...(msnTask ? [msnTask] : []), page, jina, ...extra]); finished = true; return r; }
+    try { const r = await memRace('ext:' + memSite(url), [...(msnTask ? [msnTask] : []), page, jina, ...extra]); finished = true; return r; }
     catch (e) {
         if (shortBest) {
             const hs = hintWords(hint), txt = shortBest.paras.join(' ').toLocaleLowerCase('tr');
