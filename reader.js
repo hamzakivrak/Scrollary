@@ -766,6 +766,7 @@ function renderReaderText(paras, art, via) {
     if (typeof window.formatTextWithControls === 'function') window.formatTextWithControls(paras, box);
     else box.innerHTML = paras.map(p => `<p>${escapeHtml(p)}</p>`).join('');
     const mins = Math.max(1, Math.round(paras.join(' ').split(/\s+/).length / 200));
+    box.dataset.rlen = String(paras.join(' ').length);
     box.insertAdjacentHTML('afterbegin', `<div class="reader-meta">⏱️ ~${mins} dk okuma${via ? ' • ' + escapeHtml(via) : ''}</div>`);
     if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
     if (window.nlReaderHook) window.nlReaderHook(paras, art);   // ana dilde okuma modu
@@ -776,9 +777,13 @@ window.readerSyncFromCache = function () {
     try {
         const art = originalState && originalState.art;
         const box = $id('fullTextContainer');
-        if (!art || !box || !box.querySelector('.reader-fail')) return;
+        if (!art || !box) return;
         const hit = READER_CACHE.get(art.link);
-        if (hit && hit.paras && hit.paras.length) renderReaderText(hit.paras, art, hit.via);
+        if (!hit || !hit.paras || !hit.paras.length) return;
+        const failed = !!box.querySelector('.reader-fail');
+        const len = hit.paras.join(' ').length, shown = parseInt(box.dataset.rlen || '0', 10);
+        // okuma sekmesi boşsa ya da Orijinal sayfadan çıkan metin gösterilenden belirgin biçimde uzunsa (veya gösterilen uyarı metniyse) güncelle
+        if (failed || (hit.via === 'orijinal sayfa' && box.dataset.rlen && len > shown * 1.4)) renderReaderText(hit.paras, art, hit.via);
     } catch (e) {}
 };
 
@@ -1158,13 +1163,19 @@ async function doLoadOriginalFrame(interactive) {
         const raw = await getHtmlShared(link);
         if (st.art !== art) return;
         st.html = raw; st.link = link;
-        // Okuma modu metni alamadıysa, indirilen sayfadan çıkardığımız metni yapay zekaya bağlam yap
-        if (!READER_CACHE.has(art.link) && !(art.content && art.content.length > 500)) {
-            const paras = extractFromHtml(raw, art);
-            if (paras.join(' ').length >= 350 && typeof resetArticleChat === 'function') {
-                READER_CACHE.set(art.link, { paras, via: 'önizleme' }); persistReaderCache();
-                resetArticleChat(paras.join('\n'), art.description);
-            }
+        // Orijinal sekmesindeki sayfa "gerçek" sayılır: okuma modunda metin yoksa, uyarı sayfasıysa ya da bu sayfadan çıkan metin belirgin biçimde daha uzunsa okuma metni bundan alınır
+        if (!(art.content && art.content.length > 500)) {
+            try {
+                const paras = extractFromHtml(raw, art);
+                const len = paras.join(' ').length;
+                const old = READER_CACHE.get(art.link);
+                const oldLen = old && old.paras ? old.paras.join(' ').length : 0;
+                if (len >= 350 && !looksLikeWallText(paras) && (!old || looksLikeWallText(old.paras) || len > oldLen * 1.4)) {
+                    READER_CACHE.set(art.link, { paras, via: 'orijinal sayfa' }); persistReaderCache();
+                    if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
+                    if (window.readerSyncFromCache) window.readerSyncFromCache();
+                }
+            } catch (e) {}
         }
         let prep = prepareFrameHtml(raw, link, interactive);
         let interactiveMode = interactive;
