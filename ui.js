@@ -1091,3 +1091,17 @@ window.addEventListener('focus', () => healTouchState(true));
 document.addEventListener('touchstart', () => {
     if (document.body.style.overflow === 'hidden' && !anyModalOpen()) document.body.style.overflow = '';
 }, { passive: true, capture: true });
+
+
+// Ayarlar sekmeleri: Görünüm / Okuma & Dil / Anahtarlar / Destek & Hakkında
+function setSettingsTab(k) {
+    const tabs = document.querySelectorAll('.set-tab-btn'), panes = document.querySelectorAll('.set-pane');
+    if (!tabs.length) return;
+    if (![...panes].some(p => p.dataset.pane === k)) k = panes[0].dataset.pane;
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+    panes.forEach(p => p.classList.toggle('on', p.dataset.pane === k));
+    try { localStorage.setItem('settingsTab', k); } catch (e) {}
+    const body = document.querySelector('#settingsModal .modal-body'); if (body) body.scrollTop = 0;
+}
+window.setSettingsTab = setSettingsTab;
+document.addEventListener('DOMContentLoaded', () => { let k = 'gorunum'; try { k = localStorage.getItem('settingsTab') || k; } catch (e) {} setSettingsTab(k); });

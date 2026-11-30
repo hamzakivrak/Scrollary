@@ -20,7 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-analytics-compat.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6.3">
+    <link rel="stylesheet" href="style.css?v=6.4">
     <style id="readerUiV2">
         /* ===== Haber penceresi v2: dar çubuklar, geniş okuma alanı ===== */
         #newsModal .modal-header{padding:6px 10px 0!important}
@@ -212,8 +212,127 @@
                 </div>
             </div>
             <div class="modal-body" style="flex: 1; overflow-y: auto; display: block; padding: 20px; padding-bottom: 60px; -webkit-overflow-scrolling: touch; cursor: default;">
+                <div class="set-tabs" id="settingsTabs"><button type="button" class="set-tab-btn" data-tab="gorunum" onclick="setSettingsTab('gorunum')">🎨 Görünüm</button><button type="button" class="set-tab-btn" data-tab="okuma" onclick="setSettingsTab('okuma')">📖 Okuma & Dil</button><button type="button" class="set-tab-btn" data-tab="anahtar" onclick="setSettingsTab('anahtar')">🔑 Anahtarlar</button><button type="button" class="set-tab-btn" data-tab="destek" onclick="setSettingsTab('destek')">💬 Destek</button></div>
+                <div class="set-pane" data-pane="gorunum">
                 <details class="setting-item">
-                    <summary>Hesap Girişi</summary>
+                    <summary data-i18n="themeTitle">🎨 Tema Seçimi</summary>
+                    <div class="setting-detail">
+                        <div class="view-controls" id="themeBtnsWrapper" style="margin-bottom:0;"></div>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary data-i18n="layoutTitle">📐 Görünüm Boyutu</summary>
+                    <div class="setting-detail">
+                        <div class="view-controls" id="layoutBtnsWrapper"></div>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary>🖥️ Görünüm Modu</summary>
+                    <div class="setting-detail">
+                        <div class="view-controls" id="viewModeBtns" style="margin-bottom:6px;">
+                            <button type="button" class="view-btn vm-btn" data-mode="auto" onclick="setViewMode('auto')">🔄 Otomatik</button>
+                            <button type="button" class="view-btn vm-btn" data-mode="mobile" onclick="setViewMode('mobile')">📱 Mobil</button>
+                            <button type="button" class="view-btn vm-btn" data-mode="pc" onclick="setViewMode('pc')">🖥️ PC</button>
+                        </div>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 14px;"><b>Otomatik:</b> ekran genişliğine göre (eskisi gibi). <b>Mobil:</b> her cihazda tek sütun, telefon düzeni. <b>PC:</b> her cihazda çok sütunlu geniş düzen (telefonda yan yana 2 sütun). Bu seçim yalnızca bu cihaz için geçerlidir.</p>
+                        <label class="tap-label">Vurgu rengi</label>
+                        <div class="accent-row" id="accentBtns">
+                            <button type="button" class="accent-dot reset" data-color="" onclick="setAccent('')" title="Temanın kendi rengi">↺</button>
+                            <button type="button" class="accent-dot" data-color="#e11d48" style="background:#e11d48" onclick="setAccent('#e11d48')" title="Kırmızı"></button>
+                            <button type="button" class="accent-dot" data-color="#f97316" style="background:#f97316" onclick="setAccent('#f97316')" title="Turuncu"></button>
+                            <button type="button" class="accent-dot" data-color="#eab308" style="background:#eab308" onclick="setAccent('#eab308')" title="Sarı"></button>
+                            <button type="button" class="accent-dot" data-color="#22c55e" style="background:#22c55e" onclick="setAccent('#22c55e')" title="Yeşil"></button>
+                            <button type="button" class="accent-dot" data-color="#0ea5e9" style="background:#0ea5e9" onclick="setAccent('#0ea5e9')" title="Mavi"></button>
+                            <button type="button" class="accent-dot" data-color="#8b5cf6" style="background:#8b5cf6" onclick="setAccent('#8b5cf6')" title="Mor"></button>
+                            <button type="button" class="accent-dot" data-color="#ec4899" style="background:#ec4899" onclick="setAccent('#ec4899')" title="Pembe"></button>
+                        </div>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary>⚡ Performans Modu</summary>
+                    <div class="setting-detail">
+                        <div class="view-controls" id="perfModeBtns" style="margin-bottom:6px;">
+                            <button type="button" class="view-btn vm-btn" data-mode="auto" onclick="setPerfMode('auto')">🔄 Otomatik</button>
+                            <button type="button" class="view-btn vm-btn" data-mode="on" onclick="setPerfMode('on')">⚡ Açık</button>
+                            <button type="button" class="view-btn vm-btn" data-mode="off" onclick="setPerfMode('off')">✨ Kapalı</button>
+                        </div>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 6px;">Açıkken arka plandaki hareketli bulanık lekeler, dönen amblemler ve bulanıklık efektleri kapanır; kaydırma akıcı olur. <b>Otomatik:</b> Android uygulamasında ve zayıf cihazlarda açık. Kaydırma takılırsa <b>Açık</b> yap.</p>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary>🖼️ Fotoğrafı Olmayan Haberler</summary>
+                    <div class="setting-detail">
+                        <div class="view-controls" id="cardPhotoBtns" style="margin-bottom:6px;">
+                            <button type="button" class="view-btn vm-btn" data-mode="on" onclick="setCardPhotoFind('on')">✅ Görsel bul</button>
+                            <button type="button" class="view-btn vm-btn" data-mode="off" onclick="setCardPhotoFind('off')">⛔ Kapalı</button>
+                        </div>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 6px;">Fotoğrafı olmayan (veya fotoğrafı açılmayan) kartlara, başlığa ve varsa özete göre ilgili bir görsel aranır. Bulunan görselin köşesinde <b>"ilgili görsel"</b> yazar; haberin kendi fotoğrafı olmayabilir. Bulunamazsa amblem kalır. Yalnızca ekrana yaklaşan kartlar aranır. TV'de etkisizdir.</p>
+                    </div>
+                </details>
+                </div>
+
+                <div class="set-pane" data-pane="okuma">
+                <details class="setting-item">
+                    <summary>🌍 Ana Dil ve Kullanım Amacı</summary>
+                    <div class="setting-detail">
+                        <label class="tap-label" for="nativeLangSel">Ana dilim</label>
+                        <select id="nativeLangSel" class="tap-select" onchange="setNativeLang(this.value)"></select>
+                        <label class="tap-label" for="langModeSel">Scrollary'yi şunun için kullanıyorum</label>
+                        <select id="langModeSel" class="tap-select" onchange="setLangMode(this.value)">
+                            <option value="learn">🎓 Dil öğrenme (haber orijinal dilde, istediğimi çeviririm)</option>
+                            <option value="read">📰 Yabancı haberleri kendi dilimde okuma (otomatik çeviri)</option>
+                        </select>
+                        <p id="langModeHint" style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;"></p>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary>👆 Haber Kartı Dokunuşları</summary>
+                    <div class="setting-detail">
+                        <label class="tap-label" for="tapPref_single">Tek dokunuşta aç</label>
+                        <select id="tapPref_single" class="tap-select" onchange="setTapAction('single', this.value)">
+                            <option value="flip">🔄 Kartı çevir: özet + habere soru sor</option>
+                            <option value="last">🕘 Son kullanılan mod (okuma / orijinal / temiz metin / etkileşimli)</option>
+                            <option value="reader">📖 Okuma modu + yapay zeka (cümle inceleme)</option>
+                            <option value="embedded">🖼️ Uygulama içinde orijinal site</option>
+                            <option value="browser">🌐 Tarayıcıda orijinal site</option>
+                        </select>
+                        <label class="tap-label" for="tapPref_double">Çift dokunuşta aç</label>
+                        <select id="tapPref_double" class="tap-select" onchange="setTapAction('double', this.value)">
+                            <option value="flip">🔄 Kartı çevir: özet + habere soru sor</option>
+                            <option value="last">🕘 Son kullanılan mod (okuma / orijinal / temiz metin / etkileşimli)</option>
+                            <option value="browser">🌐 Tarayıcıda orijinal site</option>
+                            <option value="embedded">🖼️ Uygulama içinde orijinal site</option>
+                            <option value="reader">📖 Okuma modu + yapay zeka (cümle inceleme)</option>
+                            <option value="off">⛔ Kapalı (tek dokunuş daha hızlı açılır)</option>
+                        </select>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;">Okuma ekranında "Orijinal Site" sekmesine çift dokunmak da haberi tarayıcıda açar.</p>
+                    </div>
+                </details>
+
+                <details class="setting-item">
+                    <summary>🎙️ Sesli Asistan</summary>
+                    <div class="setting-detail">
+                        <label class="tap-label" for="voiceIdleSec">Konuşma bitince tekrar dinle; sessizlikte kapan</label>
+                        <select id="voiceIdleSec" class="tap-select" onchange="localStorage.setItem('voiceIdleSec', this.value)">
+                            <option value="0">Kapalı (tek komut, tekrar dinlemez)</option>
+                            <option value="4">4 saniye sessizlikte kapan</option>
+                            <option value="6">6 saniye sessizlikte kapan</option>
+                            <option value="8">8 saniye sessizlikte kapan</option>
+                            <option value="12">12 saniye sessizlikte kapan</option>
+                        </select>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;">Asistan konuşmasını bitirince mikrofon kendiliğinden açılır. "Kapat", "yeter", "çıkabilirsin" gibi ifadelerle ya da seçilen süre kadar sessiz kalırsan kapanır.</p>
+                    </div>
+                </details>
+                </div>
+
+                <div class="set-pane" data-pane="anahtar">
+                <details class="setting-item">
+                    <summary>👤 Hesap Girişi</summary>
                     <div class="setting-detail">
                         <button id="loginBtn" class="btn-login" style="width:100%; justify-content:center; padding:12px;" onclick="signInWithGoogle()" data-i18n="login">Google ile Giriş Yap</button>
                         <div id="authDiagLine" style="display:none; margin-top:8px; font-size:.78rem; color:var(--text-muted); word-break:break-word;"></div>
@@ -273,69 +392,6 @@
                         </div>
                     </div>
                 </details>
-                
-
-                <details class="setting-item">
-                    <summary>🌍 Ana Dil ve Kullanım Amacı</summary>
-                    <div class="setting-detail">
-                        <label class="tap-label" for="nativeLangSel">Ana dilim</label>
-                        <select id="nativeLangSel" class="tap-select" onchange="setNativeLang(this.value)"></select>
-                        <label class="tap-label" for="langModeSel">Scrollary'yi şunun için kullanıyorum</label>
-                        <select id="langModeSel" class="tap-select" onchange="setLangMode(this.value)">
-                            <option value="learn">🎓 Dil öğrenme (haber orijinal dilde, istediğimi çeviririm)</option>
-                            <option value="read">📰 Yabancı haberleri kendi dilimde okuma (otomatik çeviri)</option>
-                        </select>
-                        <p id="langModeHint" style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;"></p>
-                    </div>
-                </details>
-
-                <details class="setting-item">
-                    <summary>👆 Haber Kartı Dokunuşları</summary>
-                    <div class="setting-detail">
-                        <label class="tap-label" for="tapPref_single">Tek dokunuşta aç</label>
-                        <select id="tapPref_single" class="tap-select" onchange="setTapAction('single', this.value)">
-                            <option value="flip">🔄 Kartı çevir: özet + habere soru sor</option>
-                            <option value="last">🕘 Son kullanılan mod (okuma / orijinal / temiz metin / etkileşimli)</option>
-                            <option value="reader">📖 Okuma modu + yapay zeka (cümle inceleme)</option>
-                            <option value="embedded">🖼️ Uygulama içinde orijinal site</option>
-                            <option value="browser">🌐 Tarayıcıda orijinal site</option>
-                        </select>
-                        <label class="tap-label" for="tapPref_double">Çift dokunuşta aç</label>
-                        <select id="tapPref_double" class="tap-select" onchange="setTapAction('double', this.value)">
-                            <option value="flip">🔄 Kartı çevir: özet + habere soru sor</option>
-                            <option value="last">🕘 Son kullanılan mod (okuma / orijinal / temiz metin / etkileşimli)</option>
-                            <option value="browser">🌐 Tarayıcıda orijinal site</option>
-                            <option value="embedded">🖼️ Uygulama içinde orijinal site</option>
-                            <option value="reader">📖 Okuma modu + yapay zeka (cümle inceleme)</option>
-                            <option value="off">⛔ Kapalı (tek dokunuş daha hızlı açılır)</option>
-                        </select>
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;">Okuma ekranında "Orijinal Site" sekmesine çift dokunmak da haberi tarayıcıda açar.</p>
-                    </div>
-                </details>
-
-                <details class="setting-item">
-                    <summary>🎙️ Sesli Asistan</summary>
-                    <div class="setting-detail">
-                        <label class="tap-label" for="voiceIdleSec">Konuşma bitince tekrar dinle; sessizlikte kapan</label>
-                        <select id="voiceIdleSec" class="tap-select" onchange="localStorage.setItem('voiceIdleSec', this.value)">
-                            <option value="0">Kapalı (tek komut, tekrar dinlemez)</option>
-                            <option value="4">4 saniye sessizlikte kapan</option>
-                            <option value="6">6 saniye sessizlikte kapan</option>
-                            <option value="8">8 saniye sessizlikte kapan</option>
-                            <option value="12">12 saniye sessizlikte kapan</option>
-                        </select>
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;">Asistan konuşmasını bitirince mikrofon kendiliğinden açılır. "Kapat", "yeter", "çıkabilirsin" gibi ifadelerle ya da seçilen süre kadar sessiz kalırsan kapanır.</p>
-                    </div>
-                </details>
-
-                <details class="setting-item">
-                    <summary>🔍 Google çözüm tanısı</summary>
-                    <div class="setting-detail">
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 8px;">Akıştaki ilk Google haberini baştan çözmeyi dener ve her adımın süresini/sonucunu listeler. Sonucun ekran görüntüsünü gönderirsen neyin takıldığını görürüm.</p>
-                        <button type="button" class="tap-select" style="cursor:pointer;" onclick="runGnDiagnostic()">▶ Testi çalıştır</button>
-                        <pre id="gnDiagOut" style="white-space:pre-wrap;word-break:break-word;font-size:.7rem;line-height:1.35;margin:10px 0 0;max-height:320px;overflow:auto;user-select:text;"></pre>
-                    </div>
-                </details>
 
                 <details class="setting-item">
                     <summary>⚡ Hızlı Sunucu (Cloudflare Worker)</summary>
@@ -348,65 +404,18 @@
                 </details>
 
                 <details class="setting-item">
-                    <summary>⚡ Performans Modu</summary>
+                    <summary>🔍 Google çözüm tanısı</summary>
                     <div class="setting-detail">
-                        <div class="view-controls" id="perfModeBtns" style="margin-bottom:6px;">
-                            <button type="button" class="view-btn vm-btn" data-mode="auto" onclick="setPerfMode('auto')">🔄 Otomatik</button>
-                            <button type="button" class="view-btn vm-btn" data-mode="on" onclick="setPerfMode('on')">⚡ Açık</button>
-                            <button type="button" class="view-btn vm-btn" data-mode="off" onclick="setPerfMode('off')">✨ Kapalı</button>
-                        </div>
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 6px;">Açıkken arka plandaki hareketli bulanık lekeler, dönen amblemler ve bulanıklık efektleri kapanır; kaydırma akıcı olur. <b>Otomatik:</b> Android uygulamasında ve zayıf cihazlarda açık. Kaydırma takılırsa <b>Açık</b> yap.</p>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 8px;">Akıştaki ilk Google haberini baştan çözmeyi dener ve her adımın süresini/sonucunu listeler. Sonucun ekran görüntüsünü gönderirsen neyin takıldığını görürüm.</p>
+                        <button type="button" class="tap-select" style="cursor:pointer;" onclick="runGnDiagnostic()">▶ Testi çalıştır</button>
+                        <pre id="gnDiagOut" style="white-space:pre-wrap;word-break:break-word;font-size:.7rem;line-height:1.35;margin:10px 0 0;max-height:320px;overflow:auto;user-select:text;"></pre>
                     </div>
                 </details>
+                </div>
 
-                <details class="setting-item">
-                    <summary>🖥️ Görünüm Modu</summary>
-                    <div class="setting-detail">
-                        <div class="view-controls" id="viewModeBtns" style="margin-bottom:6px;">
-                            <button type="button" class="view-btn vm-btn" data-mode="auto" onclick="setViewMode('auto')">🔄 Otomatik</button>
-                            <button type="button" class="view-btn vm-btn" data-mode="mobile" onclick="setViewMode('mobile')">📱 Mobil</button>
-                            <button type="button" class="view-btn vm-btn" data-mode="pc" onclick="setViewMode('pc')">🖥️ PC</button>
-                        </div>
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 14px;"><b>Otomatik:</b> ekran genişliğine göre (eskisi gibi). <b>Mobil:</b> her cihazda tek sütun, telefon düzeni. <b>PC:</b> her cihazda çok sütunlu geniş düzen (telefonda yan yana 2 sütun). Bu seçim yalnızca bu cihaz için geçerlidir.</p>
-                        <label class="tap-label">Vurgu rengi</label>
-                        <div class="accent-row" id="accentBtns">
-                            <button type="button" class="accent-dot reset" data-color="" onclick="setAccent('')" title="Temanın kendi rengi">↺</button>
-                            <button type="button" class="accent-dot" data-color="#e11d48" style="background:#e11d48" onclick="setAccent('#e11d48')" title="Kırmızı"></button>
-                            <button type="button" class="accent-dot" data-color="#f97316" style="background:#f97316" onclick="setAccent('#f97316')" title="Turuncu"></button>
-                            <button type="button" class="accent-dot" data-color="#eab308" style="background:#eab308" onclick="setAccent('#eab308')" title="Sarı"></button>
-                            <button type="button" class="accent-dot" data-color="#22c55e" style="background:#22c55e" onclick="setAccent('#22c55e')" title="Yeşil"></button>
-                            <button type="button" class="accent-dot" data-color="#0ea5e9" style="background:#0ea5e9" onclick="setAccent('#0ea5e9')" title="Mavi"></button>
-                            <button type="button" class="accent-dot" data-color="#8b5cf6" style="background:#8b5cf6" onclick="setAccent('#8b5cf6')" title="Mor"></button>
-                            <button type="button" class="accent-dot" data-color="#ec4899" style="background:#ec4899" onclick="setAccent('#ec4899')" title="Pembe"></button>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="setting-item">
-                    <summary>🖼️ Fotoğrafı Olmayan Haberler</summary>
-                    <div class="setting-detail">
-                        <div class="view-controls" id="cardPhotoBtns" style="margin-bottom:6px;">
-                            <button type="button" class="view-btn vm-btn" data-mode="on" onclick="setCardPhotoFind('on')">✅ Görsel bul</button>
-                            <button type="button" class="view-btn vm-btn" data-mode="off" onclick="setCardPhotoFind('off')">⛔ Kapalı</button>
-                        </div>
-                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 6px;">Fotoğrafı olmayan (veya fotoğrafı açılmayan) kartlara, başlığa ve varsa özete göre ilgili bir görsel aranır. Bulunan görselin köşesinde <b>"ilgili görsel"</b> yazar; haberin kendi fotoğrafı olmayabilir. Bulunamazsa amblem kalır. Yalnızca ekrana yaklaşan kartlar aranır. TV'de etkisizdir.</p>
-                    </div>
-                </details>
-
-                <details class="setting-item">
-                    <summary data-i18n="themeTitle">🎨 Tema Seçimi</summary>
-                    <div class="setting-detail">
-                        <div class="view-controls" id="themeBtnsWrapper" style="margin-bottom:0;"></div>
-                    </div>
-                </details>
-                <details class="setting-item">
-                    <summary data-i18n="layoutTitle">📐 Görünüm Boyutu</summary>
-                    <div class="setting-detail">
-                        <div class="view-controls" id="layoutBtnsWrapper"></div>
-                    </div>
-                </details>
+                <div class="set-pane" data-pane="destek">
                 <details class="setting-item" id="supportSection">
-                    <summary>Destek & Geri Bildirim</summary>
+                    <summary>☕ Destek & Geri Bildirim</summary>
                     <div class="setting-detail" style="user-select: auto;">
                         <h4 style="color: var(--text-main); margin: 0 0 5px 0;">Projeye Destek Olun ☕</h4>
                         <p style="color: var(--text-muted); font-size: 0.85rem; margin:0 0 10px 0;">Scrollary'nin sunucu maliyetlerine ve gelişimine katkıda bulunmak isterseniz destek olabilirsiniz.</p>
@@ -429,14 +438,17 @@
                         </form>
                     </div>
                 </details>
+
                 <details class="setting-item">
-                    <summary>Hakkında</summary>
+                    <summary>ℹ️ Hakkında</summary>
                     <div class="setting-detail" style="color: var(--text-muted); font-size: 0.9rem;">
                         <p style="margin:0;"><strong>Scrollary News Radar</strong></p>
                         <p style="margin:0;">Sürüm: 2.9.0 AI Integration</p>
                         <p style="margin:0;">Tüm hakları saklıdır © 2026</p>
                     </div>
                 </details>
+                </div>
+
             </div>
         </div>
     </div>
@@ -575,7 +587,7 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script src="api.js?v=5.5"></script>
 <script src="ozet-yerel.js?v=1"></script>
 <script src="ai.js?v=5.8"></script>
-<script src="ui.js?v=6.4"></script>
+<script src="ui.js?v=6.5"></script>
 <script src="kartfoto.js?v=6.0"></script>
 <script src="kartcevir.js?v=6"></script>
 <script src="anadil.js?v=3"></script>

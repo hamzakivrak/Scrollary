@@ -1015,3 +1015,12 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 .cb-sum .cb-list li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--c-accent); }
 .cb-sum .cb-note { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--c-line); font: .74rem/1.4 system-ui, sans-serif; color: var(--c-muted); }
 .cb-title { font-size: 1rem; letter-spacing: .005em; }
+
+/* ===== v7.5: ayarlar sekmeleri ===== */
+.set-tabs { position: sticky; top: -20px; z-index: 6; display: flex; gap: 6px; overflow-x: auto; margin: -20px -20px 16px; padding: 12px 14px 10px; background: var(--surface); border-bottom: 1px solid rgba(255,255,255,.08); scrollbar-width: none; }
+.set-tabs::-webkit-scrollbar { display: none; }
+.set-tab-btn { flex: 0 0 auto; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: var(--text-muted); padding: 9px 14px; border-radius: 999px; font-weight: 700; font-size: .84rem; cursor: pointer; white-space: nowrap; }
+.set-tab-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.set-pane { display: none; }
+.set-pane.on { display: block; }
+.set-pane > .setting-item:first-child { margin-top: 0; }
