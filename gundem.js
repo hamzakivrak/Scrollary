@@ -53,10 +53,10 @@
         const min = Math.min(x.size, y.size), union = x.size + y.size - inter;
         return (inter >= 3 && inter / min >= 0.6) || (inter >= 2 && union > 0 && inter / union >= 0.5);
     }
-    // Zamanı yakın (≤2 sa) haberlerde daha düşük örtüşme yeterli: ortak 2 anlamlı kelime ve %40
-    function similarLoose(x, y) {
-        let inter = 0; x.forEach(w => { if (y.has(w) && !STOP.has(w)) inter++; });
-        return inter >= 2 && inter / Math.min(x.size, y.size) >= 0.4;
+    // Zamanı yakın (≤2 sa) haberlerde 2 "kilit" kelime ortaksa aynı konu sayılır. Kilit kelime = genel olmayan (çok haberde geçmeyen) kelime.
+    function keyShared(x, y, common) {
+        let n = 0; x.forEach(w => { if (y.has(w) && !STOP.has(w) && !common.has(w)) n++; });
+        return n;
     }
     const srcKey = a => String(a.source || '').toLocaleLowerCase('tr').replace(/\s[-–|].*$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -66,12 +66,17 @@
         const items = list.filter(a => a && a.title && isFinite(a.timestamp) && a.timestamp <= now + 5 * 60000 && now - a.timestamp <= winMs)
             .sort((x, y) => x.timestamp - y.timestamp);
         const cl = [];
+        // Genel kelimeler: toplam haberin %4'ünden fazlasında (en az 6) geçen kökler kilit sayılmaz
+        const df = new Map(), tkOf = new Map();
+        items.forEach(a => { const t = tokens(a); tkOf.set(a, t); t.forEach(w => df.set(w, (df.get(w) || 0) + 1)); });
+        const lim = Math.max(6, Math.round(items.length * 0.04)), common = new Set();
+        df.forEach((c, w) => { if (c > lim) common.add(w); });
         items.forEach(a => {
-            const tk = tokens(a); if (tk.size < 2) return;
+            const tk = tkOf.get(a); if (tk.size < 2) return;
             const lo = loose();
-            const hit = cl.find(c => similar(c.tk, tk) || (lo && a.timestamp - c.last <= 2 * 3600000 && similarLoose(c.tk, tk)));
-            if (hit) { hit.arts.push(a); hit.last = a.timestamp; }
-            else cl.push({ tk, arts: [a], last: a.timestamp });
+            const hit = cl.find(c => similar(c.tk, tk) || (lo && a.timestamp - c.last <= 2 * 3600000 && keyShared(c.tku, tk, common) >= 2));
+            if (hit) { hit.arts.push(a); hit.last = a.timestamp; tk.forEach(w => hit.tku.add(w)); }
+            else cl.push({ tk, tku: new Set(tk), arts: [a], last: a.timestamp });
         });
         const out = [];
         cl.forEach(c => {
