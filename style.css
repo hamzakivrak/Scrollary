@@ -1027,3 +1027,9 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 .gd-btn.active { background: #fff; color: #d9480f; border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.25); }
 .sd-also.gd-also { color: #fb923c; background: rgba(251,146,60,.14); }
 @media (max-width: 420px) { #gdBtnTxt { display: none; } .gd-btn { padding: 0 9px; } }
+.sd-also.gd-also { cursor: pointer; }
+.gd-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.gd-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; text-align: left; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: var(--text-main); cursor: pointer; font-size: .8rem; }
+.gd-row b { color: #fb923c; font-size: .74rem; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+.gd-row span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.gd-row i { color: var(--text-muted); font-style: normal; font-size: .72rem; white-space: nowrap; }

@@ -32,6 +32,7 @@ window.onload = () => {
     const cached = JSON.parse(localStorage.getItem('savedNewsArticles')) || [];
     if(cached.length > 0) {
         allArticles = interlaceArticles(cached);
+        if (window.gdRecord) gdRecord(allArticles);
         handleSearch(true); 
         fetchAllRSS(true, true); 
     } else {
@@ -607,6 +608,7 @@ function renderChips() {
 
 function saveToLocalMemory() { 
     try {
+        if (window.gdRecord) gdRecord(allArticles);   // Gündem için 3 günlük hafif geçmiş
         const toSave = allArticles.slice(0, 300); 
         localStorage.setItem('savedNewsArticles', JSON.stringify(toSave));
     } catch(e) {} 
@@ -702,7 +704,7 @@ function renderNextBatch(forceClear = false) {
                     <div class="source-badge" onclick="openSourceFilterModal(event)">${escapeHtml(art.source)} ${catText ? '• '+escapeHtml(catText) : ''}</div>
                     ${imgHtml}
                 </div>
-                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._gd ? `<span class="sd-also gd-also">${gdSrcText(art._gd.n, art._gd.hot)}</span>` : (art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : '')}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
+                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._gd ? `<span class="sd-also gd-also" onclick="gdToggleList(event, '${art.link.replace(/'/g, "\\'")}')">${gdSrcText(art._gd.n, art._gd.hot)} ▾</span>` : (art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : '')}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
             </div>
         `;
 

@@ -14,6 +14,34 @@
     const REACT = /(infial|tepki|öfke|isyan|skandal|rezalet|tartışma|polemik|kepaze|şok|outrage|backlash|scandal|furor|uproar|indignaci|escándalo|empörung|skandal|colère|polémique|скандал|возмущ|غضب)/i;
     const SEVERE = /(patlama|yangın|deprem|sel felaketi|saldırı|katliam|cinayet|hayatını kaybet|öldü|ölü|yaralı|istifa|gözaltı|tutuklan|soruşturma|zam geldi|rekor|çöktü|kaza|protesto|boykot|explosion|attack|killed|dead|resign|arrest|crisis|record|collapse|earthquake|tote|angriff|rücktritt|explosión|muertos|attentat|morts|взрыв|погиб|زلزال|انفجار)/i;
 
+    const HIST_KEY = 'gdHistoryV1', HIST_MAX = 2600, HIST_TTL = 80 * 3600000, LOOSE_KEY = 'gdLoose';
+    let HIST = null, histTimer = null;
+    function hLoad() { if (!HIST) { try { HIST = JSON.parse(localStorage.getItem(HIST_KEY)) || {}; } catch (e) { HIST = {}; } } return HIST; }
+    // Uygulamanın bellekteki 600 haber sınırından bağımsız, hafif bir geçmiş: yalnızca Gündem 3 günlük görünüm için
+    window.gdRecord = function (arts) {
+        try {
+            const h = hLoad(), now = Date.now(); let ch = false;
+            (arts || []).forEach(a => {
+                if (!a || !a.link || !a.title || !isFinite(a.timestamp) || now - a.timestamp > HIST_TTL) return;
+                const k = typeof normLink === 'function' ? normLink(a.link) : a.link;
+                if (!h[k]) { h[k] = [a.title, a.source, a.link, a.timestamp, (a.image && a.image.length < 220 && !a.isDefaultImage) ? a.image : '']; ch = true; }
+            });
+            if (ch) { clearTimeout(histTimer); histTimer = setTimeout(hSave, 1500); }
+        } catch (e) {}
+    };
+    function hSave() {
+        try {
+            const h = hLoad(), now = Date.now();
+            let keys = Object.keys(h);
+            keys.forEach(k => { if (now - h[k][3] > HIST_TTL) delete h[k]; });
+            keys = Object.keys(h);
+            if (keys.length > HIST_MAX) keys.sort((a, b) => h[a][3] - h[b][3]).slice(0, keys.length - HIST_MAX).forEach(k => delete h[k]);
+            localStorage.setItem(HIST_KEY, JSON.stringify(h));
+        } catch (e) {}
+    }
+    const loose = () => { try { return localStorage.getItem(LOOSE_KEY) !== '0'; } catch (e) { return true; } };
+    const STOP = new Set(['yarın', 'bugün', 'işte', 'büyük', 'yeni', 'flaş', 'açıkl', 'canlı', 'video', 'haber', 'nedir', 'sonra', 'neden', 'nasıl', 'son d', 'gelen', 'olan', 'kadar', 'daha', 'tüm', 'dünya', 'türki']);
+
     const norm = s => String(s || '').toLocaleLowerCase('tr').replace(/\s[-–|]\s[^-–|]{2,40}$/, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ');
     function tokens(a) {
         const s = new Set();
@@ -25,6 +53,11 @@
         const min = Math.min(x.size, y.size), union = x.size + y.size - inter;
         return (inter >= 3 && inter / min >= 0.6) || (inter >= 2 && union > 0 && inter / union >= 0.5);
     }
+    // Zamanı yakın (≤2 sa) haberlerde daha düşük örtüşme yeterli: ortak 2 anlamlı kelime ve %40
+    function similarLoose(x, y) {
+        let inter = 0; x.forEach(w => { if (y.has(w) && !STOP.has(w)) inter++; });
+        return inter >= 2 && inter / Math.min(x.size, y.size) >= 0.4;
+    }
     const srcKey = a => String(a.source || '').toLocaleLowerCase('tr').replace(/\s[-–|].*$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
 
     // Saf hesaplama (test edilebilir): list -> [{ art, n, kw, score, hot }]
@@ -35,9 +68,10 @@
         const cl = [];
         items.forEach(a => {
             const tk = tokens(a); if (tk.size < 2) return;
-            const hit = cl.find(c => similar(c.tk, tk));
-            if (hit) { hit.arts.push(a); }
-            else cl.push({ tk, arts: [a] });
+            const lo = loose();
+            const hit = cl.find(c => similar(c.tk, tk) || (lo && a.timestamp - c.last <= 2 * 3600000 && similarLoose(c.tk, tk)));
+            if (hit) { hit.arts.push(a); hit.last = a.timestamp; }
+            else cl.push({ tk, arts: [a], last: a.timestamp });
         });
         const out = [];
         cl.forEach(c => {
@@ -57,9 +91,12 @@
             const ageH = (now - newest) / 3600000;
             const score = ((n - 1) + 0.6 * recent + 0.8 * kw) * Math.exp(-ageH / 20);
             const rep = c.arts.find(a => a.image && !a.isDefaultImage) || c.arts[0];
-            out.push({ art: rep, n, kw, recent, score, hot: words.size > 0 && [...words].some(w => w[0] === 'r') });
+            const bySrc = new Map();
+            c.arts.forEach(a => { const k = srcKey(a); if (k && !bySrc.has(k)) bySrc.set(k, a); });
+            out.push({ art: rep, n, kw, recent, score, hot: words.size > 0 && [...words].some(w => w[0] === 'r'), members: [...bySrc.values()].sort((a, b) => b.timestamp - a.timestamp) });
         });
-        return out.sort((a, b) => b.score - a.score).slice(0, 40);
+        // En çok kaynak yazandan en aza; eşitlikte tepki/ivme puanı
+        return out.sort((a, b) => (b.n - a.n) || (b.score - a.score)).slice(0, 60);
     };
 
     const L = {
@@ -81,15 +118,47 @@
         const b = ensureBar(); if (!b) return;
         const t = T(), cur = winH();
         b.innerHTML = `<div class="sd-bar-info"><b>${t.bar(count)}</b><span>${t.sub}</span></div>` +
-            `<div class="sd-bar-win">${WINDOWS.map(h => `<button class="${h === cur ? 'on' : ''}" onclick="gdSetWindow(${h})">${h >= 24 ? (h / 24) + t.d : h + t.h}</button>`).join('')}</div>`;
+            `<div class="sd-bar-win"><button class="${loose() ? 'on' : ''}" title="Zamanı yakın haberlerde daha esnek eşleştirme" onclick="gdSetLoose(${!loose()})">🔗</button>${WINDOWS.map(h => `<button class="${h === cur ? 'on' : ''}" onclick="gdSetWindow(${h})">${h >= 24 ? (h / 24) + t.d : h + t.h}</button>`).join('')}</div>`;
         b.style.display = window.gdActive ? 'flex' : 'none';
     }
 
     window.gdApply = function (list) {
-        const res = window.gdScore(list, Date.now(), winH());
+        // Geçmişi (3 güne kadar) mevcut listeyle birleştir: kaynak/okunmuş filtrelerine uyanlar
+        const seen = new Set(list.map(a => (typeof normLink === 'function' ? normLink(a.link) : a.link)));
+        const merged = list.slice();
+        try {
+            const h = hLoad(), act = (typeof activeSources !== 'undefined' && activeSources) || null;
+            Object.keys(h).forEach(k => {
+                if (seen.has(k)) return;
+                const e = h[k]; if (act && !act.includes(e[1])) return;
+                merged.push({ title: e[0], source: e[1], link: e[2], timestamp: e[3], date: new Date(e[3]), image: e[4], description: '', categories: [] });
+            });
+        } catch (e) {}
+        const res = window.gdScore(merged, Date.now(), winH());
         renderBar(res.length);
-        return res.map(r => Object.assign({}, r.art, { _gd: { n: r.n, hot: r.hot } }));
+        window.__gdMembers = {};
+        return res.map(r => { window.__gdMembers[r.art.link] = r.members; return Object.assign({}, r.art, { _gd: { n: r.n, hot: r.hot } }); });
     };
+    // Rozete dokununca: konuyu yazan tüm kaynaklar listelenir, her biri tek dokunuşla açılır
+    window.gdToggleList = function (ev, link) {
+        if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+        const card = ev && ev.target && ev.target.closest('.news-card'); if (!card) return;
+        const old = card.querySelector('.gd-list'); if (old) { old.remove(); return; }
+        const members = (window.__gdMembers || {})[link] || []; if (!members.length) return;
+        const box = document.createElement('div'); box.className = 'gd-list';
+        box.addEventListener('click', e => e.stopPropagation());
+        members.forEach(m => {
+            const row = document.createElement('button'); row.type = 'button'; row.className = 'gd-row';
+            const ago = Math.max(0, Math.round((Date.now() - m.timestamp) / 60000));
+            const when = ago < 60 ? ago + ' dk' : ago < 1440 ? Math.floor(ago / 60) + ' sa' : Math.floor(ago / 1440) + ' gün';
+            row.innerHTML = '<b></b><span></span><i></i>';
+            row.children[0].textContent = m.source; row.children[1].textContent = m.title; row.children[2].textContent = when;
+            row.onclick = e => { e.stopPropagation(); if (typeof runTapAction === 'function') runTapAction(m, 'last'); else window.open(m.link, '_blank'); };
+            box.appendChild(row);
+        });
+        card.querySelector('.news-content').appendChild(box);
+    };
+    window.gdSetLoose = function (on) { try { localStorage.setItem(LOOSE_KEY, on ? '1' : '0'); } catch (e) {} if (typeof handleSearch === 'function') handleSearch(); };
     window.gdSetWindow = function (h) { try { localStorage.setItem(WIN_KEY, String(h)); } catch (e) {} if (typeof handleSearch === 'function') handleSearch(); };
 
     function setActive(on, silent) {
