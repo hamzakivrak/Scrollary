@@ -69,9 +69,9 @@
         return out;
     }
 
-    function bingThumb(query, key, w, h, title) {
+    function bingThumb(query, key, w, h, title, suffix) {
         const sub = (hashInt(key) % 4) + 1;
-        return 'https://tse' + sub + '.mm.bing.net/th?q=' + encodeURIComponent(query + ' ' + suffixWord(title)) +
+        return 'https://tse' + sub + '.mm.bing.net/th?q=' + encodeURIComponent(query + (suffix === undefined ? ' ' + suffixWord(title) : suffix)) +
             '&w=' + w + '&h=' + h + '&c=7&rs=1&p=0';
     }
 
@@ -94,7 +94,7 @@
     function hasAnchors(title, extras) {
         const raw = String(title || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
         if (!/[a-zçğıöşü]/.test(raw.join(' '))) return true;   // TAMAMI BÜYÜK HARF başlıkta ayrım yapılamaz
-        const names = new Set();
+        const names = new Map();
         raw.forEach((w, i) => {
             const c = w.replace(/^["'“”‘’(]+/, '');
             const base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
@@ -138,25 +138,46 @@
 
     // Güçlü özel isim sayısı: Her kelimesi büyük harfle başlayan "Başlık Biçimi" başlıklarda büyük harf özel isim kanıtı değildir.
     // Kanıt: ek alan isim (HABAŞ'ta, Rize'de), BÜYÜK HARF kısaltma, ya da başlık biçimi değilse cümle ortasındaki büyük harfli kelime.
-    function strongNames(title) {
+    function strongNames(title) { return strongList(title).length; }
+    function strongList(title) {
         const raw = String(title || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
         const long = raw.filter(w => w.replace(/[^\p{L}]/gu, '').length >= 3);
         const caps = long.filter(w => /^["'“‘(]*[A-ZÇĞİÖŞÜ]/.test(w)).length;
         const titleCase = long.length >= 3 && caps / long.length > 0.6;
         const allCaps = !/[a-zçğıöşü]/.test(raw.join(' '));
-        if (allCaps) return 0;                                   // tamamı büyük harf: ayrım yapılamaz
+        if (allCaps) return [];                                  // tamamı büyük harf: ayrım yapılamaz
         const shout = raw.filter(w => { const b = w.replace(/[^\p{L}]/gu, ''); return b.length >= 3 && b === b.toLocaleUpperCase('tr'); }).length > 2;   // 3+ BÜYÜK HARFLİ kelime = vurgu, kısaltma değil
-        const names = new Set();
+        const names = new Map();
         raw.forEach((w, i) => {
             const c = w.replace(/^["'“‘(]+/, ''), base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
             if (base.length < 3 || !/^[A-ZÇĞİÖŞÜ]/.test(c)) return;
             const suffix = /['’]/.test(c), abbr = !shout && base.length >= 3 && base === base.toLocaleUpperCase('tr') && /\p{L}/u.test(base);
             const sentStart = i === 0 || /[:;.!?…\-–—]$/.test(raw[i - 1]);
             if (shout && base === base.toLocaleUpperCase('tr') && !suffix) return;
-            if (suffix || abbr || (!titleCase && !sentStart)) names.add(base.toLocaleLowerCase('tr'));
+            if (suffix || abbr || (!titleCase && !sentStart)) names.set(base.toLocaleLowerCase('tr'), base);
         });
-        return names.size;
+        return [...names.values()];
     }
+
+
+    // Çok genel, konuya ilişkin görsel sorguları (özel kişi/yer içermez)
+    const TOPICS = [
+        [/maden|kömür|linyit/, 'maden ocağı madencilik'], [/deprem|artçı|zelzele/, 'deprem enkaz arama kurtarma'], [/yangın|alev|itfaiye/, 'itfaiye yangın söndürme'],
+        [/sel|su baskın|fırtına|yağış|hava durumu|kar yağ|don/, 'yağmurlu hava şehir'], [/kaza|çarpış|devril|otoyol|trafik/, 'karayolu trafik'], [/uçak|havalimanı|thy|havayolu/, 'uçak havalimanı'],
+        [/dolar|euro|borsa|enflasyon|faiz|merkez bankası|ekonomi|zam|maaş|asgari ücret|emekli/, 'ekonomi finans para'], [/altın|gümüş|ons/, 'altın külçe'], [/akaryakıt|benzin|motorin|petrol|doğalgaz|elektrik|enerji/, 'enerji petrol rafineri'],
+        [/seçim|oy|sandık|meclis|parti|milletvekili|bakan|cumhurbaşkan|hükümet|kanun|yasa/, 'meclis binası ankara'], [/mahkeme|dava|tutuklan|gözaltı|soruşturma|hakim|savcı|adliye|yargı/, 'adliye adalet terazisi'],
+        [/polis|operasyon|jandarma|suç|cinayet|hırsız|dolandırıc/, 'polis aracı'], [/futbol|maç|lig|gol|teknik direktör|şampiyon|kupa|transfer/, 'futbol stadyumu'], [/basketbol|voleybol|olimpiyat|atlet|spor/, 'spor salonu'],
+        [/hastane|doktor|sağlık|ameliyat|grip|aşı|ilaç|salgın/, 'hastane sağlık'], [/okul|öğrenci|üniversite|sınav|eğitim|öğretmen|yök|meb/, 'okul sınıf eğitim'],
+        [/yapay zeka|teknoloji|telefon|iphone|yazılım|bilgisayar|siber|uygulama|robot|uzay|roket/, 'teknoloji bilgisayar'], [/savaş|çatışma|ordu|asker|füze|saldırı|ateşkes/, 'bayrak gökyüzü'],
+        [/tarım|çiftçi|hasat|buğday|zeytin|hayvan|çay|fındık/, 'tarla tarım'], [/turizm|otel|tatil|plaj|turist/, 'sahil tatil'], [/film|dizi|sinema|oyuncu|konser|müzik|sanat|ödül/, 'sinema salonu'],
+        [/inşaat|konut|kira|tapu|müteahhit|bina/, 'inşaat şantiyesi'], [/işçi|iş kazası|grev|sendika|çalışma/, 'fabrika işçiler'], [/aile|çocuk/, 'aile']
+    ];
+    function topicQuery(art) {
+        const t = (String(art.title || '') + ' ' + String(art.description || '').slice(0, 200)).toLocaleLowerCase('tr');
+        for (const [re, q] of TOPICS) if (re.test(t)) return q;
+        return '';
+    }
+    const KIND = new Map();       // görsel adresi -> 'name' | 'generic'
 
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
     //   1) başlık + özetten özel isimler   2) yalnızca başlık (kısaltılmış arama yok: genel sorgu alakasız sonuç getirir)
@@ -181,8 +202,17 @@
                 }
             } catch (e) {}
         }
-        // 3) Görsel arama (son çare): yalnızca başlıkta en az 2 güçlü özel isim varsa ve görsel yazısızsa. Genel başlıklara Bing rastgele (ünlü) fotoğraf döndürür.
-        if (strongNames(title) + extras.length < 2 || !hasAnchors(title, extras)) return '';
+        // 3) Görsel arama: yalnızca başlıkta en az 2 güçlü özel isim varsa ve görsel yazısızsa. Genel başlıklara Bing rastgele (ünlü) fotoğraf döndürür.
+        const strong = strongNames(title) + extras.length >= 2 && hasAnchors(title, extras);
+        if (!strong) {
+            // 4) Başlıkta tek bir güçlü isim varsa: yalnızca isme ait yazısız görsel
+            const nm = strongList(title).slice(0, 3);
+            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'name'); return ok; } }
+            // 5) Son çare: konuya ilişkin çok genel, yazısız görsel (kişi/yer belirtmeden)
+            const tq = topicQuery(art);
+            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'generic'); return ok; } }
+            return '';
+        }
 
         const queries = [];
         if (extras.length) queries.push(base + ' ' + extras.join(' '));
@@ -194,6 +224,8 @@
             // Arama sonucu görselde alakasız yazı/afiş olabilir: yalnızca temiz fotoğraf kabul edilir (doğrulanamıyorsa da kabul edilmez)
             if ((await textyScore(ok)) === false) return ok;
         }
+        const tq2 = topicQuery(art);
+        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'generic'); return ok; } }
         return '';
     }
 
@@ -214,7 +246,7 @@
         main.onload = () => { main.style.opacity = 1; imgWrap.classList.remove('img-skeleton'); };
         main.src = url;
         imgWrap.removeAttribute('data-default-img');
-        imgWrap.setAttribute('data-headline-photo', '1');
+        imgWrap.setAttribute('data-headline-photo', KIND.get(url) === 'generic' ? '2' : KIND.get(url) === 'name' ? '3' : '1');
     }
 
     async function runJob(job) {
