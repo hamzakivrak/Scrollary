@@ -120,6 +120,58 @@
         return list;
     };
 
+    // ---------- Kaynağı ekle: web'de bulunan haberin yayıncısı listede yoksa tek dokunuşla RSS bulunup eklenir ----------
+    const alnum = x => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    function domKey(h) { const p = String(h || '').replace(/^www\./, '').split('.'); if (p.length <= 2) return p.join('.'); const sl = p[p.length - 2]; return (['co', 'com', 'org', 'net', 'gov', 'edu'].includes(sl) && p[p.length - 1].length === 2 ? p.slice(-3) : p.slice(-2)).join('.'); }
+    function artHost(a) {
+        const f = u => { try { const h = new URL(u).hostname; return /(^|\.)(google|bing|duckduckgo|msn)\./i.test(h) && !/msn\.com$/i.test(h) ? '' : h.replace(/^www\./, ''); } catch (e) { return ''; } };
+        return f(a.pubUrl) || f(a.link) || '';
+    }
+    window.wsCanAdd = function (a) {
+        try {
+            if (!window.wsActive || !a || !a.source || typeof RSS_FEEDS === 'undefined') return false;
+            const sk = alnum(a.source), host = artHost(a), dk = host ? domKey(host) : '';
+            return !RSS_FEEDS.some(f => alnum(f.name) === sk || (dk && (() => { try { return domKey(new URL(f.url).hostname) === dk; } catch (e) { return false; } })()));
+        } catch (e) { return false; }
+    };
+    let wsAdding = false;
+    window.wsAddSource = async function (ev, link) {
+        if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+        const art = (window.wsArticles || []).find(a => a.link === link); if (!art || wsAdding) return;
+        const btn = ev && ev.currentTarget; wsAdding = true;
+        const say = (m, ms) => { if (typeof showToastGlobal === 'function') showToastGlobal(m, ms || 3500); };
+        try {
+            if (btn) btn.textContent = '⏳ ' + (art.source || '');
+            let host = artHost(art);
+            if (!host && typeof resolveGoogleNewsUrl === 'function') { try { const r = await resolveGoogleNewsUrl(art.link); host = r ? new URL(r).hostname.replace(/^www\./, '') : ''; } catch (e) {} }
+            if (!host) { say('⚠️ ' + art.source + ' sitesinin adresi bulunamadı. Kaynak Ekle sekmesinden adres yazabilirsin', 5000); return; }
+            const origin = 'https://' + host, probe = async u => { try { return (await fetchFeedData({ name: host, url: u, cat: '' }, { fast: true })).length; } catch (e) { return 0; } };
+            const found = new Map();
+            const direct = probe(origin).then(n => { if (n) found.set(origin, n); });
+            const disc = (async () => {
+                try {
+                    const doc = new DOMParser().parseFromString(await fetchHtmlRace(origin), 'text/html');
+                    await Promise.all([...doc.querySelectorAll('link[type*="rss"], link[type*="atom"]')].slice(0, 5).map(async l => {
+                        let h = l.getAttribute('href'); if (!h) return;
+                        try { h = new URL(h, origin).href; } catch (e) { return; }
+                        const n = await probe(h); if (n && !found.has(h)) found.set(h, n);
+                    }));
+                } catch (e) {}
+            })();
+            await Promise.all([direct, disc]);
+            if (!found.size) await Promise.all(['/feed', '/rss', '/rss.xml', '/feed.xml'].map(async p => { const n = await probe(origin + p); if (n) found.set(origin + p, n); }));
+            let url = '', n = 0;
+            found.forEach((c, u) => { if (c > n) { n = c; url = u; } });
+            if (!url) {                                           // açık RSS yok: Bing Haberler'den bu siteye ait haberler
+                const bu = bingNewsFeedUrl('site:' + host), bn = await probe(bu);
+                if (bn) { url = bu; n = bn; }
+            }
+            if (!url) { say('⚠️ ' + host + ' için RSS bulunamadı. Kaynak Ekle sekmesinden deneyebilirsin', 5000); return; }
+            await addDiscoveredRss(art.source || host, url);
+        } catch (e) { say('⚠️ Kaynak eklenemedi', 3500); }
+        finally { wsAdding = false; if (typeof handleSearch === 'function') handleSearch(true); }
+    };
+
     window.wsSetWindow = function (w) { if (window.wsActive && wsQuery) window.wsSearch(wsQuery, w); };
 
     window.wsExit = function (e) {

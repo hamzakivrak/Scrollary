@@ -704,7 +704,7 @@ function renderNextBatch(forceClear = false) {
                     <div class="source-badge" onclick="openSourceFilterModal(event)">${escapeHtml(art.source)} ${catText ? '• '+escapeHtml(catText) : ''}</div>
                     ${imgHtml}
                 </div>
-                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${art._gd ? `<span class="sd-also gd-also" onclick="gdToggleList(event, '${art.link.replace(/'/g, "\\'")}')">${gdSrcText(art._gd.n, art._gd.hot)} ▾</span>` : (art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : '')}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
+                <div class="news-content"><h3>${escapeHtml(window.nlTitle ? nlTitle(art) : art.title)}</h3><div class="meta"><span>🕒 ${dateStr}</span>${(window.wsActive && window.wsCanAdd && wsCanAdd(art)) ? `<span class="sd-also ws-add" onclick="wsAddSource(event, '${art.link.replace(/'/g, "\\'")}')">➕ Kaynağı ekle</span>` : ''}${art._gd ? `<span class="sd-also gd-also" onclick="gdToggleList(event, '${art.link.replace(/'/g, "\\'")}')">${gdSrcText(art._gd.n, art._gd.hot)} ▾</span>` : (art._also ? `<span class="sd-also">${sdAlsoText(art._also)}</span>` : '')}${/news\.google\.com/.test(art.link || '') ? '<span class="gn-hint"></span>' : ''}<span class="read-more">${t.readMore || 'Oku →'}</span></div></div>
             </div>
         `;
 

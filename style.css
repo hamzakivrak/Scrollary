@@ -1039,3 +1039,5 @@ body.nl-readmode #readerControls { justify-content: space-between; }
 body.shorts-mode .news-card.gd-open .news-content { height: auto; }
 /* .news-content dokunuşu karta bırakır (pointer-events:none); Gündem rozeti ve kaynak listesi ise kendi dokunuşlarını almalı */
 .news-content .gd-list, .news-content .gd-list *, .news-content .gd-also { pointer-events: auto; }
+.sd-also.ws-add { cursor: pointer; color: #34d399; background: rgba(52,211,153,.14); pointer-events: auto; }
+.news-content .ws-add { pointer-events: auto; }
