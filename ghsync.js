@@ -22,29 +22,33 @@
             if (!r.ok) return null; const t = await r.text(); if (window.memMergeRemote) window.memMergeRemote(t); return t;
         } catch (e) { return null; }
     }
+    async function errOf(res) { let m = ''; try { m = (await res.json()).message || ''; } catch (e) {} return res.status + (m ? ' – ' + m : ''); }
     async function ensureBranch() {
-        const r = await api('/branches/' + BRANCH); if (r.ok) return true;
-        const info = await (await api('')).json(); const def = info.default_branch || 'main';
-        const ref = await (await api('/git/ref/heads/' + def)).json();
+        const r = await api('/branches/' + BRANCH); if (r.ok) return;
+        if (r.status !== 404) throw new Error('Depo erişimi: ' + await errOf(r));
+        const ri = await api(''); if (!ri.ok) throw new Error('Depo bulunamadı/erişilemiyor (depo adı ve token\'ın seçili deposu?): ' + await errOf(ri));
+        const info = await ri.json(); const def = info.default_branch || 'main';
+        const rr = await api('/git/ref/heads/' + def); if (!rr.ok) throw new Error('Ana dal okunamadı: ' + await errOf(rr));
+        const ref = await rr.json();
         const c = await api('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + BRANCH, sha: ref.object.sha }) });
-        return c.ok;
+        if (!c.ok) throw new Error('"' + BRANCH + '" dalı oluşturulamadı: ' + await errOf(c) + ' → token\'da Contents: Read and write olmalı');
     }
     window.ghSync = async function (manual) {
         if (!tok()) { if (manual) setStatus('⚠️ Önce GitHub token girin'); await pull(); return false; }
         if (!navigator.onLine) return false;
         try {
             setStatus('⏳ Eşitleniyor…');
-            if (!(await ensureBranch())) throw new Error('"' + BRANCH + '" dalı oluşturulamadı (token yetkisi?)');
+            await ensureBranch();
             let sha = null, remoteTxt = null;
             const r = await api('/contents/' + FILE + '?ref=' + BRANCH + '&t=' + Date.now());
             if (r.ok) { const j = await r.json(); sha = j.sha; remoteTxt = unb64(j.content || ''); }
-            else if (r.status !== 404) throw new Error('okuma ' + r.status);
+            else if (r.status !== 404) throw new Error('okuma: ' + await errOf(r));
             if (remoteTxt && window.memMergeRemote) window.memMergeRemote(remoteTxt);
             const out = JSON.stringify(prune(localMem()));
             if (remoteTxt && JSON.stringify(prune(JSON.parse(remoteTxt))) === out) { localStorage.setItem('ghLastSync', String(Date.now())); setStatus('✅ Güncel (' + new Date().toLocaleTimeString() + ')'); return true; }
             const body = { message: 'Yol hafızası güncellendi', content: b64(out), branch: BRANCH }; if (sha) body.sha = sha;
             const w = await api('/contents/' + FILE, { method: 'PUT', body: JSON.stringify(body) });
-            if (!w.ok) throw new Error('yazma ' + w.status);
+            if (!w.ok) throw new Error('yazma: ' + await errOf(w));
             localStorage.setItem('ghLastSync', String(Date.now()));
             setStatus('✅ Eşitlendi (' + new Date().toLocaleTimeString() + ')'); return true;
         } catch (e) { setStatus('⚠️ ' + (e && e.message || e)); return false; }
