@@ -1007,8 +1007,58 @@ function resetOriginalFrame(art) {
     iframe.setAttribute('sandbox', 'allow-popups');
     old.parentNode.replaceChild(iframe, old);
     originalState.art = art; originalState.loaded = false; originalState.html = null; originalState.link = null;
+    try { wvRender(null); } catch (e) {}
     setBanner('⏳ Önizleme hazırlanıyor… <small>(çift dokun: tarayıcıda aç)</small>');
 }
+
+// ---------- Haberle ilgili video: sayfadaki YouTube/Vimeo/Dailymotion gömmeleri ve doğrudan video dosyaları ----------
+// Sade önizlemede site scriptleri/iframe'leri atıldığı için videolar kaybolur; burada ayıklayıp çerçevenin ÜSTÜNDE ayrı bir oynatıcıda sunuyoruz.
+function wvExtract(raw, link) {
+    const out = [], seen = new Set();
+    const add = (u, label) => {
+        if (!u) return; let url;
+        try { url = new URL(String(u).trim().replace(/&amp;/g, '&'), link).href; } catch (e) { return; }
+        let m, kind = null, src = url, id = null;
+        if ((m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:[^#]*&)?v=|v\/|shorts\/)|youtu\.be\/)([\w-]{11})/))) { id = 'yt' + m[1]; kind = 'iframe'; src = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0&playsinline=1'; label = label || 'YouTube'; }
+        else if ((m = url.match(/player\.vimeo\.com\/video\/(\d+)|vimeo\.com\/(\d{5,})/))) { id = 'vm' + (m[1] || m[2]); kind = 'iframe'; src = 'https://player.vimeo.com/video/' + (m[1] || m[2]); label = label || 'Vimeo'; }
+        else if ((m = url.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i))) { id = 'dm' + m[1]; kind = 'iframe'; src = 'https://www.dailymotion.com/embed/video/' + m[1]; label = label || 'Dailymotion'; }
+        else if (/\.(mp4|webm|m4v|m3u8)(\?|#|$)/i.test(url) && /^https:/.test(url)) { id = url.replace(/[?#].*$/, ''); kind = 'video'; label = label || 'Video'; }
+        if (!kind || seen.has(id)) return;
+        seen.add(id); out.push({ kind, src, label });
+    };
+    try {
+        const doc = new DOMParser().parseFromString(raw, 'text/html');
+        doc.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"],meta[property="og:video:secure_url"],meta[name="twitter:player"],meta[name="twitter:player:stream"]').forEach(m => add(m.getAttribute('content')));
+        doc.querySelectorAll('iframe[src],iframe[data-src],iframe[data-lazy-src]').forEach(f => add(f.getAttribute('src') || f.getAttribute('data-src') || f.getAttribute('data-lazy-src')));
+        doc.querySelectorAll('video[src],video source[src]').forEach(v => add(v.getAttribute('src')));
+        doc.querySelectorAll('script[type="application/ld+json"]').forEach(s => { try { (function walk(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk); if (/VideoObject/i.test(String(o['@type'] || ''))) { add(o.embedUrl); add(o.contentUrl); } Object.keys(o).forEach(k => walk(o[k])); })(JSON.parse(s.textContent)); } catch (e) {} });
+    } catch (e) {}
+    return out.slice(0, 4);
+}
+function wvRender(vids) {
+    const iv = $id('iframeView'); if (!iv) return;
+    let bar = $id('webVideoBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'webVideoBar'; const bn = $id('iframeBanner'); bn.parentNode.insertBefore(bar, bn.nextSibling); }
+    bar.innerHTML = ''; bar.classList.remove('open');
+    if (!vids || !vids.length) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    const head = document.createElement('button'); head.type = 'button'; head.className = 'wv-head';
+    head.textContent = '🎬 Haberle ilgili video' + (vids.length > 1 ? 'lar (' + vids.length + ')' : '') + ' ▾';
+    const box = document.createElement('div'); box.className = 'wv-box';
+    head.onclick = () => {
+        const open = bar.classList.toggle('open');
+        head.textContent = head.textContent.replace(/[▾▴]$/, open ? '▴' : '▾');
+        if (open && !box.firstChild) vids.forEach(v => {
+            let el;
+            if (v.kind === 'video') { el = document.createElement('video'); el.src = v.src; el.controls = true; el.playsInline = true; el.preload = 'metadata'; }
+            else { el = document.createElement('iframe'); el.src = v.src; el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; el.allowFullscreen = true; el.referrerPolicy = 'strict-origin-when-cross-origin'; el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups'); }
+            el.className = 'wv-player'; box.appendChild(el);
+        });
+        if (!open) box.innerHTML = '';   // kapatınca oynatma durur
+    };
+    bar.appendChild(head); bar.appendChild(box);
+}
+window.wvRender = wvRender;
 
 // Sayfayı iframe'e uygun hale getirir
 function prepareFrameHtml(rawHtml, link, interactive) {
@@ -1184,6 +1234,7 @@ async function doLoadOriginalFrame(interactive) {
         const raw = await getHtmlShared(link);
         if (st.art !== art) return;
         st.html = raw; st.link = link;
+        try { wvRender(wvExtract(raw, link)); } catch (e) {}
         // Orijinal sekmesindeki sayfa "gerçek" sayılır: okuma modunda metin yoksa, uyarı sayfasıysa ya da bu sayfadan çıkan metin belirgin biçimde daha uzunsa okuma metni bundan alınır
         if (!(art.content && art.content.length > 500)) {
             try {

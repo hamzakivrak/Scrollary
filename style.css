@@ -1071,3 +1071,9 @@ body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display:
 #gdBar { flex-wrap: wrap; row-gap: 8px; }
 #gdBar .sd-bar-win { flex-wrap: wrap; gap: 5px; }
 #gdBar .sd-bar-win button { padding: 5px 9px; }
+/* Orijinal site sekmesi: haberle ilgili video */
+#webVideoBar { flex: 0 0 auto; background: var(--surface); border-bottom: 1px solid rgba(255,255,255,.1); }
+#webVideoBar .wv-head { width: 100%; text-align: left; background: transparent; border: 0; color: var(--text-main); font-weight: 700; font-size: .85rem; padding: 10px 15px; cursor: pointer; }
+#webVideoBar .wv-box { display: none; }
+#webVideoBar.open .wv-box { display: block; padding: 0 10px 10px; max-height: 60vh; overflow-y: auto; }
+#webVideoBar .wv-player { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; margin-bottom: 8px; }
