@@ -685,7 +685,7 @@ function renderNextBatch(forceClear = false) {
         const isArchived = !!archivedArticles.find(a=> a.link === art.link);
         const dateObj = new Date(art.date); 
         const today = new Date();
-        let dateStr = (dateObj.getDate() === today.getDate() && dateObj.getMonth() === today.getMonth()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : dateObj.toLocaleDateString([], { day: '2-digit', month: 'short' }) + " " + dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        let dateStr = (dateObj.getDate() === today.getDate() && dateObj.getMonth() === today.getMonth() && dateObj.getFullYear() === today.getFullYear()) ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (dateObj.getFullYear() !== today.getFullYear() ? '📅 ' + dateObj.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' }) : dateObj.toLocaleDateString([], { day: '2-digit', month: 'short' }) + " " + dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         if (window.sdActive && window.sdRelTime) dateStr = sdRelTime(art, dateStr);   // Son Dakika'da "12 dk önce"
         let catText = "";
         if(art.categories && art.categories.length > 0) {
