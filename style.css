@@ -1064,3 +1064,7 @@ body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display:
 .ws-fav-item { display: inline-flex; align-items: center; border-radius: 999px; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.4); overflow: hidden; }
 .ws-fav-item button { background: transparent; border: 0; color: var(--text-main); font-weight: 700; padding: 8px 8px 8px 12px; cursor: pointer; font-size: .85rem; }
 .ws-fav-item button.x { color: var(--text-muted); padding: 8px 12px 8px 4px; }
+
+.ws-fav-list{flex-wrap:nowrap !important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+.ws-fav-list::-webkit-scrollbar{display:none}
+.ws-fav-item{flex:0 0 auto;white-space:nowrap}
