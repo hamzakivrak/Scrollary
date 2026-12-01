@@ -40,12 +40,22 @@
         } catch (e) {}
     }
     const loose = () => { try { return localStorage.getItem(LOOSE_KEY) !== '0'; } catch (e) { return true; } };
-    const STOP = new Set(['yarın', 'bugün', 'işte', 'büyük', 'yeni', 'flaş', 'açıkl', 'canlı', 'video', 'haber', 'nedir', 'sonra', 'neden', 'nasıl', 'son d', 'gelen', 'olan', 'kadar', 'daha', 'tüm', 'dünya', 'türki']);
+    const STOP = new Set(['yarın', 'bugün', 'işte', 'büyük', 'yeni', 'flaş', 'açıkl', 'canlı', 'video', 'haber', 'nedir', 'sonra', 'neden', 'nasıl', 'son d', 'gelen', 'olan', 'kadar', 'daha', 'tüm', 'dünya', 'türki',
+        // İngilizce / Almanca / Fransızca / İspanyolca / Rusça sık haber kelimeleri (kök: ilk 5 harf)
+        'after', 'about', 'their', 'would', 'could', 'says', 'said', 'with', 'from', 'that', 'this', 'have', 'been', 'will', 'over', 'into', 'amid', 'news', 'live', 'watch', 'what', 'when', 'where', 'more', 'than', 'first', 'latest', 'break', 'updat', 'video',
+        'nach', 'über', 'sich', 'wird', 'sind', 'eine', 'einen', 'neue', 'heute', 'jetzt', 'aktue', 'meldu',
+        'dans', 'pour', 'avec', 'plus', 'sont', 'cette', 'après', 'nouve', 'derni', 'direc',
+        'para', 'como', 'sobre', 'tras', 'esta', 'este', 'entre', 'nuevo', 'ahora', 'última', 'direc',
+        'после', 'этого', 'будет', 'новый', 'сегод', 'сейча', 'видео']);
 
-    const norm = s => String(s || '').toLocaleLowerCase('tr').replace(/\s[-–|]\s[^-–|]{2,40}$/, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ');
+    // Her dil kendi kuralıyla işlenir: Türkçe karakter varsa Türkçe küçük harf (İ/I), yoksa düz küçük harf; birleşik işaretler (Hintçe, Arapça) korunur
+    const norm = s => { s = String(s || ''); s = (/[ğüşöçıİ]/i.test(s) ? s.toLocaleLowerCase('tr') : s.toLowerCase()); return s.replace(/\s[-–|]\s[^-–|]{2,40}$/, '').replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' '); };
     function tokens(a) {
         const s = new Set();
-        norm(a.title).split(/\s+/).forEach(w => { if (w.length >= 4) s.add(w.slice(0, 5)); else if (/^\d{2,}$/.test(w)) s.add(w); });
+        norm(a.title).split(/\s+/).forEach(w => {
+            const minLen = /^[\p{Script=Latin}]+$/u.test(w) ? 4 : 3;       // Kiril/Arapça/Devanagari kelimeler daha kısa olabilir
+            if (w.length >= minLen) s.add(w.slice(0, 5)); else if (/^\d{2,}$/.test(w)) s.add(w);
+        });
         return s;
     }
     function similar(x, y) {
@@ -182,13 +192,18 @@
             const ago = Math.max(0, Math.round((Date.now() - m.timestamp) / 60000));
             const when = ago < 60 ? ago + ' dk' : ago < 1440 ? Math.floor(ago / 60) + ' sa' : Math.floor(ago / 1440) + ' gün';
             row.innerHTML = '<b></b><span></span><i></i>';
-            row.children[0].textContent = m.source; row.children[1].textContent = m.title; row.children[2].textContent = when;
+            row.children[0].textContent = m.source; row.children[1].textContent = window.nlTitle ? window.nlTitle(m) : m.title; row.children[2].textContent = when;
+            row.children[1].title = m.title;
             if (m.link === (card.dataset.gdCur || link)) row.classList.add('on');
             row.onclick = e => { e.stopPropagation(); swapCard(card, link, m, box); };
             box.appendChild(row); rows.push([m, row]);
         });
         box.__row = mm => (rows.find(x => x[0] === mm) || [])[1];
         card.querySelector('.news-content').appendChild(box); card.classList.add('gd-open');
+        // Ana dilde okuma modu: yabancı başlıklar toplu çevrilir, satırlar güncellenir (tıklayınca kart da ana dilde görünür)
+        if (window.nlTitleBatch) window.nlTitleBatch(members).then(() => {
+            box.querySelectorAll('.gd-row').forEach((row, i) => { if (members[i] && row.isConnected) row.children[1].textContent = window.nlTitle(members[i]); });
+        });
     };
     // Seçilen kaynağın haberi kartın yerine geçer (başlık, kaynak, görsel, saat) ve kartın arkasında o kaynağın içeriği özetlenir
     function swapCard(card, key, m, box) {

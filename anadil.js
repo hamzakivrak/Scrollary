@@ -94,6 +94,23 @@
         return TR[ckey(art.title)] || art.title;
     };
 
+    // Verilen haberlerin yabancı başlıklarını tek istekte çevirip önbelleğe yazar (Gündem kaynak listesi için)
+    window.nlTitleBatch = async function (arts) {
+        try {
+            if (!active() || !arts || !arts.length) return;
+            const need = arts.filter(a => a && isForeign(a) && !TR[ckey(a.title)]);
+            if (!need.length) return;
+            const titles = need.map(a => String(a.title).replace(/\s*\n\s*/g, ' '));
+            let parts = [];
+            try { const r = await getTranslation(titles.join('\n'), window.nativeLang()); if (r && !r.startsWith('⚠️')) parts = r.split(/\n/).map(x => x.trim()).filter(Boolean); } catch (e) {}
+            if (parts.length === need.length) { need.forEach((a, i) => { TR[ckey(a.title)] = parts[i]; }); saveCache(); return; }
+            for (const a of need) {           // satır sayısı tutmadıysa tek tek
+                try { const r = await getTranslation(a.title, window.nativeLang()); if (r && !r.startsWith('⚠️')) TR[ckey(a.title)] = r; } catch (e) {}
+            }
+            saveCache();
+        } catch (e) {}
+    };
+
     /* ---------- Kart başlıklarını toplu çevirme ---------- */
     const QUEUE = [];
     let running = false, timer = null;
