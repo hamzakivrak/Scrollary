@@ -54,6 +54,19 @@
         try { if (t) localStorage.setItem('ghToken', t.value.trim()); if (r) { const v = r.value.trim(); if (v) localStorage.setItem('ghRepo', v); else localStorage.removeItem('ghRepo'); } } catch (e) {}
         setStatus(tok() ? '✅ Kaydedildi' : 'Kapalı (yalnızca okuma)');
     };
+    window.ghLoadTokenFile = function (inp) {
+        const f = inp && inp.files && inp.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+            const m = String(rd.result || '').match(/(github_pat_[\w]+|gh[pousr]_[\w]+)/);      // dosyada başka yazı olsa da token'ı ayıkla
+            const t = m ? m[1] : String(rd.result || '').trim().split(/\s+/)[0];
+            if (!t || t.length < 20) { setStatus('⚠️ Dosyada geçerli bir token bulunamadı'); inp.value = ''; return; }
+            try { localStorage.setItem('ghToken', t); } catch (e) {}
+            const ti = document.getElementById('ghTokenInput'); if (ti) ti.value = t;
+            inp.value = ''; setStatus('✅ Token dosyadan yüklendi'); window.ghSync(true);
+        };
+        rd.readAsText(f);
+    };
     // Otomatik: açılışta 20 sn sonra bir kez; sonra yol hafızası değiştikçe en fazla 10 dakikada bir
     function schedule() {
         const last = +g('ghLastSync') || 0;
