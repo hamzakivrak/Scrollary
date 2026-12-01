@@ -135,6 +135,27 @@
         return out.sort((a, b) => (b.n - a.n) || (b.score - a.score)).slice(0, 60);
     };
 
+
+    // Aynı olayı anlatan (benzer başlık, ±3 saat) ve gerçek fotoğrafı olan başka bir haber bul (fotoğrafsız kartlara görsel için)
+    window.gdSiblingImage = function (art) {
+        try {
+            if (!art || !art.title || !isFinite(art.timestamp)) return '';
+            const tk = tokens(art); if (tk.size < 3) return '';
+            const pool = (window.allArticles || (typeof allArticles !== 'undefined' ? allArticles : [])).slice();
+            const h = hLoad(); Object.keys(h).forEach(k => { const e = h[k]; if (e[4]) pool.push({ title: e[0], source: e[1], link: e[2], timestamp: e[3], image: e[4] }); });
+            let best = '', bestN = 0, bestDt = 1e18;
+            pool.forEach(b => {
+                if (!b || !b.image || b.isDefaultImage || b.link === art.link || !isFinite(b.timestamp)) return;
+                const dt = Math.abs(b.timestamp - art.timestamp); if (dt > 3 * 3600000) return;
+                if (/favicon|logo|1x1|pixel|placeholder|default/i.test(b.image) || b.image.length > 400) return;
+                const tb = tokens(b); let n = 0; tk.forEach(w => { if (tb.has(w) && !STOP.has(w) && !/^(19|20)\d\d$/.test(w)) n++; });
+                const need = Math.min(tk.size, tb.size) <= 4 ? 2 : 3;
+                if (n >= need && (n > bestN || (n === bestN && dt < bestDt))) { best = b.image; bestN = n; bestDt = dt; }
+            });
+            return best;
+        } catch (e) { return ''; }
+    };
+
     const L = {
         TR: { btn: 'Gündem', title: 'Gündem: çok kaynağın yazdığı, ilgi çeken haberler', bar: n => `🔥 Gündem · ${n} konu`, sub: 'Birden çok kaynağın yazdığı haberler', h: 'sa', d: 'gün', empty: 'Bu sürede birden çok kaynağın yazdığı bir konu bulunamadı. Daha uzun süre seçmeyi dene 🔥', src: n => `🔥 ${n} kaynak`, hot: 'tepki' },
         EN: { btn: 'Trending', title: 'Trending: stories many sources are covering', bar: n => `🔥 Trending · ${n} topics`, sub: 'Stories covered by several sources', h: 'h', d: 'd', empty: 'No story is being covered by several sources in this period. Try a longer range 🔥', src: n => `🔥 ${n} sources`, hot: 'reaction' }

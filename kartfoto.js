@@ -107,10 +107,40 @@
         return names.size + nums >= 1.5;
     }
 
+
+    // Görselde büyük yazı/afiş var mı? (yalnızca CORS izin verirse piksel okunabilir). true = yazılı, false = temiz, null = doğrulanamadı
+    function textyScore(url) {
+        return new Promise(resolve => {
+            const img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
+            const t = setTimeout(() => resolve(null), 4000);
+            img.onerror = () => { clearTimeout(t); resolve(null); };
+            img.onload = () => {
+                clearTimeout(t);
+                try {
+                    const W = 128, H = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
+                    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+                    const d = x.getImageData(0, 0, W, H).data, L = i => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+                    let edges = 0, hot = 0, n = 0;
+                    for (let y = 0; y < H; y++) {
+                        let re = 0;
+                        for (let xx = 1; xx < W; xx++) { const i = (y * W + xx) * 4; if (Math.abs(L(i) - L(i - 4)) > 60) re++; }   // sert açık/koyu geçiş: harf kenarı
+                        edges += re; n += W - 1; if (re / (W - 1) > 0.12) hot++;                                              // çok kenarlı satır: yazı satırı
+                    }
+                    resolve(edges / n > 0.08 || hot >= 4);
+                } catch (e) { resolve(null); }               // tuval kirlendi: okunamadı
+            };
+            img.src = url;
+        });
+    }
+
+    window.cardPhotoTexty = textyScore;
+
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
     //   1) başlık + özetten özel isimler   2) yalnızca başlık (kısaltılmış arama yok: genel sorgu alakasız sonuç getirir)
     async function findPhoto(art) {
         const key = art.link || art.title || '';
+        const sib = window.gdSiblingImage ? window.gdSiblingImage(art) : '';   // aynı olaya ait, aynı saatlerdeki başka haberin fotoğrafı: yazı olsa da güvenilir
+        if (sib) { const okS = await probe(sib, 4000, 200, 100); if (okS) return okS; }
         const title = cleanTitleOf(art.title);
         const tw = toWords(title).slice(0, 7);
         const base = tw.join(' ');
@@ -125,7 +155,9 @@
 
         for (const q of queries) {
             const ok = await probe(bingThumb(q, key, 800, 450, title), 4000, 200, 100);
-            if (ok) return ok;
+            if (!ok) continue;
+            // Arama sonucu görselde alakasız yazı/afiş olabilir: yalnızca temiz fotoğraf kabul edilir (doğrulanamıyorsa da kabul edilmez)
+            if ((await textyScore(ok)) === false) return ok;
         }
         return '';
     }
