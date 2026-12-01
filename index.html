@@ -20,7 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-analytics-compat.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=7.4">
+    <link rel="stylesheet" href="style.css?v=7.5">
     <style id="readerUiV2">
         /* ===== Haber penceresi v2: dar çubuklar, geniş okuma alanı ===== */
         #newsModal .modal-header{padding:6px 10px 0!important}
@@ -88,8 +88,9 @@
                         <option value="AR">🇦🇪 العربية (MENA)</option>
                         <option value="HI">🇮🇳 हिन्दी (India)</option>
                     </select>
-                        <span id="wsFavChips" class="ws-fav-chips"></span>
+                        
                     </div>
+                    <div class="ws-fav-chips" id="wsFavChips"></div>
                     <button onclick="openModalSafe('guideModal'); event.stopPropagation();" class="sticky-icon-btn bar-tv-only" title="Kullanım Rehberi">❓</button>
                     <span class="toggle-icon" id="toggleIcon">▼</span>
                 </div>

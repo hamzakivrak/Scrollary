@@ -1055,7 +1055,7 @@ body:not(.tv-mode) .bar-chips > * { flex: 0 0 auto; }
 body:not(.tv-mode) .bar-chips .sticky-region-select { max-width: 130px; height: 36px; border-radius: 18px; }
 body:not(.tv-mode) #gdBtnTxt { display: inline !important; }
 body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display: none; }
-.ws-fav-chips { display: contents; }
+.ws-fav-chips { display: none; }
 .ws-fav-chip { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 13px; border-radius: 18px; flex: 0 0 auto; white-space: nowrap; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.22); color: #fff; font-weight: 700; font-size: .82rem; cursor: pointer; }
 .ws-fav-chip:active { background: rgba(255,255,255,.25); }
 .ws-fav-row { margin-bottom: 12px; }
@@ -1077,3 +1077,13 @@ body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display:
 #webVideoBar .wv-box { display: none; }
 #webVideoBar.open .wv-box { display: block; padding: 0 10px 10px; max-height: 60vh; overflow-y: auto; }
 #webVideoBar .wv-player { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; margin-bottom: 8px; }
+
+/* Üst çubuk: 1. satır Son Dk · Gündem · dil (sabit), 2. satır favori aramalar (yatay kaydırılır) */
+body:not(.tv-mode) .bar-chips { overflow: visible; mask-image: none; -webkit-mask-image: none; padding-right: 0; }
+body:not(.tv-mode) .ws-fav-chips { order: 4; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 14px 2px 0; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+body:not(.tv-mode) .ws-fav-chips::-webkit-scrollbar { display: none; }
+body:not(.tv-mode) .ws-fav-chips:empty { display: none; }
+body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .ws-fav-chips { display: none; }
+body:not(.tv-mode) .bar-chips .sticky-region-select { max-width: none; flex: 1 1 auto; min-width: 0; }
+body:not(.tv-mode) .bar-chips .sticky-region-select { width: 0; flex: 1 1 0; min-width: 96px; text-overflow: ellipsis; }
+body:not(.tv-mode) .bar-chips { overflow: hidden; }
