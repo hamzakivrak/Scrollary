@@ -286,7 +286,7 @@ const MEM_KEY = 'routeMem2';
 let _mem = null;
 function memLoad() { if (!_mem) { try { _mem = JSON.parse(localStorage.getItem(MEM_KEY) || '{}'); } catch (e) { _mem = {}; } } return _mem; }
 let _memSyncT = null;
-function memSave() { try { clearTimeout(_memSyncT); _memSyncT = setTimeout(() => { try { if (typeof syncToCloud === 'function') syncToCloud(); } catch (e) {} }, 90000); } catch (e) {} try { const k = Object.keys(_mem); if (k.length > 150) k.slice(0, k.length - 150).forEach(x => delete _mem[x]); localStorage.setItem(MEM_KEY, JSON.stringify(_mem)); } catch (e) {} }
+function memSave() { try { clearTimeout(_memSyncT); _memSyncT = setTimeout(() => { try { if (typeof syncToCloud === 'function') syncToCloud(); if (window.ghAutoPush) window.ghAutoPush(); } catch (e) {} }, 90000); } catch (e) {} try { const k = Object.keys(_mem); if (k.length > 150) k.slice(0, k.length - 150).forEach(x => delete _mem[x]); localStorage.setItem(MEM_KEY, JSON.stringify(_mem)); } catch (e) {} }
 window.memMergeRemote = function (str) {   // buluttaki yol hafızasını yerelle birleştir (her giriş için daha yeni olan kalır)
     try {
         const rem = typeof str === 'string' ? JSON.parse(str) : str, m = memLoad();

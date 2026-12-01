@@ -410,6 +410,20 @@
                 </details>
 
                 <details class="setting-item">
+                    <summary>☁️ GitHub yol hafızası</summary>
+                    <div class="setting-detail">
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 8px;">Hangi sitede hangi yolun işe yaradığı, depodaki <b>data</b> dalında <b>routes.json</b> olarak saklanır. Token olmadan yalnızca okur; token varsa güncel hâli yazar (ana siteyi etkilemez).</p>
+                        <label class="tap-label" for="ghRepoInput">Depo (kullanıcı/depo)</label>
+                        <input id="ghRepoInput" class="tap-select" type="text" autocomplete="off" placeholder="hamzakivrak/Scrollary" onchange="ghSaveSettings()">
+                        <label class="tap-label" for="ghTokenInput" style="margin-top:10px;display:block;">GitHub token (yalnızca bu cihazda saklanır)</label>
+                        <input id="ghTokenInput" class="tap-select" type="password" autocomplete="off" placeholder="github_pat_…" onchange="ghSaveSettings()">
+                        <button type="button" class="tap-select" style="cursor:pointer;margin-top:10px;" onclick="ghSaveSettings();ghSync(true)">🔄 Şimdi eşitle</button>
+                        <p id="ghStatus" style="color: var(--text-muted); font-size: 0.8rem; margin: 8px 0 0;">Kapalı (yalnızca okuma)</p>
+                        <p style="color: var(--text-muted); font-size: 0.78rem; margin: 6px 0 0;">Token: GitHub → Settings → Developer settings → Fine-grained tokens → yalnızca bu depo, <b>Contents: Read and write</b>.</p>
+                    </div>
+                </details>
+
+                <details class="setting-item">
                     <summary>🔍 Google çözüm tanısı</summary>
                     <div class="setting-detail">
                         <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0 0 8px;">Akıştaki ilk Google haberini baştan çözmeyi dener ve her adımın süresini/sonucunu listeler. Sonucun ekran görüntüsünü gönderirsen neyin takıldığını görürüm.</p>
@@ -588,6 +602,7 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script>
 (function(){var s=document.getElementById('voiceIdleSec');if(!s)return;var v=null;try{v=localStorage.getItem('voiceIdleSec');}catch(e){}s.value=(v===null||v==='')?'6':v;})();
 </script>
+<script src="ghsync.js?v=1"></script>
 <script src="config.js?v=5.8"></script>
 <script src="auth.js?v=5.8"></script>
 <script src="api.js?v=5.5"></script>
