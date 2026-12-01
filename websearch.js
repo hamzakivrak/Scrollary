@@ -34,7 +34,21 @@
     function hostName(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Web'; } }
 
     // ---------- Arama ----------
+    const TERM_SEP = ' | ';      // birden çok favori kelime: "deprem | maden" → her biri ayrı aranıp birleştirilir
     async function fetchWeb(query, w) {
+        const terms = String(query).split(TERM_SEP).map(s => s.trim()).filter(Boolean).slice(0, 6);
+        if (terms.length <= 1) return fetchWeb1(terms[0] || query, w);
+        const lists = await Promise.all(terms.map(t => fetchWeb1(t, w).catch(() => [])));
+        const out = [], seenL = new Set(), seenT = new Set();
+        lists.forEach(l => l.forEach(a => {
+            const lk = typeof normLink === 'function' ? normLink(a.link) : a.link, tk = titleKey(a.title);
+            if (seenL.has(lk) || (tk && seenT.has(tk))) return;
+            seenL.add(lk); if (tk) seenT.add(tk); out.push(a);
+        }));
+        out.sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0));
+        return out.slice(0, 200);
+    }
+    async function fetchWeb1(query, w) {
         const q = query.trim();
         const gFeed = { id: 'ws_g', name: '🌐 Web', url: googleNewsFeedUrl(q + (winMs(w) ? ' when:' + w : '')), cat: 'News', lang: currentRegion };
         const l = searchLocale();
@@ -110,7 +124,12 @@
         window.scrollTo({ top: 0 });
         render();
         let list = [];
-        const effQ = await queryForRegion(wsQuery);
+        let effQ;
+        if (wsQuery.indexOf(TERM_SEP) > -1) {                   // çoklu kelime: her birini ayrı çevir
+            const parts = wsQuery.split(TERM_SEP), tr = []; effQ = [];
+            for (const pt of parts) { effQ.push(await queryForRegion(pt)); if (wsTrQ) tr.push(wsTrQ); }
+            wsTrQ = tr.length ? tr.join(TERM_SEP) : ''; effQ = effQ.join(TERM_SEP);
+        } else effQ = await queryForRegion(wsQuery);
         if (my !== wsToken || !window.wsActive) return [];
         if (wsTrQ) renderBar();                                 // çevrilen arama ifadesi hemen görünsün
         try { list = await fetchWeb(effQ, wsWin); } catch (e) { list = []; }
@@ -177,9 +196,49 @@
     const favs = () => { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 20) : []; } catch (e) { return []; } };
     const saveFavs = a => { try { localStorage.setItem(FAV_KEY, JSON.stringify(a.slice(0, 20))); localStorage.setItem('wsFavsT', String(Date.now())); } catch (e) {} renderFavs(); try { if (typeof syncToCloud === 'function') syncToCloud(); } catch (e) {} };
     window.wsRenderFavs = () => renderFavs();
+    // Çoklu seçim: Hepsi · uzun bas = seçim modu (sonra dokunarak ekle/çıkar) · "Ara" = seçilenleri birlikte ara
+    let selMode = false; const sel = new Set();
+    const clearSel = () => { selMode = false; sel.clear(); renderFavs(); };
+    function runSel() {
+        const a = favs().filter(q => sel.has(q));
+        if (!a.length) { clearSel(); return; }
+        selMode = false; renderFavs();
+        window.wsSearch(a.slice(0, 6).join(TERM_SEP), 'any');
+    }
+    function mkChip(txt, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ws-fav-chip ' + (cls || ''); b.textContent = txt; b.onclick = e => { e.stopPropagation(); fn(e); }; return b; }
+    function longPress(btn, onLong) {
+        let t = null, x0 = 0, y0 = 0;
+        btn.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; btn._lp = false; clearTimeout(t); t = setTimeout(() => { btn._lp = true; if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) {} } onLong(); }, 450); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, () => clearTimeout(t)));
+        btn.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) > 8 || Math.abs(e.clientY - y0) > 8) clearTimeout(t); });
+        btn.addEventListener('contextmenu', e => e.preventDefault());
+    }
     function renderFavs() {
         const chips = document.getElementById('wsFavChips'), list = document.getElementById('wsFavList'), a = favs();
-        if (chips) { chips.innerHTML = ''; a.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ws-fav-chip'; b.textContent = '⭐ ' + q; b.title = q; b.onclick = e => { e.stopPropagation(); window.wsSearch(q, 'any'); }; chips.appendChild(b); }); }
+        [...sel].forEach(q => { if (!a.includes(q)) sel.delete(q); });
+        if (!a.length) selMode = false;
+        if (chips) {
+            chips.innerHTML = '';
+            if (a.length > 1) {
+                chips.appendChild(mkChip(selMode && sel.size === a.length ? '☑ Hepsi' : '☐ Hepsi', 'all', () => {
+                    if (selMode) { if (sel.size === a.length) sel.clear(); else a.forEach(q => sel.add(q)); renderFavs(); }
+                    else { a.forEach(q => sel.add(q)); selMode = false; window.wsSearch(a.slice(0, 6).join(TERM_SEP), 'any'); renderFavs(); }
+                }));
+            }
+            if (selMode) {
+                chips.appendChild(mkChip('🔍 Ara (' + sel.size + ')', 'go', runSel));
+                chips.appendChild(mkChip('✕', 'cancel', clearSel));
+            }
+            a.forEach(q => {
+                const b = mkChip((selMode ? (sel.has(q) ? '☑ ' : '☐ ') : '⭐ ') + q, sel.has(q) ? 'sel' : '', () => {
+                    if (b._lp) { b._lp = false; return; }                      // uzun basış zaten işlendi
+                    if (selMode) { if (sel.has(q)) sel.delete(q); else sel.add(q); renderFavs(); return; }
+                    sel.clear(); window.wsSearch(q, 'any');
+                });
+                b.title = q; longPress(b, () => { if (!selMode) { selMode = true; sel.clear(); } sel.add(q); renderFavs(); });
+                chips.appendChild(b);
+            });
+        }
         if (list) {
             list.innerHTML = '';
             a.forEach((q, i) => {
