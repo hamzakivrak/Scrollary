@@ -172,6 +172,35 @@
         finally { wsAdding = false; if (typeof handleSearch === 'function') handleSearch(true); }
     };
 
+    // ---------- Favori aramalar: kaydedilir, üst çubuktan tek dokunuşla web'de aranır ----------
+    const FAV_KEY = 'wsFavs';
+    const favs = () => { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 20) : []; } catch (e) { return []; } };
+    const saveFavs = a => { try { localStorage.setItem(FAV_KEY, JSON.stringify(a.slice(0, 20))); } catch (e) {} renderFavs(); };
+    function renderFavs() {
+        const chips = document.getElementById('wsFavChips'), list = document.getElementById('wsFavList'), a = favs();
+        if (chips) { chips.innerHTML = ''; a.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ws-fav-chip'; b.textContent = '⭐ ' + q; b.title = q; b.onclick = e => { e.stopPropagation(); window.wsSearch(q, 'any'); }; chips.appendChild(b); }); }
+        if (list) {
+            list.innerHTML = '';
+            a.forEach((q, i) => {
+                const w = document.createElement('span'); w.className = 'ws-fav-item';
+                const go = document.createElement('button'); go.type = 'button'; go.textContent = '⭐ ' + q; go.onclick = e => { e.stopPropagation(); window.wsSearch(q, 'any'); };
+                const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.title = 'Favoriden çıkar'; x.onclick = e => { e.stopPropagation(); const n = favs(); n.splice(i, 1); saveFavs(n); };
+                w.appendChild(go); w.appendChild(x); list.appendChild(w);
+            });
+        }
+    }
+    window.wsFavAdd = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const si = document.getElementById('searchInput');
+        const q = String((si && si.value) || (window.wsActive ? wsQuery : '') || '').replace(/\s+/g, ' ').trim();
+        if (!q) { if (typeof showToastGlobal === 'function') showToastGlobal('⭐ Önce aramak istediğin kelimeyi yaz', 2500); return; }
+        const a = favs();
+        if (a.some(x => x.toLowerCase() === q.toLowerCase())) { if (typeof showToastGlobal === 'function') showToastGlobal('⭐ Zaten favorilerde', 2200); return; }
+        a.unshift(q); saveFavs(a);
+        if (typeof showToastGlobal === 'function') showToastGlobal('⭐ Favorilere eklendi: ' + q, 2500);
+    };
+    document.addEventListener('DOMContentLoaded', renderFavs); if (document.readyState !== 'loading') renderFavs();
+
     window.wsSetWindow = function (w) { if (window.wsActive && wsQuery) window.wsSearch(wsQuery, w); };
 
     window.wsExit = function (e) {

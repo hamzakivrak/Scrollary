@@ -20,7 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-analytics-compat.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=7.0">
+    <link rel="stylesheet" href="style.css?v=7.1">
     <style id="readerUiV2">
         /* ===== Haber penceresi v2: dar çubuklar, geniş okuma alanı ===== */
         #newsModal .modal-header{padding:6px 10px 0!important}
@@ -75,6 +75,7 @@
                     <span style="cursor:pointer; display: flex; align-items: center; overflow: hidden; min-width:0;"><span style="margin-right:5px; flex-shrink:0;">🔎</span> <span id="menuTitle" data-i18n="menuTitle">Haber Ara...</span></span>
                 </div>
                 <div class="menu-right-part">
+                    <div class="bar-chips" id="barChips">
                     <button id="sdBtn" class="sd-btn" onclick="sdToggle(event)" title="Son dakika haberleri">⚡ <span id="sdBtnTxt">Son Dk</span></button>
                     <button id="gdBtn" class="sd-btn gd-btn" onclick="gdToggle(event)" title="Gündem: çok kaynağın yazdığı haberler">🔥 <span id="gdBtnTxt">Gündem</span></button>
                     <select id="regionSelect" class="sticky-region-select" onchange="switchGlobalRegion(this.value); event.stopPropagation();" onclick="event.stopPropagation();">
@@ -87,6 +88,8 @@
                         <option value="AR">🇦🇪 العربية (MENA)</option>
                         <option value="HI">🇮🇳 हिन्दी (India)</option>
                     </select>
+                        <span id="wsFavChips" class="ws-fav-chips"></span>
+                    </div>
                     <button onclick="openModalSafe('guideModal'); event.stopPropagation();" class="sticky-icon-btn bar-tv-only" title="Kullanım Rehberi">❓</button>
                     <span class="toggle-icon" id="toggleIcon">▼</span>
                 </div>
@@ -101,6 +104,7 @@
 
                 <div id="pane_search" class="c-pane active">
                     <div class="search-box"><span class="search-icon">⌕</span><input type="text" id="searchInput" data-i18n-ph="searchPlaceholder" placeholder="Search within fetched news..." onkeyup="handleSearch()"></div>
+                    <div class="ws-fav-row"><button type="button" class="ws-fav-add" onclick="wsFavAdd(event)" title="Yazdığın aramayı favorilere ekle">⭐ Aramayı favorile</button><div id="wsFavList" class="ws-fav-list"></div></div>
                     <button type="button" class="ws-search-btn" onclick="wsSearchFromBox(event)" title="İzlenen kaynaklar dışında web'de ara">🌐 Web'de ara <small>(Google + Bing Haberler)</small></button>
                     <div style="background: rgba(255,255,255,0.05); padding: 10px 15px; border-radius: 8px; margin-bottom: 15px;"><label style="cursor:pointer; display:flex; align-items:center; gap:8px; color:var(--text-main); font-weight:600;"><input type="checkbox" id="showReadMain" onchange="toggleReadVisibility(this.checked)" style="width:18px; height:18px; accent-color:var(--primary);"><span id="hideReadText" data-i18n="hideReadText">👁️ Okunanları Gizle</span></label></div>
                 </div>
@@ -595,7 +599,7 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script src="anadil.js?v=4"></script>
 <script src="sondakika.js?v=5.4"></script>
 <script src="gundem.js?v=8"></script>
-<script src="websearch.js?v=4"></script>
+<script src="websearch.js?v=5"></script>
 <script src="reader.js?v=7.3"></script>
 <script src="native-voice.js?v=1"></script>
 <script src="native-page.js?v=1"></script>

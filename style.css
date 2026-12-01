@@ -1041,3 +1041,26 @@ body.shorts-mode .news-card.gd-open .news-content { height: auto; }
 .news-content .gd-list, .news-content .gd-list *, .news-content .gd-also { pointer-events: auto; }
 .sd-also.ws-add { cursor: pointer; color: #34d399; background: rgba(52,211,153,.14); pointer-events: auto; }
 .news-content .ws-add { pointer-events: auto; }
+
+/* ===== v7.6: üst çubuk – 2 satır: arama + ▼, altında sağdan sola kaydırılabilir hızlı düğmeler ===== */
+.bar-chips { display: contents; }
+body:not(.tv-mode) .controls-toggle { flex-wrap: wrap !important; row-gap: 8px !important; }
+body:not(.tv-mode) .menu-right-part { display: contents; }
+body:not(.tv-mode) .menu-left-part { order: 1; flex: 1 1 0; }
+body:not(.tv-mode) .toggle-icon { order: 2; }
+body:not(.tv-mode) .bar-chips { order: 3; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 14px 2px 0; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%); }
+body:not(.tv-mode) .bar-chips::-webkit-scrollbar { display: none; }
+body:not(.tv-mode) .bar-chips > * { flex: 0 0 auto; }
+body:not(.tv-mode) .bar-chips .sticky-region-select { max-width: 130px; height: 36px; border-radius: 18px; }
+body:not(.tv-mode) #gdBtnTxt { display: inline !important; }
+body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display: none; }
+.ws-fav-chips { display: contents; }
+.ws-fav-chip { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 13px; border-radius: 18px; flex: 0 0 auto; white-space: nowrap; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.22); color: #fff; font-weight: 700; font-size: .82rem; cursor: pointer; }
+.ws-fav-chip:active { background: rgba(255,255,255,.25); }
+.ws-fav-row { margin-bottom: 12px; }
+.ws-fav-add { width: 100%; padding: 10px; border-radius: 10px; border: 1px dashed var(--surface-light, rgba(255,255,255,.25)); background: rgba(255,255,255,.04); color: var(--text-main); font-weight: 700; cursor: pointer; }
+.ws-fav-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ws-fav-item { display: inline-flex; align-items: center; border-radius: 999px; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.4); overflow: hidden; }
+.ws-fav-item button { background: transparent; border: 0; color: var(--text-main); font-weight: 700; padding: 8px 8px 8px 12px; cursor: pointer; font-size: .85rem; }
+.ws-fav-item button.x { color: var(--text-muted); padding: 8px 12px 8px 4px; }
