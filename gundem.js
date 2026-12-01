@@ -5,7 +5,7 @@
 //   3) En az 3 farklı kaynak (ya da 2 kaynak + tepki/ciddiyet kelimesi) şartı aranır; tek kaynaklı "bomba" başlıklar girmez.
 (function () {
     'use strict';
-    const WIN_KEY = 'gdWindowH', WINDOWS = [6, 24, 72];
+    const WIN_KEY = 'gdWindowH', WINDOWS = [6, 24, 72, 168, 720];
     window.gdActive = false;
 
     const winH = () => { let v = 24; try { v = parseInt(localStorage.getItem(WIN_KEY) || '24', 10); } catch (e) {} return WINDOWS.includes(v) ? v : 24; };
@@ -14,7 +14,7 @@
     const REACT = /(infial|tepki|öfke|isyan|skandal|rezalet|tartışma|polemik|kepaze|şok|outrage|backlash|scandal|furor|uproar|indignaci|escándalo|empörung|skandal|colère|polémique|скандал|возмущ|غضب)/i;
     const SEVERE = /(patlama|yangın|deprem|sel felaketi|saldırı|katliam|cinayet|hayatını kaybet|öldü|ölü|yaralı|istifa|gözaltı|tutuklan|soruşturma|zam geldi|rekor|çöktü|kaza|protesto|boykot|explosion|attack|killed|dead|resign|arrest|crisis|record|collapse|earthquake|tote|angriff|rücktritt|explosión|muertos|attentat|morts|взрыв|погиб|زلزال|انفجار)/i;
 
-    const HIST_KEY = 'gdHistoryV1', HIST_MAX = 2600, HIST_TTL = 80 * 3600000, LOOSE_KEY = 'gdLoose';
+    const HIST_KEY = 'gdHistoryV1', HIST_MAX = 6500, HIST_TTL = 32 * 86400000, LOOSE_KEY = 'gdLoose';
     let HIST = null, histTimer = null;
     function hLoad() { if (!HIST) { try { HIST = JSON.parse(localStorage.getItem(HIST_KEY)) || {}; } catch (e) { HIST = {}; } } return HIST; }
     // Uygulamanın bellekteki 600 haber sınırından bağımsız, hafif bir geçmiş: yalnızca Gündem 3 günlük görünüm için
@@ -65,7 +65,7 @@
     }
     // Zamanı yakın (≤2 sa) haberlerde 2 "kilit" kelime ortaksa aynı konu sayılır. Kilit kelime = genel olmayan (çok haberde geçmeyen) kelime.
     function keyShared(x, y, common) {
-        let n = 0; x.forEach(w => { if (y.has(w) && !STOP.has(w) && !common.has(w)) n++; });
+        let n = 0; x.forEach(w => { if (y.has(w) && !STOP.has(w) && !common.has(w) && !/^(19|20)\d\d$/.test(w)) n++; });
         return n;
     }
     const srcKey = a => String(a.source || '').toLocaleLowerCase('tr').replace(/\s[-–|].*$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
@@ -75,7 +75,7 @@
         now = now || Date.now(); const winMs = (hours || winH()) * 3600000;
         const items = list.filter(a => a && a.title && isFinite(a.timestamp) && a.timestamp <= now + 5 * 60000 && now - a.timestamp <= winMs)
             .sort((x, y) => x.timestamp - y.timestamp);
-        const cl = [];
+        const cl = [], idx = new Map();
         // Genel kelimeler: toplam haberin %4'ünden fazlasında (en az 6) geçen kökler kilit sayılmaz
         const df = new Map(), tkOf = new Map(), times = new Map();
         items.forEach(a => { const t = tokens(a); tkOf.set(a, t); t.forEach(w => { df.set(w, (df.get(w) || 0) + 1); (times.get(w) || times.set(w, []).get(w)).push(a.timestamp); }); });
@@ -90,9 +90,10 @@
         items.forEach(a => {
             const tk = tkOf.get(a); if (tk.size < 2) return;
             const lo = loose();
-            const hit = cl.find(c => (similar(c.tk, tk) && keyShared(c.tk, tk, common) >= (Math.min(c.tk.size, tk.size) <= 4 ? 2 : 3)) || (lo && a.timestamp - c.last <= 2 * 3600000 && keyShared(c.tku, tk, common) >= 3));
-            if (hit) { hit.arts.push(a); hit.last = a.timestamp; tk.forEach(w => hit.tku.add(w)); }
-            else cl.push({ tk, tku: new Set(tk), arts: [a], last: a.timestamp });
+            const cand = new Set(); tk.forEach(w => { if (STOP.has(w) || common.has(w)) return; const g = idx.get(w); if (g) g.forEach(c => cand.add(c)); });   // yalnızca ortak kelimesi olan kümeler aday (hız)
+            const hit = [...cand].sort((p, q) => p.i - q.i).find(c => (similar(c.tk, tk) && keyShared(c.tk, tk, common) >= (Math.min(c.tk.size, tk.size) <= 4 ? 2 : 3)) || (lo && a.timestamp - c.last <= 2 * 3600000 && c.tks.some(t => keyShared(t, tk, common) >= 3)));   // esnek: tek bir haberle 3 kilit kelime (küme birleşimiyle değil → zincirleme sürüklenme yok)
+            if (hit) { hit.arts.push(a); hit.tks.push(tk); hit.last = a.timestamp; tk.forEach(w => { hit.tku.add(w); if (!STOP.has(w) && !common.has(w)) (idx.get(w) || idx.set(w, new Set()).get(w)).add(hit); }); }
+            else { const c = { i: cl.length, tk, tku: new Set(tk), tks: [tk], arts: [a], last: a.timestamp }; cl.push(c); tk.forEach(w => { if (!STOP.has(w) && !common.has(w)) (idx.get(w) || idx.set(w, new Set()).get(w)).add(c); }); }
         });
         // İkinci geçiş: sonradan oluşan kümeler ortak 3 kilit kelimede buluşuyorsa birleştir
         if (loose()) {
@@ -100,9 +101,9 @@
             while (changed) {
                 changed = false;
                 for (let i = 0; i < cl.length && !changed; i++) for (let j = i + 1; j < cl.length; j++) {
-                    if (Math.abs(cl[i].last - cl[j].last) <= 2 * 3600000 && keyShared(cl[i].tku, cl[j].tku, common) >= 3) {
+                    if (Math.abs(cl[i].last - cl[j].last) <= 2 * 3600000 && cl[i].tks.some(p => cl[j].tks.some(q => keyShared(p, q, common) >= 3))) {
                         cl[i].arts = cl[i].arts.concat(cl[j].arts).sort((x, y) => x.timestamp - y.timestamp);
-                        cl[j].tku.forEach(w => cl[i].tku.add(w)); cl[i].last = Math.max(cl[i].last, cl[j].last);
+                        cl[j].tku.forEach(w => cl[i].tku.add(w)); cl[i].tks = cl[i].tks.concat(cl[j].tks); cl[i].last = Math.max(cl[i].last, cl[j].last);
                         cl.splice(j, 1); changed = true; break;
                     }
                 }

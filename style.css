@@ -1068,3 +1068,6 @@ body:not(.tv-mode) .controls-wrapper.collapsed.is-scrolled .bar-chips { display:
 .ws-fav-list{flex-wrap:nowrap !important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
 .ws-fav-list::-webkit-scrollbar{display:none}
 .ws-fav-item{flex:0 0 auto;white-space:nowrap}
+#gdBar { flex-wrap: wrap; row-gap: 8px; }
+#gdBar .sd-bar-win { flex-wrap: wrap; gap: 5px; }
+#gdBar .sd-bar-win button { padding: 5px 9px; }
