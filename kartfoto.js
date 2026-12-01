@@ -133,7 +133,30 @@
         });
     }
 
-    window.cardPhotoTexty = textyScore;
+    window.cardPhotoTexty = textyScore; window.cardPhotoStrong = strongNames;
+
+
+    // Güçlü özel isim sayısı: Her kelimesi büyük harfle başlayan "Başlık Biçimi" başlıklarda büyük harf özel isim kanıtı değildir.
+    // Kanıt: ek alan isim (HABAŞ'ta, Rize'de), BÜYÜK HARF kısaltma, ya da başlık biçimi değilse cümle ortasındaki büyük harfli kelime.
+    function strongNames(title) {
+        const raw = String(title || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
+        const long = raw.filter(w => w.replace(/[^\p{L}]/gu, '').length >= 3);
+        const caps = long.filter(w => /^["'“‘(]*[A-ZÇĞİÖŞÜ]/.test(w)).length;
+        const titleCase = long.length >= 3 && caps / long.length > 0.6;
+        const allCaps = !/[a-zçğıöşü]/.test(raw.join(' '));
+        if (allCaps) return 0;                                   // tamamı büyük harf: ayrım yapılamaz
+        const shout = raw.filter(w => { const b = w.replace(/[^\p{L}]/gu, ''); return b.length >= 3 && b === b.toLocaleUpperCase('tr'); }).length > 2;   // 3+ BÜYÜK HARFLİ kelime = vurgu, kısaltma değil
+        const names = new Set();
+        raw.forEach((w, i) => {
+            const c = w.replace(/^["'“‘(]+/, ''), base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
+            if (base.length < 3 || !/^[A-ZÇĞİÖŞÜ]/.test(c)) return;
+            const suffix = /['’]/.test(c), abbr = !shout && base.length >= 3 && base === base.toLocaleUpperCase('tr') && /\p{L}/u.test(base);
+            const sentStart = i === 0 || /[:;.!?…\-–—]$/.test(raw[i - 1]);
+            if (shout && base === base.toLocaleUpperCase('tr') && !suffix) return;
+            if (suffix || abbr || (!titleCase && !sentStart)) names.add(base.toLocaleLowerCase('tr'));
+        });
+        return names.size;
+    }
 
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
     //   1) başlık + özetten özel isimler   2) yalnızca başlık (kısaltılmış arama yok: genel sorgu alakasız sonuç getirir)
@@ -146,8 +169,20 @@
         const base = tw.join(' ');
         if (base.length < 5) return '';
         const extras = summaryExtras(art.description, tw);
-        // Alakasız fotoğraftansa fotoğrafsız: başlıkta yeterince ayırt edici unsur (özel isim / rakam) yoksa arama yapma
-        if (!hasAnchors(title, extras)) return '';
+        // 2) Haber aramasından doğrulama: başlığı benzer + zamanı yakın (±6 sa) bir sonucun fotoğrafı (yazı olabilir, aynı habere ait)
+        if (window.wsFetchRaw && window.gdKeyShared) {
+            try {
+                const res = await Promise.race([window.wsFetchRaw(tw.slice(0, 9).join(' '), '7d'), new Promise(r => setTimeout(() => r([]), 6000))]);
+                for (const r of (res || [])) {
+                    if (!r || !r.image || r.isDefaultImage || r.image.length > 500 || /favicon|logo|1x1|pixel|placeholder|default/i.test(r.image)) continue;
+                    if (isFinite(r.timestamp) && isFinite(art.timestamp) && Math.abs(r.timestamp - art.timestamp) > 6 * 3600000) continue;
+                    const s = window.gdKeyShared(art.title, r.title); if (s.n < s.need) continue;
+                    const okN = await probe(r.image, 4000, 200, 100); if (okN) return okN;
+                }
+            } catch (e) {}
+        }
+        // 3) Görsel arama (son çare): yalnızca başlıkta en az 2 güçlü özel isim varsa ve görsel yazısızsa. Genel başlıklara Bing rastgele (ünlü) fotoğraf döndürür.
+        if (strongNames(title) + extras.length < 2 || !hasAnchors(title, extras)) return '';
 
         const queries = [];
         if (extras.length) queries.push(base + ' ' + extras.join(' '));

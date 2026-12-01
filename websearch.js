@@ -104,6 +104,7 @@
         wsTrFail = true;
         return q;
     }
+    window.wsFetchRaw = (q, win) => fetchWeb1(q, win || '7d');   // kart görseli doğrulaması için (kartfoto.js)
     window.wsToggleTranslate = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         wsNoTr = !wsNoTr;

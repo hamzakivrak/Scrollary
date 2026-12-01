@@ -156,6 +156,16 @@
         } catch (e) { return ''; }
     };
 
+
+    // İki başlık arasında ortak "kilit" kelime sayısı (kart görseli doğrulaması için)
+    window.gdKeyShared = function (t1, t2) {
+        try {
+            const a = tokens({ title: t1 }), b = tokens({ title: t2 }); let n = 0;
+            a.forEach(w => { if (b.has(w) && !STOP.has(w) && !/^(19|20)\d\d$/.test(w)) n++; });
+            return { n, need: Math.min(a.size, b.size) <= 4 ? 2 : 3 };
+        } catch (e) { return { n: 0, need: 3 }; }
+    };
+
     const L = {
         TR: { btn: 'Gündem', title: 'Gündem: çok kaynağın yazdığı, ilgi çeken haberler', bar: n => `🔥 Gündem · ${n} konu`, sub: 'Birden çok kaynağın yazdığı haberler', h: 'sa', d: 'gün', empty: 'Bu sürede birden çok kaynağın yazdığı bir konu bulunamadı. Daha uzun süre seçmeyi dene 🔥', src: n => `🔥 ${n} kaynak`, hot: 'tepki' },
         EN: { btn: 'Trending', title: 'Trending: stories many sources are covering', bar: n => `🔥 Trending · ${n} topics`, sub: 'Stories covered by several sources', h: 'h', d: 'd', empty: 'No story is being covered by several sources in this period. Try a longer range 🔥', src: n => `🔥 ${n} sources`, hot: 'reaction' }
