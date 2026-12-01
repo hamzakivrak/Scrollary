@@ -175,7 +175,8 @@
     // ---------- Favori aramalar: kaydedilir, üst çubuktan tek dokunuşla web'de aranır ----------
     const FAV_KEY = 'wsFavs';
     const favs = () => { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 20) : []; } catch (e) { return []; } };
-    const saveFavs = a => { try { localStorage.setItem(FAV_KEY, JSON.stringify(a.slice(0, 20))); } catch (e) {} renderFavs(); };
+    const saveFavs = a => { try { localStorage.setItem(FAV_KEY, JSON.stringify(a.slice(0, 20))); localStorage.setItem('wsFavsT', String(Date.now())); } catch (e) {} renderFavs(); try { if (typeof syncToCloud === 'function') syncToCloud(); } catch (e) {} };
+    window.wsRenderFavs = () => renderFavs();
     function renderFavs() {
         const chips = document.getElementById('wsFavChips'), list = document.getElementById('wsFavList'), a = favs();
         if (chips) { chips.innerHTML = ''; a.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ws-fav-chip'; b.textContent = '⭐ ' + q; b.title = q; b.onclick = e => { e.stopPropagation(); window.wsSearch(q, 'any'); }; chips.appendChild(b); }); }

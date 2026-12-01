@@ -85,7 +85,10 @@ async function syncToCloud() {
             customRSSFeeds: JSON.parse(localStorage.getItem('customRSSFeeds')) || [], 
             appTheme: currentTheme, 
             activeSources: activeSources, 
-            scrollaryRegion: currentRegion 
+            scrollaryRegion: currentRegion,
+            wsFavs: JSON.parse(localStorage.getItem('wsFavs') || '[]'),
+            wsFavsT: +localStorage.getItem('wsFavsT') || 0,
+            routeMem: localStorage.getItem('routeMem2') || '{}'     // yol hafızası (yalnızca site→yöntem sayaçları; anahtar/adres içermez)
         }, { merge: true });
     } catch (e) {} 
 }
@@ -118,6 +121,17 @@ async function loadFromCloud() {
                 loadCustomFeeds();
                 fetchAllRSS(true); 
             }
+            try {   // arama favorileri: son değiştiren cihaz kazanır (silmeler de eşitlensin)
+                if (Array.isArray(data.wsFavs)) {
+                    const lt = +localStorage.getItem('wsFavsT') || 0, ct = +data.wsFavsT || 0;
+                    if (ct > lt || (!lt && data.wsFavs.length)) {
+                        localStorage.setItem('wsFavs', JSON.stringify(data.wsFavs.slice(0, 20)));
+                        localStorage.setItem('wsFavsT', String(ct));
+                        if (window.wsRenderFavs) window.wsRenderFavs();
+                    }
+                }
+                if (data.routeMem && window.memMergeRemote) window.memMergeRemote(data.routeMem);
+            } catch (e) {}
             if (data.activeSources) { 
                 activeSources = data.activeSources;
                 localStorage.setItem('activeSourcesList', JSON.stringify(activeSources)); 
