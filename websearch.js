@@ -221,9 +221,10 @@
         if (chips) {
             chips.innerHTML = '';
             if (a.length > 1) {
-                chips.appendChild(mkChip(selMode && sel.size === a.length ? '☑ Hepsi' : '☐ Hepsi', 'all', () => {
-                    if (selMode) { if (sel.size === a.length) sel.clear(); else a.forEach(q => sel.add(q)); renderFavs(); }
-                    else { a.forEach(q => sel.add(q)); selMode = false; window.wsSearch(a.slice(0, 6).join(TERM_SEP), 'any'); renderFavs(); }
+                const allOn = selMode && sel.size === a.length;
+                chips.appendChild(mkChip(allOn ? '☑ Hepsi' : '☐ Hepsi', 'all' + (allOn ? ' sel' : ''), () => {
+                    if (allOn) { clearSel(); return; }                        // ikinci dokunuş: tüm seçim kalkar, seçim modundan çıkılır
+                    selMode = true; a.forEach(q => sel.add(q)); renderFavs();   // hepsi seçili; "Ara" ile birlikte aranır
                 }));
             }
             if (selMode) {
