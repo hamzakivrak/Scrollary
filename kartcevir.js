@@ -169,6 +169,21 @@
         return back;
     }
 
+    // Özet açılınca kartın BAŞI görünür kalsın: üst çubuğun altında değilse sayfayı o kadar kaydır
+    function keepTopVisible(w) {
+        const run = () => {
+            try {
+                if (!w.isConnected || !w.classList.contains('flipped')) return;
+                const hd = document.querySelector('.controls-wrapper'), lim = (hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0) + 10;
+                const top = w.getBoundingClientRect().top;
+                if (top < lim) window.scrollBy({ top: top - lim, behavior: 'smooth' });
+                else if (top > window.innerHeight - 140) window.scrollBy({ top: top - lim, behavior: 'smooth' });
+            } catch (e) {}
+        };
+        requestAnimationFrame(() => requestAnimationFrame(run));
+        setTimeout(run, 380);   // diğer kart kapanınca/yerleşim oturunca bir kez daha
+    }
+
     window.cardFlipToggle = function (wrapper, art) {
         if (!wrapper || !art) return;
         if (!wrapper.isConnected) {   // dokunuş ile çevirme arasında liste yeniden çizildiyse aynı haberin yeni kartını bul
@@ -185,5 +200,6 @@
         wrapper.classList.add('flipped');
         back.classList.remove('cb-anim'); void back.offsetWidth; back.classList.add('cb-anim');
         back._start();
+        keepTopVisible(wrapper);
     };
 })();
