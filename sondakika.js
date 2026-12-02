@@ -191,9 +191,10 @@
             if (w && !w.classList.contains('collapsed') && typeof toggleControls === 'function') toggleControls();
             window.scrollTo({ top: 0 });
             // Tek tık = en yeni haberler: son tarama bir dakikadan eskiyse arka planda yenile
-            if (typeof fetchAllRSS === 'function' && !window.wsActive && !isFetchingRefresh && Date.now() - lastFetchAt > 60000) fetchAllRSS(true, true);
+            // Yenileme ağır (ağ + ayrıştırma): önce Son Dakika ekranı çizilsin, arka plan yenilemesi biraz sonra başlasın
+            if (typeof fetchAllRSS === 'function' && !window.wsActive) setTimeout(() => { try { if (window.sdActive && !isFetchingRefresh && Date.now() - lastFetchAt > 60000) fetchAllRSS(true, true); } catch (e) {} }, 2500);
         } else if (bar) bar.style.display = 'none';
-        if (!silent && typeof handleSearch === 'function') handleSearch();
+        if (!silent) { if (window.deferSearch) window.deferSearch(); else if (typeof handleSearch === 'function') handleSearch(); }
     }
     window.sdToggle = function (e) { if (e) e.stopPropagation(); setActive(!window.sdActive); };
     window.sdSetActive = function (on, silent) { if (window.sdActive !== on) setActive(on, silent); };   // filterCategory çağırır

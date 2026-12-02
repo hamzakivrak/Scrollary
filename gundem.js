@@ -15,7 +15,7 @@
     const SEVERE = /(patlama|yangın|deprem|sel felaketi|saldırı|katliam|cinayet|hayatını kaybet|öldü|ölü|yaralı|istifa|gözaltı|tutuklan|soruşturma|zam geldi|rekor|çöktü|kaza|protesto|boykot|explosion|attack|killed|dead|resign|arrest|crisis|record|collapse|earthquake|tote|angriff|rücktritt|explosión|muertos|attentat|morts|взрыв|погиб|زلزال|انفجار)/i;
 
     const HIST_KEY = 'gdHistoryV1', HIST_MAX = 6500, HIST_TTL = 32 * 86400000, LOOSE_KEY = 'gdLoose';
-    let HIST = null, histTimer = null;
+    let HIST = null, histTimer = null, HIST_ARR = null;   // HIST_ARR: geçmişten üretilmiş haber nesneleri (her açılışta 6000 nesne üretmemek için önbellek)
     function hLoad() { if (!HIST) { try { HIST = JSON.parse(localStorage.getItem(HIST_KEY)) || {}; } catch (e) { HIST = {}; } } return HIST; }
     // Uygulamanın bellekteki 600 haber sınırından bağımsız, hafif bir geçmiş: yalnızca Gündem 3 günlük görünüm için
     window.gdRecord = function (arts) {
@@ -26,7 +26,7 @@
                 const k = typeof normLink === 'function' ? normLink(a.link) : a.link;
                 if (!h[k]) { h[k] = [a.title, a.source, a.link, a.timestamp, (a.image && a.image.length < 220 && !a.isDefaultImage) ? a.image : '']; ch = true; }
             });
-            if (ch) { clearTimeout(histTimer); histTimer = setTimeout(hSave, 1500); }
+            if (ch) { HIST_ARR = null; clearTimeout(histTimer); histTimer = setTimeout(hSave, 1500); }
         } catch (e) {}
     };
     function hSave() {
@@ -36,6 +36,7 @@
             keys.forEach(k => { if (now - h[k][3] > HIST_TTL) delete h[k]; });
             keys = Object.keys(h);
             if (keys.length > HIST_MAX) keys.sort((a, b) => h[a][3] - h[b][3]).slice(0, keys.length - HIST_MAX).forEach(k => delete h[k]);
+            HIST_ARR = null;
             localStorage.setItem(HIST_KEY, JSON.stringify(h));
         } catch (e) {}
     }
@@ -190,19 +191,23 @@
         b.style.display = window.gdActive ? 'flex' : 'none';
     }
 
+    let GD_MEMO = null;
     window.gdApply = function (list, opts) {
         // Geçmişi (3 güne kadar) mevcut listeyle birleştir: kaynak/okunmuş filtrelerine uyanlar
         const seen = new Set(list.map(a => (typeof normLink === 'function' ? normLink(a.link) : a.link)));
         const merged = list.slice();
         if (!(opts && opts.noHistory)) try {      // web aramasında geçmiş karıştırılmaz
-            const h = hLoad(), act = (typeof activeSources !== 'undefined' && activeSources) || null;
-            Object.keys(h).forEach(k => {
-                if (seen.has(k)) return;
-                const e = h[k]; if (act && !act.includes(e[1])) return;
-                merged.push({ title: e[0], source: e[1], link: e[2], timestamp: e[3], date: new Date(e[3]), image: e[4], description: '', categories: [] });
-            });
+            if (!HIST_ARR) { const h = hLoad(); HIST_ARR = Object.keys(h).map(k => { const e = h[k]; return { _k: k, title: e[0], source: e[1], link: e[2], timestamp: e[3], date: new Date(e[3]), image: e[4], description: '', categories: [] }; }); }
+            const act = (typeof activeSources !== 'undefined' && activeSources) ? new Set(activeSources) : null;
+            for (let i = 0; i < HIST_ARR.length; i++) { const e = HIST_ARR[i]; if (seen.has(e._k) || (act && !act.has(e.source))) continue; merged.push(e); }
         } catch (e) {}
-        const res = window.gdScore(merged, Date.now(), (opts && opts.hours) || winH());
+        const hours = (opts && opts.hours) || winH();
+        // Aynı girdi (liste, süre, mod) için sonuç yeniden hesaplanmaz: Gündem ⇄ Son Dk geçişi ve tekrar açma anında olur
+        let sig = merged.length + '|' + hours + '|' + (loose() ? 1 : 0), ts = 0;
+        for (let i = 0; i < merged.length; i++) ts = (ts + (merged[i].timestamp | 0) + merged[i].title.length * 31) % 1000000007;
+        sig += '|' + ts;
+        let res;
+        if (GD_MEMO && GD_MEMO.sig === sig) res = GD_MEMO.res; else { res = window.gdScore(merged, Date.now(), hours); GD_MEMO = { sig, res }; }
         renderBar(res.length);
         window.__gdMembers = {}; window.__gdPick = window.__gdPick || {};
         return res.map(r => {
@@ -283,8 +288,16 @@
             if (w && !w.classList.contains('collapsed') && typeof toggleControls === 'function') toggleControls();
             window.scrollTo({ top: 0 });
         } else if (bar) bar.style.display = 'none';
-        if (!silent && typeof handleSearch === 'function') handleSearch();
+        if (!silent) window.deferSearch();
     }
+    // Düğme hemen tepki versin: önce "hazırlanıyor" göster ve ekranı boyatıp, ağır hesaplamayı sonraki karede yap
+    window.deferSearch = function () {
+        if (typeof handleSearch !== 'function') return;
+        const grid = document.getElementById('newsGrid');
+        if (grid && !window.wsActive) grid.innerHTML = '<div class="status-msg"><div style="font-size:2.4rem; margin-bottom:12px;">⏳</div>' + (window.gdActive ? '🔥' : window.sdActive ? '⚡' : '') + '</div>';
+        const tok = window.__dsTok = (window.__dsTok || 0) + 1;
+        requestAnimationFrame(() => setTimeout(() => { if (tok === window.__dsTok) handleSearch(); }, 0));
+    };
     window.gdToggle = function (e) { if (e) e.stopPropagation(); setActive(!window.gdActive); };
     window.gdSetActive = function (on, silent) { if (window.gdActive !== on) setActive(on, silent); };
 
