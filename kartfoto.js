@@ -207,10 +207,10 @@
         if (!strong) {
             // 4) Başlıkta tek bir güçlü isim varsa: yalnızca isme ait yazısız görsel
             const nm = strongList(title).slice(0, 3);
-            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'name'); return ok; } }
+            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } }
             // 5) Son çare: konuya ilişkin çok genel, yazısız görsel (kişi/yer belirtmeden)
             const tq = topicQuery(art);
-            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'generic'); return ok; } }
+            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
             return '';
         }
 
@@ -225,7 +225,7 @@
             if ((await textyScore(ok)) === false) return ok;
         }
         const tq2 = topicQuery(art);
-        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 4000, 200, 100); if (ok && (await textyScore(ok)) === false) { KIND.set(ok, 'generic'); return ok; } }
+        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
         return '';
     }
 
