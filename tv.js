@@ -193,11 +193,11 @@
           height: auto !important;
           min-height: 0 !important;
           max-height: none !important;
-          font-size: calc(1.9rem * var(--title-scale, 1)) !important;
-          line-height: 1.24 !important;
+          font-size: calc(1.45rem * var(--title-scale, 1)) !important;
+          line-height: 1.22 !important;
           display: -webkit-box !important;
           -webkit-box-orient: vertical !important;
-          -webkit-line-clamp: 3 !important;
+          -webkit-line-clamp: 2 !important;
           overflow: hidden !important;
           color: #facc15 !important;
           text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 0 4px rgba(0,0,0,0.9) !important;
@@ -205,9 +205,17 @@
           padding: 0 0 2px 0 !important;
           flex: 0 0 auto !important;
       }
+      /* Başlığın hemen altında yalnızca küçük tarih/saat satırı (bugün: saat · önceki gün: gün ay · önceki yıl: gün ay yıl — ui.js ile aynı mantık) */
       body.tv-mode .swipe-wrapper.tv-current .meta {
-          display: none !important;
+          display: flex !important;
+          flex: 0 0 auto !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          font-size: 1.05rem !important;
+          color: #cbd5e1 !important;
+          text-shadow: 0 2px 6px rgba(0,0,0,0.95) !important;
       }
+      body.tv-mode .swipe-wrapper.tv-current .meta > span:not(:first-child) { display: none !important; }
 
       /* ===== KART ÜZERİNDE SAYDAM ARKA PLANLI AKAN METİN PENCERESİ (Kart Resmi Arkadan Net Görünür!) ===== */
       .tv-card-reader {
@@ -255,8 +263,8 @@
       .tv-vscroll-viewport {
           position: relative;
           width: 100%;
-          height: 44vh;
-          max-height: 44vh;
+          height: 50vh;
+          max-height: 50vh;
           overflow: hidden;
           padding: 0 10px;
           box-sizing: border-box;
