@@ -141,7 +141,8 @@
         try {
             if (!art || !art.title || !isFinite(art.timestamp)) return '';
             const tk = tokens(art); if (tk.size < 3) return '';
-            const pool = (window.allArticles || (typeof allArticles !== 'undefined' ? allArticles : [])).slice();
+            const pool = (window.allArticles || (typeof allArticles !== 'undefined' ? allArticles : [])).slice().concat(window.wsArticles || []);
+            Object.keys(window.__gdMembers || {}).forEach(k => (window.__gdMembers[k] || []).forEach(m => pool.push(m)));
             const h = hLoad(); Object.keys(h).forEach(k => { const e = h[k]; if (e[4]) pool.push({ title: e[0], source: e[1], link: e[2], timestamp: e[3], image: e[4] }); });
             let best = '', bestN = 0, bestDt = 1e18;
             pool.forEach(b => {
@@ -189,11 +190,11 @@
         b.style.display = window.gdActive ? 'flex' : 'none';
     }
 
-    window.gdApply = function (list) {
+    window.gdApply = function (list, opts) {
         // Geçmişi (3 güne kadar) mevcut listeyle birleştir: kaynak/okunmuş filtrelerine uyanlar
         const seen = new Set(list.map(a => (typeof normLink === 'function' ? normLink(a.link) : a.link)));
         const merged = list.slice();
-        try {
+        if (!(opts && opts.noHistory)) try {      // web aramasında geçmiş karıştırılmaz
             const h = hLoad(), act = (typeof activeSources !== 'undefined' && activeSources) || null;
             Object.keys(h).forEach(k => {
                 if (seen.has(k)) return;
@@ -201,7 +202,7 @@
                 merged.push({ title: e[0], source: e[1], link: e[2], timestamp: e[3], date: new Date(e[3]), image: e[4], description: '', categories: [] });
             });
         } catch (e) {}
-        const res = window.gdScore(merged, Date.now(), winH());
+        const res = window.gdScore(merged, Date.now(), (opts && opts.hours) || winH());
         renderBar(res.length);
         window.__gdMembers = {}; window.__gdPick = window.__gdPick || {};
         return res.map(r => {
@@ -275,7 +276,7 @@
         window.gdActive = on;
         const btn = document.getElementById('gdBtn'); if (btn) btn.classList.toggle('active', on);
         if (on) {
-            if (window.sdSetActive) window.sdSetActive(false, true);
+            if (window.sdSetActive && !window.wsActive) window.sdSetActive(false, true);   // web aramasında Gündem + Son Dakika birlikte kullanılabilir
             currentCategory = ''; isArchiveView = false;
             document.querySelectorAll('.cat-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
             const w = document.getElementById('controlsWrapper');

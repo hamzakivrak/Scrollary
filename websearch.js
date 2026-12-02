@@ -7,8 +7,8 @@
     'use strict';
     window.wsActive = false;
     window.wsArticles = [];
-    let wsQuery = '', wsWin = 'any', wsToken = 0, wsLoading = false, bar = null;
-    const WINS = [['1h', '1 saat'], ['24h', '24 saat'], ['7d', '7 gün'], ['30d', '30 gün'], ['any', 'Tümü']];
+    let wsQuery = '', wsWin = (() => { try { const v = localStorage.getItem('wsWinPref'); return /^(\d+[hdw]|any)$/.test(v || '') ? v : 'any'; } catch (e) { return 'any'; } })(), wsToken = 0, wsLoading = false, bar = null;
+    const WINS = [['1h', '1 saat'], ['6h', '6 saat'], ['24h', '24 saat'], ['7d', '7 gün'], ['30d', '30 gün'], ['any', 'Tümü']];
 
     const T = () => (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[currentRegion]) || {};
     function esc(s) { return typeof escapeHtml === 'function' ? escapeHtml(s) : String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -117,7 +117,6 @@
         if (!navigator.onLine) { if (typeof showToastGlobal === 'function') showToastGlobal('📴 İnternet bağlantısı yok', 3000); return []; }
         wsQuery = query; wsWin = w || wsWin || 'any';
         const my = ++wsToken;
-        if (window.sdSetActive) window.sdSetActive(false, true);     // Son Dakika açıksa kapat
         try { currentCategory = ''; isArchiveView = false; document.querySelectorAll('.cat-btn').forEach((b, i) => b.classList.toggle('active', i === 0)); } catch (e) {}
         window.wsActive = true; wsLoading = true; window.wsArticles = [];
         const wrap = document.getElementById('controlsWrapper');
@@ -204,7 +203,7 @@
         const a = favs().filter(q => sel.has(q));
         if (!a.length) { clearSel(); return; }
         selMode = false; renderFavs();
-        window.wsSearch(a.slice(0, 6).join(TERM_SEP), 'any');
+        window.wsSearch(a.slice(0, 6).join(TERM_SEP));
     }
     function mkChip(txt, cls, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ws-fav-chip ' + (cls || ''); b.textContent = txt; b.onclick = e => { e.stopPropagation(); fn(e); }; return b; }
     function longPress(btn, onLong) {
@@ -235,7 +234,7 @@
                 const b = mkChip((selMode ? (sel.has(q) ? '☑ ' : '☐ ') : '⭐ ') + q, sel.has(q) ? 'sel' : '', () => {
                     if (b._lp) { b._lp = false; return; }                      // uzun basış zaten işlendi
                     if (selMode) { if (sel.has(q)) sel.delete(q); else sel.add(q); renderFavs(); return; }
-                    sel.clear(); window.wsSearch(q, 'any');
+                    sel.clear(); window.wsSearch(q);
                 });
                 b.title = q; longPress(b, () => { if (!selMode) { selMode = true; sel.clear(); } sel.add(q); renderFavs(); });
                 chips.appendChild(b);
@@ -245,7 +244,7 @@
             list.innerHTML = '';
             a.forEach((q, i) => {
                 const w = document.createElement('span'); w.className = 'ws-fav-item';
-                const go = document.createElement('button'); go.type = 'button'; go.textContent = '⭐ ' + q; go.onclick = e => { e.stopPropagation(); window.wsSearch(q, 'any'); };
+                const go = document.createElement('button'); go.type = 'button'; go.textContent = '⭐ ' + q; go.onclick = e => { e.stopPropagation(); window.wsSearch(q); };
                 const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.title = 'Favoriden çıkar'; x.onclick = e => { e.stopPropagation(); const n = favs(); n.splice(i, 1); saveFavs(n); };
                 w.appendChild(go); w.appendChild(x); list.appendChild(w);
             });
@@ -263,7 +262,10 @@
     };
     document.addEventListener('DOMContentLoaded', renderFavs); if (document.readyState !== 'loading') renderFavs();
 
-    window.wsSetWindow = function (w) { if (window.wsActive && wsQuery) window.wsSearch(wsQuery, w); };
+    window.wsSetWindow = function (w) {
+        try { localStorage.setItem('wsWinPref', w); } catch (e) {}      // son seçilen süre hatırlanır
+        if (window.wsActive && wsQuery) window.wsSearch(wsQuery, w); else wsWin = w;
+    };
 
     window.wsExit = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
@@ -277,7 +279,7 @@
     window.wsSearchFromBox = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         const si = document.getElementById('searchInput');
-        window.wsSearch(si ? si.value : '', 'any');
+        window.wsSearch(si ? si.value : '');
     };
 
     // ---------- Çizim (handleSearch bunu çağırır) ----------
@@ -303,9 +305,16 @@
         const grid = document.getElementById('newsGrid'); if (!grid) return;
         grid.innerHTML = ''; displayedCount = 0;
         filteredArticles = window.wsArticles.slice();
+        // Web sonuçları da normal akıştaki gibi tasnif edilir: Son Dakika (yeni + tekrarsız) veya Gündem (çok kaynaklı olay kümeleri)
+        if (!wsLoading) {
+            try {
+                if (window.sdActive && window.sdApply) filteredArticles = window.sdApply(filteredArticles);
+                else if (window.gdActive && window.gdApply) { const ms = winMs(wsWin); filteredArticles = window.gdApply(filteredArticles, { noHistory: true, hours: ms ? Math.max(6, Math.ceil(ms / 3600000)) : 720 }); }
+            } catch (e) {}
+        }
         if (wsLoading) { grid.innerHTML = '<div class="status-msg"><div style="font-size:3rem; margin-bottom:15px;">⏳</div>Web\'de haberler aranıyor…</div>'; return; }
         if (!filteredArticles.length) {
-            grid.innerHTML = '<div class="status-msg"><div style="font-size:3rem; margin-bottom:15px;">🔍</div>Bu konuda ' + winLabel(wsWin) + ' içinde haber bulunamadı.<br><br>Süreyi uzatmayı ya da “Tümü”nü deneyin.</div>';
+            grid.innerHTML = '<div class="status-msg"><div style="font-size:3rem; margin-bottom:15px;">🔍</div>' + (window.wsArticles.length && (window.sdActive || window.gdActive) ? 'Web sonuçları arasında ' + (window.sdActive ? 'Son Dakika' : 'Gündem') + ' ölçütüne uyan haber yok.<br><br>Süreyi uzatmayı veya ' + (window.sdActive ? '⚡ Son Dk' : '🔥 Gündem') + ' düğmesini kapatmayı deneyin.' : 'Bu konuda ' + winLabel(wsWin) + ' içinde haber bulunamadı.<br><br>Süreyi uzatmayı ya da “Tümü”nü deneyin.') + '</div>';
             return;
         }
         renderNextBatch();

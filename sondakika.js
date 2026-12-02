@@ -191,7 +191,7 @@
             if (w && !w.classList.contains('collapsed') && typeof toggleControls === 'function') toggleControls();
             window.scrollTo({ top: 0 });
             // Tek tık = en yeni haberler: son tarama bir dakikadan eskiyse arka planda yenile
-            if (typeof fetchAllRSS === 'function' && !isFetchingRefresh && Date.now() - lastFetchAt > 60000) fetchAllRSS(true, true);
+            if (typeof fetchAllRSS === 'function' && !window.wsActive && !isFetchingRefresh && Date.now() - lastFetchAt > 60000) fetchAllRSS(true, true);
         } else if (bar) bar.style.display = 'none';
         if (!silent && typeof handleSearch === 'function') handleSearch();
     }
