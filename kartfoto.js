@@ -9,7 +9,7 @@
     if (window.__cardPhotoInit) return;
     window.__cardPhotoInit = true;
 
-    const MAX_ACTIVE = 4;
+    const MAX_ACTIVE = 5;
     const KIND_PRE = {};
     const CACHE = new Map();       // anahtar -> bulunan adres ('' = bulunamadı)
     const PKEY = 'cpCacheV1';       // bulunan görseller kalıcı: yeniden açılışta kartlar görseliyle hemen gelir
@@ -108,7 +108,7 @@
     function hasAnchors(title, extras) {
         const raw = String(title || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean);
         if (!/[a-zçğıöşü]/.test(raw.join(' '))) return true;   // TAMAMI BÜYÜK HARF başlıkta ayrım yapılamaz
-        const names = new Map();
+        const names = new Set();
         raw.forEach((w, i) => {
             const c = w.replace(/^["'“”‘’(]+/, '');
             const base = c.split(/['’]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
@@ -143,7 +143,7 @@
             for (let xx = 1; xx < W; xx++) { const i = (y * W + xx) * 4; if (Math.abs(L(i) - L(i - 4)) > 60) re++; }   // sert açık/koyu geçiş: harf kenarı
             edges += re; n += W - 1; if (re / (W - 1) > 0.12) hot++;                                                    // çok kenarlı satır: yazı satırı
         }
-        return edges / n > 0.08 || hot >= 4;
+        return edges / n > 0.13 || hot >= 6;
     }
     async function textyScore(url) {
         const img = await loadImg(url, true);
@@ -265,51 +265,43 @@
         const base = tw.join(' ');
         if (base.length < 5) return '';
         const extras = summaryExtras(art.description, tw);
-        // Doğrulanmış haber fotoğrafı ile yedek (isim/genel konu) görsel AYNI ANDA aranır: toplam süre ikisinin toplamı değil, uzun olanı kadar
+        // Tüm yollar AYNI ANDA başlar (resim yüklemeleri ucuzdur); sonuçlar önem sırasıyla değerlendirilir, ilk uygun olan kazanır.
+        // Yazı denetimi yumuşaktır: yalnızca "kesin yazılı" (true) elenir; doğrulanamayan (null) kabul edilir.
+        const delay = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
+        const thumb = async (q, suffix, kind) => {
+            const ok = await probe(bingThumb(q, key, 800, 450, title, suffix), 3000, 200, 100);
+            if (!ok || (await textyScore(ok)) === true) return '';
+            if (kind) KIND.set(ok, kind);
+            return ok;
+        };
+        const strong = strongNames(title) + extras.length >= 2 && hasAnchors(title, extras);
+        const nm = strongList(title).slice(0, 3), tq = topicQuery(art);
         const verifyP = (async () => {
-        // 2) Haber aramasından doğrulama: başlığı benzer + zamanı yakın (±6 sa) bir sonucun fotoğrafı (yazı olabilir, aynı habere ait)
-        if (window.wsFetchRaw && window.gdKeyShared) {
+            if (!(window.wsFetchRaw && window.gdKeyShared)) return '';
             try {
-                const res = await Promise.race([window.wsFetchRaw(tw.slice(0, 9).join(' '), '7d'), new Promise(r => setTimeout(() => r([]), 3500))]);
+                const res = await Promise.race([window.wsFetchRaw(tw.slice(0, 9).join(' '), '7d'), delay(2500, [])]);
                 for (const r of (res || [])) {
                     if (!r || !r.image || r.isDefaultImage || r.image.length > 500 || /favicon|logo|1x1|pixel|placeholder|default/i.test(r.image)) continue;
                     if (isFinite(r.timestamp) && isFinite(art.timestamp) && Math.abs(r.timestamp - art.timestamp) > 6 * 3600000) continue;
-                    const s = window.gdKeyShared(art.title, r.title); if (s.n < s.need) continue;
+                    const sh = window.gdKeyShared(art.title, r.title); if (sh.n < sh.need) continue;
                     const okN = await probe(r.image, 3000, 200, 100); if (okN) return okN;
                 }
             } catch (e) {}
-        }
             return '';
         })().catch(() => '');
-        const fallbackP = (async () => {
-        // 3) Görsel arama: yalnızca başlıkta en az 2 güçlü özel isim varsa ve görsel yazısızsa. Genel başlıklara Bing rastgele (ünlü) fotoğraf döndürür.
-        const strong = strongNames(title) + extras.length >= 2 && hasAnchors(title, extras);
-        if (!strong) {
-            // 4) Başlıkta tek bir güçlü isim varsa: yalnızca isme ait yazısız görsel
-            const nm = strongList(title).slice(0, 3);
-            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } const sN = await viaSearch(nm.join(' '), 'name', false); if (sN) return sN; }
-            // 5) Son çare: konuya ilişkin çok genel, yazısız görsel (kişi/yer belirtmeden)
-            const tq = topicQuery(art);
-            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } const sG = await viaSearch(tq + ' fotoğraf', 'generic', false); if (sG) return sG; }
-            return '';
-        }
-
-        const queries = [];
-        if (extras.length) queries.push(base + ' ' + extras.join(' '));
-        queries.push(base);
-
-        for (const q of queries) {
-            const ok = await probe(bingThumb(q, key, 800, 450, title), 3000, 200, 100);
-            if (!ok) continue;
-            // Arama sonucu görselde alakasız yazı/afiş olabilir: yalnızca temiz fotoğraf kabul edilir (doğrulanamıyorsa da kabul edilmez)
-            if ((await textyScore(ok)) === false) return ok;
-        }
-        { const sT = await viaSearch(base + (extras.length ? ' ' + extras.join(' ') : ''), '', true); if (sT) return sT; }   // başlıkla Bing/Google Görseller: yalnızca yazısız doğrulananlar
-        const tq2 = topicQuery(art);
-        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } const sG2 = await viaSearch(tq2 + ' fotoğraf', 'generic', false); if (sG2) return sG2; }
+        const titleP = strong ? (async () => { if (extras.length) { const r = await thumb(base + ' ' + extras.join(' '), undefined, ''); if (r) return r; } return thumb(base, undefined, ''); })().catch(() => '') : Promise.resolve('');
+        const nameP = nm.length ? thumb(nm.join(' '), undefined, 'name').catch(() => '') : Promise.resolve('');
+        const topicP = tq ? thumb(tq, ' fotoğraf', 'generic').catch(() => '') : Promise.resolve('');
+        const looseP = strong ? Promise.resolve('') : thumb(tw.slice(0, 5).join(' '), undefined, 'generic').catch(() => '');
+        // 1) aynı habere ait doğrulanmış fotoğraf: en çok 1,5 sn beklenir
+        const v1 = await Promise.race([verifyP, delay(1500, '')]); if (v1) return v1;
+        // 2) başlık görseli > isme ait > konuya ait > başlık sözcükleri
+        for (const pr of [titleP, nameP, topicP, looseP]) { const r = await pr; if (r) return r; }
+        const v2 = await verifyP; if (v2) return v2;
+        // 3) arama motoru sayfalarından aday çekme (yavaş: yalnızca hızlı yollar boş döndüyse)
+        const sq = strong ? base + (extras.length ? ' ' + extras.join(' ') : '') : (nm.length ? nm.join(' ') : (tq ? tq + ' fotoğraf' : base));
+        const sS = await viaSearch(sq, strong ? '' : (nm.length ? 'name' : 'generic'), false); if (sS) return sS;
         return '';
-        })().catch(() => '');
-        return (await verifyP) || (await fallbackP);
     }
 
 
@@ -388,7 +380,7 @@
     function holdCard(job, needs) {
         const w = job.wrapper; w.classList.add('cp-hold'); job.hold = true;
         if (!needs) { w.__cpReady = true; setTimeout(flushHold, 0); return; }
-        setTimeout(() => markReady(job), 4000);   // en çok 4 sn bekle
+        setTimeout(() => markReady(job), 2500);   // en çok 2,5 sn bekle
     }
 
     function pump() {
