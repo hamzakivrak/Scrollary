@@ -15,7 +15,7 @@ const CORS = {
   'Access-Control-Allow-Headers': '*',
   'Access-Control-Max-Age': '86400',
 };
-const TTL = { '/resolve': 604800, '/read': 21600, '/raw': 120 };
+const TTL = { '/resolve': 604800, '/read': 21600, '/raw': 120, '/img': 86400 };
 
 const json = (obj, status = 200, ttl = 0) =>
   new Response(JSON.stringify(obj), {
@@ -39,7 +39,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const u = new URL(req.url);
     const target = u.searchParams.get('url');
-    if (!target) return json({ ok: true, name: 'scrollary-worker', endpoints: ['/resolve?url=', '/read?url=', '/raw?url='] });
+    if (!target) return json({ ok: true, name: 'scrollary-worker', endpoints: ['/resolve?url=', '/read?url=', '/raw?url=', '/img?url='] });
     if (!TTL[u.pathname]) return json({ error: 'bulunamadı' }, 404);
     if (!isSafe(target)) return json({ error: 'geçersiz adres' }, 400);
 
@@ -55,6 +55,8 @@ export default {
         res = json({ url: real }, 200, TTL['/resolve']);
       } else if (u.pathname === '/read') {
         res = await handleRead(target);
+      } else if (u.pathname === '/img') {
+        res = await handleImg(target);
       } else {
         res = await handleRaw(target);
       }
@@ -267,4 +269,19 @@ async function handleRaw(target) {
     status: 200,
     headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=' + TTL['/raw'] },
   });
+}
+
+
+/* Küçük görsel proxy'si (yalnızca arama motorlarının küçük resim sunucuları): uygulama, görselde yazı olup olmadığını piksellerden denetleyebilsin diye CORS'lu döner */
+const IMG_HOSTS = /^(tse\d\.mm\.bing\.net|th\.bing\.com|encrypted-tbn\d\.gstatic\.com|external-content\.duckduckgo\.com)$/i;
+async function handleImg(target) {
+  const u = new URL(target);
+  if (!IMG_HOSTS.test(u.hostname)) return json({ error: 'izin verilmeyen görsel sunucusu' }, 403);
+  const r = await fetch(target, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', Accept: 'image/*' }, redirect: 'follow' });
+  if (!r.ok) return json({ error: 'görsel alınamadı ' + r.status }, 502);
+  const type = r.headers.get('content-type') || '';
+  if (!/^image\//i.test(type)) return json({ error: 'görsel değil' }, 415);
+  const buf = await r.arrayBuffer();
+  if (buf.byteLength > 2 * 1024 * 1024) return json({ error: 'görsel çok büyük' }, 413);
+  return new Response(buf, { status: 200, headers: { ...CORS, 'Content-Type': type, 'Cache-Control': 'public, max-age=' + TTL['/img'] } });
 }

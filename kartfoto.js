@@ -122,31 +122,44 @@
     }
 
 
-    // Görselde büyük yazı/afiş var mı? (yalnızca CORS izin verirse piksel okunabilir). true = yazılı, false = temiz, null = doğrulanamadı
-    function textyScore(url) {
+    // Görselde büyük yazı/afiş var mı? Pikseller okunabilirse true = yazılı, false = temiz; okunamazsa null.
+    // Okuma önce doğrudan (CORS), olmazsa Worker'ın küçük görsel proxy'si (/img) üzerinden denenir.
+    function loadImg(src, cors) {
         return new Promise(resolve => {
-            const img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
+            const img = new Image(); if (cors) img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
             const t = setTimeout(() => resolve(null), 2500);
             img.onerror = () => { clearTimeout(t); resolve(null); };
-            img.onload = () => {
-                clearTimeout(t);
-                try {
-                    const W = 128, H = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
-                    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
-                    const d = x.getImageData(0, 0, W, H).data, L = i => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
-                    let edges = 0, hot = 0, n = 0;
-                    for (let y = 0; y < H; y++) {
-                        let re = 0;
-                        for (let xx = 1; xx < W; xx++) { const i = (y * W + xx) * 4; if (Math.abs(L(i) - L(i - 4)) > 60) re++; }   // sert açık/koyu geçiş: harf kenarı
-                        edges += re; n += W - 1; if (re / (W - 1) > 0.12) hot++;                                              // çok kenarlı satır: yazı satırı
-                    }
-                    resolve(edges / n > 0.08 || hot >= 4);
-                } catch (e) { resolve(null); }               // tuval kirlendi: okunamadı
-            };
-            img.src = url;
+            img.onload = () => { clearTimeout(t); resolve(img); };
+            img.src = src;
         });
     }
-
+    function analyzeImg(img) {
+        const W = 128, H = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+        const d = x.getImageData(0, 0, W, H).data, L = i => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        let edges = 0, hot = 0, n = 0;
+        for (let y = 0; y < H; y++) {
+            let re = 0;
+            for (let xx = 1; xx < W; xx++) { const i = (y * W + xx) * 4; if (Math.abs(L(i) - L(i - 4)) > 60) re++; }   // sert açık/koyu geçiş: harf kenarı
+            edges += re; n += W - 1; if (re / (W - 1) > 0.12) hot++;                                                    // çok kenarlı satır: yazı satırı
+        }
+        return edges / n > 0.08 || hot >= 4;
+    }
+    async function textyScore(url) {
+        const img = await loadImg(url, true);
+        if (img) { try { return analyzeImg(img); } catch (e) {} }
+        try {
+            const wb = (typeof workerBase === 'function') ? workerBase() : '';
+            if (wb && /^https:\/\/(tse\d\.mm\.bing\.net|th\.bing\.com|encrypted-tbn\d\.gstatic\.com)\//.test(url)) {
+                const r = await fetchWithTimeout(wb + '/img?url=' + encodeURIComponent(url), 5000);
+                if (r.ok) {
+                    const b = await r.blob();
+                    if (/^image\//.test(b.type)) { const ou = URL.createObjectURL(b); try { const im = await loadImg(ou, false); if (im) return analyzeImg(im); } finally { URL.revokeObjectURL(ou); } }
+                }
+            }
+        } catch (e) {}
+        return null;
+    }
     window.cardPhotoTexty = textyScore; window.cardPhotoStrong = strongNames;
 
 
@@ -208,6 +221,41 @@
 
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
     //   1) başlık + özetten özel isimler   2) yalnızca başlık (kısaltılmış arama yok: genel sorgu alakasız sonuç getirir)
+
+    // Arama motoru sayfalarından (Bing Görseller, Google Görseller) adayları çek: Worker/proxy yarışıyla; hangisi çalışırsa o
+    const tmo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(''), ms))]);
+    async function scrapeCandidates(q) {
+        if (typeof fetchHtmlRace !== 'function') return [];
+        const enc = encodeURIComponent(q), out = [], seen = new Set();
+        const add = u => { u = String(u || '').replace(/&amp;/g, '&'); if (/^https:/.test(u) && !seen.has(u) && out.length < 14) { seen.add(u); out.push(u); } };
+        const bing = (async () => {
+            const html = await tmo(fetchHtmlRace('https://www.bing.com/images/search?q=' + enc + '&qft=+filterui:photo-photo&form=IRFLTR&first=1&setlang=tr&cc=TR'), 7000);
+            const re = /\sm="(\{[^"]*\})"/g; let m;
+            while ((m = re.exec(html || ''))) { try { const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')); if (j.turl) add(j.turl); } catch (e) {} }
+        })().catch(() => {});
+        const goog = (async () => {
+            const html = await tmo(fetchHtmlRace('https://www.google.com/search?q=' + enc + '&tbm=isch&gbv=1&hl=tr'), 7000);
+            const re = /https:\/\/encrypted-tbn\d\.gstatic\.com\/images\?q=tbn:[A-Za-z0-9_\-]+/g; let m;
+            while ((m = re.exec(html || ''))) add(m[0]);
+        })().catch(() => {});
+        await Promise.race([Promise.all([bing, goog]), new Promise(r => setTimeout(r, 8000))]);
+        return out;
+    }
+    // Adaylardan ilk uygun olanı seç: yazısız doğrulanmış > (izin varsa) doğrulanamayan
+    async function viaSearch(q, kind, requireClean) {
+        try {
+            const cands = await scrapeCandidates(q); let unv = '';
+            for (const u of cands.slice(0, 8)) {
+                const ok = await probe(u, 3000, 150, 80); if (!ok) continue;
+                const tx = await textyScore(ok);
+                if (tx === false) { if (kind) KIND.set(ok, kind); return ok; }
+                if (tx === null && !requireClean && !unv) unv = ok;
+            }
+            if (unv) { if (kind) KIND.set(unv, kind); return unv; }
+        } catch (e) {}
+        return '';
+    }
+
     async function findPhoto(art) {
         const key = art.link || art.title || '';
         const sib = window.gdSiblingImage ? window.gdSiblingImage(art) : '';   // aynı olaya ait, aynı saatlerdeki başka haberin fotoğrafı: yazı olsa da güvenilir
@@ -239,10 +287,10 @@
         if (!strong) {
             // 4) Başlıkta tek bir güçlü isim varsa: yalnızca isme ait yazısız görsel
             const nm = strongList(title).slice(0, 3);
-            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } }
+            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } const sN = await viaSearch(nm.join(' '), 'name', false); if (sN) return sN; }
             // 5) Son çare: konuya ilişkin çok genel, yazısız görsel (kişi/yer belirtmeden)
             const tq = topicQuery(art);
-            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
+            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } const sG = await viaSearch(tq + ' fotoğraf', 'generic', false); if (sG) return sG; }
             return '';
         }
 
@@ -256,16 +304,30 @@
             // Arama sonucu görselde alakasız yazı/afiş olabilir: yalnızca temiz fotoğraf kabul edilir (doğrulanamıyorsa da kabul edilmez)
             if ((await textyScore(ok)) === false) return ok;
         }
+        { const sT = await viaSearch(base + (extras.length ? ' ' + extras.join(' ') : ''), '', true); if (sT) return sT; }   // başlıkla Bing/Google Görseller: yalnızca yazısız doğrulananlar
         const tq2 = topicQuery(art);
-        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
+        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } const sG2 = await viaSearch(tq2 + ' fotoğraf', 'generic', false); if (sG2) return sG2; }
         return '';
         })().catch(() => '');
         return (await verifyP) || (await fallbackP);
     }
 
 
+    function applyLocalNow(job) {
+        const w = job && job.imgWrap; if (!w || w.dataset.local === '1') return;
+        if (w.getAttribute('data-default-img') !== 'true' && !job.broken) return;
+        const lu = localArt(job.art); KIND.set(lu, 'local'); applyPhoto(w, lu);
+    }
     function applyPhoto(imgWrap, url) {
         if (!imgWrap || !url) return;
+        // Uygulamanın kendi çizimi yerindeyse: yeni görsel tamamen inene kadar çizim kalsın, sonra yumuşakça değişsin
+        if (imgWrap.dataset.local === '1' && KIND.get(url) !== 'local') {
+            const pre = new Image(); pre.referrerPolicy = 'no-referrer';
+            pre.onload = () => doApply(imgWrap, url); pre.onerror = () => {}; pre.src = url; return;
+        }
+        doApply(imgWrap, url);
+    }
+    function doApply(imgWrap, url) {
         imgWrap.querySelectorAll('img.fallback-logo').forEach(x => x.remove());
         let main = imgWrap.querySelector('img.main-img');
         if (!main) {
@@ -280,6 +342,7 @@
         main.style.opacity = 0;
         main.onload = () => { main.style.opacity = 1; imgWrap.classList.remove('img-skeleton'); };
         main.src = url;
+        if (KIND.get(url) === 'local') imgWrap.dataset.local = '1'; else delete imgWrap.dataset.local;
         imgWrap.removeAttribute('data-default-img');
         { const kd = KIND.get(url) || KIND_PRE[url]; imgWrap.setAttribute('data-headline-photo', kd === 'generic' ? '2' : kd === 'name' ? '3' : kd === 'local' ? '4' : '1'); }
     }
@@ -300,9 +363,7 @@
             CACHE.set(key, url || ''); if (url) persist();
         }
         if (url && job.wrapper && job.wrapper.isConnected) applyPhoto(job.imgWrap, url);
-        else if (!url && job.wrapper && job.wrapper.isConnected && job.imgWrap && job.imgWrap.getAttribute('data-default-img') === 'true') {   // bulunamadı: konu çizimi
-            const lu = localArt(job.art); KIND.set(lu, 'local'); applyPhoto(job.imgWrap, lu);
-        }
+        else if (!url && job.wrapper && job.wrapper.isConnected) applyLocalNow(job);   // bulunamadı: konu çizimi kalır
     }
 
     function pump() {
@@ -331,7 +392,8 @@
         const key = job.art.link || job.art.title || '';
         const cached = CACHE.get(key);
         if (cached) { applyPhoto(job.imgWrap, cached); return; }
-        if (cached === '') { if (job.imgWrap.getAttribute('data-default-img') === 'true') { const lu = localArt(job.art); KIND.set(lu, 'local'); applyPhoto(job.imgWrap, lu); } return; }   // daha önce arandı, bulunamadı: konu çizimi
+        applyLocalNow(job);                              // arama sürerken uygulamanın kendi çizimi hemen görünsün
+        if (cached === '') return;   // daha önce arandı, bulunamadı: konu çizimi
         if (!io) { enqueue(job); return; }
         PENDING.set(job.wrapper, job);
         io.observe(job.wrapper);
@@ -367,9 +429,9 @@
             const job = { wrapper, art, imgWrap, watching: false };
             const main = imgWrap.querySelector('img.main-img');
             if (!main || !art.image || looksLikePlaceholder(art.image)) { watch(job); return; }
-            main.addEventListener('error', () => watch(job), { once: true });
+            main.addEventListener('error', () => { job.broken = true; job.watching = false; watch(job); }, { once: true });
             main.addEventListener('load', () => {
-                if (main.naturalWidth < 140 || main.naturalHeight < 80) watch(job);   // Google Haberler ikonu gibi küçük görseller
+                if (main.naturalWidth < 140 || main.naturalHeight < 80) { job.broken = true; job.watching = false; watch(job); }   // Google Haberler ikonu gibi küçük görseller
             }, { once: true });
         } catch (e) {}
     };
