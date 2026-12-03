@@ -191,6 +191,19 @@
         for (const [re, q] of TOPICS) if (re.test(t)) return q;
         return '';
     }
+
+    // Hiçbir ağ görseli bulunamazsa: konuya göre çizilmiş, çevrimdışı, her zaman çalışan görsel (emoji + degrade)
+    const EMO = { 'maden ocağı madencilik': '⛏️', 'deprem enkaz arama kurtarma': '🏚️', 'itfaiye yangın söndürme': '🔥', 'yağmurlu hava şehir': '🌧️', 'karayolu trafik': '🚗', 'uçak havalimanı': '✈️', 'ekonomi finans para': '💹', 'altın külçe': '🪙',
+        'enerji petrol rafineri': '⛽', 'meclis binası ankara': '🏛️', 'adliye adalet terazisi': '⚖️', 'polis aracı': '🚓', 'futbol stadyumu': '⚽', 'spor salonu': '🏅', 'hastane sağlık': '🏥', 'okul sınıf eğitim': '🎓', 'teknoloji bilgisayar': '💻',
+        'bayrak gökyüzü': '🌐', 'tarla tarım': '🌾', 'sahil tatil': '🏖️', 'sinema salonu': '🎬', 'inşaat şantiyesi': '🏗️', 'fabrika işçiler': '🏭', 'aile': '👪' };
+    const GRAD = [['#1e3a8a', '#7c3aed'], ['#0f766e', '#1d4ed8'], ['#9d174d', '#4338ca'], ['#b45309', '#be123c'], ['#065f46', '#0e7490'], ['#4c1d95', '#be185d'], ['#1e40af', '#0891b2']];
+    function localArt(art) {
+        const tq = topicQuery(art), emo = EMO[tq] || '📰', g = GRAD[hashInt(tq || art.source || art.title) % GRAD.length];
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g[0] + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient></defs>' +
+            '<rect width="800" height="450" fill="url(#g)"/><circle cx="650" cy="80" r="170" fill="#fff" fill-opacity=".07"/><circle cx="120" cy="420" r="150" fill="#fff" fill-opacity=".06"/>' +
+            '<text x="400" y="270" font-size="170" text-anchor="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">' + emo + '</text></svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
     const KIND = new Map();       // görsel adresi -> 'name' | 'generic'
 
     // Aday sırası (hepsi doğrudan görsel adresi; proxy kullanılmaz, okuma modunun indirmelerini yavaşlatmaz):
@@ -268,7 +281,7 @@
         main.onload = () => { main.style.opacity = 1; imgWrap.classList.remove('img-skeleton'); };
         main.src = url;
         imgWrap.removeAttribute('data-default-img');
-        { const kd = KIND.get(url) || KIND_PRE[url]; imgWrap.setAttribute('data-headline-photo', kd === 'generic' ? '2' : kd === 'name' ? '3' : '1'); }
+        { const kd = KIND.get(url) || KIND_PRE[url]; imgWrap.setAttribute('data-headline-photo', kd === 'generic' ? '2' : kd === 'name' ? '3' : kd === 'local' ? '4' : '1'); }
     }
 
     async function runJob(job) {
@@ -287,6 +300,9 @@
             CACHE.set(key, url || ''); if (url) persist();
         }
         if (url && job.wrapper && job.wrapper.isConnected) applyPhoto(job.imgWrap, url);
+        else if (!url && job.wrapper && job.wrapper.isConnected && job.imgWrap && job.imgWrap.getAttribute('data-default-img') === 'true') {   // bulunamadı: konu çizimi
+            const lu = localArt(job.art); KIND.set(lu, 'local'); applyPhoto(job.imgWrap, lu);
+        }
     }
 
     function pump() {
@@ -315,7 +331,7 @@
         const key = job.art.link || job.art.title || '';
         const cached = CACHE.get(key);
         if (cached) { applyPhoto(job.imgWrap, cached); return; }
-        if (cached === '') return;                      // daha önce arandı, bulunamadı
+        if (cached === '') { if (job.imgWrap.getAttribute('data-default-img') === 'true') { const lu = localArt(job.art); KIND.set(lu, 'local'); applyPhoto(job.imgWrap, lu); } return; }   // daha önce arandı, bulunamadı: konu çizimi
         if (!io) { enqueue(job); return; }
         PENDING.set(job.wrapper, job);
         io.observe(job.wrapper);
