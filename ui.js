@@ -730,6 +730,7 @@ function renderNextBatch(forceClear = false) {
         if (window.cardPhotoHook) cardPhotoHook(wrapper, art);   // fotoğrafı olmayan karta başlığa göre görsel bul (kartfoto.js)
     }); 
     displayedCount += nextBatch.length;
+    try { if (window.cardPhotoPrefetch) cardPhotoPrefetch(filteredArticles.slice(displayedCount, displayedCount + 14)); } catch (e) {}   // sıradaki kartların görselleri ekrana gelmeden hazırlansın
 }
 
 // ===== Kart dokunuş ayarları =====

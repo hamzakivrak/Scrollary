@@ -9,8 +9,22 @@
     if (window.__cardPhotoInit) return;
     window.__cardPhotoInit = true;
 
-    const MAX_ACTIVE = 3;
+    const MAX_ACTIVE = 4;
+    const KIND_PRE = {};
     const CACHE = new Map();       // anahtar -> bulunan adres ('' = bulunamadı)
+    const PKEY = 'cpCacheV1';       // bulunan görseller kalıcı: yeniden açılışta kartlar görseliyle hemen gelir
+    try { const o = JSON.parse(localStorage.getItem(PKEY) || '{}'); Object.keys(o).forEach(k0 => { CACHE.set(k0, o[k0][0]); if (o[k0][1]) KIND_PRE[o[k0][0]] = o[k0][1]; }); } catch (e) {}
+    let saveT = null;
+    function persist() {
+        clearTimeout(saveT);
+        saveT = setTimeout(() => {
+            try {
+                const out = {}; let n = 0; const ks = [...CACHE.keys()].reverse();
+                for (const k0 of ks) { const v = CACHE.get(k0); if (v && n < 300) { out[k0] = [v, KIND.get(v) || KIND_PRE[v] || '']; n++; } }
+                localStorage.setItem(PKEY, JSON.stringify(out));
+            } catch (e) {}
+        }, 4000);
+    }
     const INFLIGHT = new Map();
     const QUEUE = [];
     const PENDING = new WeakMap(); // kart öğesi -> iş
@@ -112,7 +126,7 @@
     function textyScore(url) {
         return new Promise(resolve => {
             const img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
-            const t = setTimeout(() => resolve(null), 4000);
+            const t = setTimeout(() => resolve(null), 2500);
             img.onerror = () => { clearTimeout(t); resolve(null); };
             img.onload = () => {
                 clearTimeout(t);
@@ -184,33 +198,38 @@
     async function findPhoto(art) {
         const key = art.link || art.title || '';
         const sib = window.gdSiblingImage ? window.gdSiblingImage(art) : '';   // aynı olaya ait, aynı saatlerdeki başka haberin fotoğrafı: yazı olsa da güvenilir
-        if (sib) { const okS = await probe(sib, 4000, 200, 100); if (okS) return okS; }
+        if (sib) { const okS = await probe(sib, 3000, 200, 100); if (okS) return okS; }
         const title = cleanTitleOf(art.title);
         const tw = toWords(title).slice(0, 7);
         const base = tw.join(' ');
         if (base.length < 5) return '';
         const extras = summaryExtras(art.description, tw);
+        // Doğrulanmış haber fotoğrafı ile yedek (isim/genel konu) görsel AYNI ANDA aranır: toplam süre ikisinin toplamı değil, uzun olanı kadar
+        const verifyP = (async () => {
         // 2) Haber aramasından doğrulama: başlığı benzer + zamanı yakın (±6 sa) bir sonucun fotoğrafı (yazı olabilir, aynı habere ait)
         if (window.wsFetchRaw && window.gdKeyShared) {
             try {
-                const res = await Promise.race([window.wsFetchRaw(tw.slice(0, 9).join(' '), '7d'), new Promise(r => setTimeout(() => r([]), 6000))]);
+                const res = await Promise.race([window.wsFetchRaw(tw.slice(0, 9).join(' '), '7d'), new Promise(r => setTimeout(() => r([]), 3500))]);
                 for (const r of (res || [])) {
                     if (!r || !r.image || r.isDefaultImage || r.image.length > 500 || /favicon|logo|1x1|pixel|placeholder|default/i.test(r.image)) continue;
                     if (isFinite(r.timestamp) && isFinite(art.timestamp) && Math.abs(r.timestamp - art.timestamp) > 6 * 3600000) continue;
                     const s = window.gdKeyShared(art.title, r.title); if (s.n < s.need) continue;
-                    const okN = await probe(r.image, 4000, 200, 100); if (okN) return okN;
+                    const okN = await probe(r.image, 3000, 200, 100); if (okN) return okN;
                 }
             } catch (e) {}
         }
+            return '';
+        })().catch(() => '');
+        const fallbackP = (async () => {
         // 3) Görsel arama: yalnızca başlıkta en az 2 güçlü özel isim varsa ve görsel yazısızsa. Genel başlıklara Bing rastgele (ünlü) fotoğraf döndürür.
         const strong = strongNames(title) + extras.length >= 2 && hasAnchors(title, extras);
         if (!strong) {
             // 4) Başlıkta tek bir güçlü isim varsa: yalnızca isme ait yazısız görsel
             const nm = strongList(title).slice(0, 3);
-            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } }
+            if (nm.length) { const u = bingThumb(nm.join(' '), key, 800, 450, title, ''); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'name'); return ok; } }
             // 5) Son çare: konuya ilişkin çok genel, yazısız görsel (kişi/yer belirtmeden)
             const tq = topicQuery(art);
-            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
+            if (tq) { const u = bingThumb(tq, key, 800, 450, title, ' fotoğraf'); const ok = await probe(u, 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
             return '';
         }
 
@@ -219,15 +238,18 @@
         queries.push(base);
 
         for (const q of queries) {
-            const ok = await probe(bingThumb(q, key, 800, 450, title), 4000, 200, 100);
+            const ok = await probe(bingThumb(q, key, 800, 450, title), 3000, 200, 100);
             if (!ok) continue;
             // Arama sonucu görselde alakasız yazı/afiş olabilir: yalnızca temiz fotoğraf kabul edilir (doğrulanamıyorsa da kabul edilmez)
             if ((await textyScore(ok)) === false) return ok;
         }
         const tq2 = topicQuery(art);
-        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 4000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
+        if (tq2) { const ok = await probe(bingThumb(tq2, key, 800, 450, title, ' fotoğraf'), 3000, 200, 100); if (ok && (await textyScore(ok)) !== true) { KIND.set(ok, 'generic'); return ok; } }
         return '';
+        })().catch(() => '');
+        return (await verifyP) || (await fallbackP);
     }
+
 
     function applyPhoto(imgWrap, url) {
         if (!imgWrap || !url) return;
@@ -246,11 +268,11 @@
         main.onload = () => { main.style.opacity = 1; imgWrap.classList.remove('img-skeleton'); };
         main.src = url;
         imgWrap.removeAttribute('data-default-img');
-        imgWrap.setAttribute('data-headline-photo', KIND.get(url) === 'generic' ? '2' : KIND.get(url) === 'name' ? '3' : '1');
+        { const kd = KIND.get(url) || KIND_PRE[url]; imgWrap.setAttribute('data-headline-photo', kd === 'generic' ? '2' : kd === 'name' ? '3' : '1'); }
     }
 
     async function runJob(job) {
-        if (!job.wrapper.isConnected) return;
+        if (job.wrapper && !job.wrapper.isConnected) return;
         const key = job.art.link || job.art.title || '';
         let url = CACHE.get(key);
         if (url === undefined) {
@@ -262,9 +284,9 @@
             }
             try { url = await p; } catch (e) { url = ''; }
             if (CACHE.size > 600) CACHE.clear();
-            CACHE.set(key, url || '');
+            CACHE.set(key, url || ''); if (url) persist();
         }
-        if (url && job.wrapper.isConnected) applyPhoto(job.imgWrap, url);
+        if (url && job.wrapper && job.wrapper.isConnected) applyPhoto(job.imgWrap, url);
     }
 
     function pump() {
@@ -285,7 +307,7 @@
             PENDING.delete(en.target);
             if (job && enabled()) enqueue(job);
         });
-    }, { rootMargin: '400px 0px' }) : null;
+    }, { rootMargin: '1400px 0px' }) : null;
 
     function watch(job) {
         if (job.watching) return;
@@ -298,6 +320,23 @@
         PENDING.set(job.wrapper, job);
         io.observe(job.wrapper);
     }
+
+    // Sıradaki kartlar için ekrana gelmeden hazırlık: görseli olmayanlara arama (önbelleğe), olanlara görseli önceden indir
+    let preImgs = 0;
+    window.cardPhotoPrefetch = function (arts) {
+        try {
+            if (window.IS_TV || !enabled() || !arts) return;
+            arts.forEach(art => {
+                if (!art) return;
+                if (art.image && !looksLikePlaceholder(art.image)) {
+                    if (preImgs < 400 && !art.__pre) { art.__pre = 1; preImgs++; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async'; im.src = art.image; }
+                    return;
+                }
+                const key = art.link || art.title || ''; if (CACHE.has(key) || INFLIGHT.has(key)) return;
+                QUEUE.push({ art, prefetch: true }); pump();
+            });
+        } catch (e) {}
+    };
 
     function looksLikePlaceholder(u) {
         return /favicon|1x1|pixel\.|spacer|blank\.(gif|png)|placeholder|no[-_]?image|default[-_]?(image|img|thumb)/i.test(String(u || ''));
