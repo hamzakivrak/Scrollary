@@ -362,8 +362,33 @@
             if (CACHE.size > 600) CACHE.clear();
             CACHE.set(key, url || ''); if (url) persist();
         }
-        if (url && job.wrapper && job.wrapper.isConnected) applyPhoto(job.imgWrap, url);
-        else if (!url && job.wrapper && job.wrapper.isConnected) applyLocalNow(job);   // bulunamadı: konu çizimi kalır
+        const live = job.wrapper && job.wrapper.isConnected;
+        if (url && live) { if (job.hold && !job.wrapper.__cpReady) applyHeld(job, url); else applyPhoto(job.imgWrap, url); }
+        else if (live) { applyLocalNow(job); markReady(job); }   // bulunamadı: konu çizimi kalır
+    }
+
+    // Kart tutma: görseli olmayan kart, görseli bulunana (ya da en çok 4 sn) kadar ekrana düşmez; kartlar sırayla açılır
+    function flushHold() {
+        const grid = document.getElementById('newsGrid'); if (!grid) return;
+        for (const w of Array.from(grid.children)) {
+            if (!w.classList.contains('cp-hold')) continue;
+            if (!w.__cpReady) break;
+            w.classList.remove('cp-hold');
+        }
+    }
+    function markReady(job) {
+        if (!job || !job.hold || !job.wrapper) return;
+        job.wrapper.__cpReady = true; flushHold();
+    }
+    function applyHeld(job, url) {
+        const pre = new Image(); pre.referrerPolicy = 'no-referrer'; let done = false;
+        const fin = ok => { if (done) return; done = true; if (ok) doApply(job.imgWrap, url); else applyLocalNow(job); markReady(job); };
+        pre.onload = () => fin(true); pre.onerror = () => fin(false); pre.src = url;
+    }
+    function holdCard(job, needs) {
+        const w = job.wrapper; w.classList.add('cp-hold'); job.hold = true;
+        if (!needs) { w.__cpReady = true; setTimeout(flushHold, 0); return; }
+        setTimeout(() => markReady(job), 4000);   // en çok 4 sn bekle
     }
 
     function pump() {
@@ -391,10 +416,10 @@
         job.watching = true;
         const key = job.art.link || job.art.title || '';
         const cached = CACHE.get(key);
-        if (cached) { applyPhoto(job.imgWrap, cached); return; }
+        if (cached) { if (job.hold) applyHeld(job, cached); else applyPhoto(job.imgWrap, cached); return; }
         applyLocalNow(job);                              // arama sürerken uygulamanın kendi çizimi hemen görünsün
-        if (cached === '') return;   // daha önce arandı, bulunamadı: konu çizimi
-        if (!io) { enqueue(job); return; }
+        if (cached === '') { markReady(job); return; }   // daha önce arandı, bulunamadı: konu çizimi
+        if (!io || job.hold) { enqueue(job); return; }
         PENDING.set(job.wrapper, job);
         io.observe(job.wrapper);
     }
@@ -428,7 +453,10 @@
             if (!imgWrap) return;
             const job = { wrapper, art, imgWrap, watching: false };
             const main = imgWrap.querySelector('img.main-img');
-            if (!main || !art.image || looksLikePlaceholder(art.image)) { watch(job); return; }
+            const photoless = !main || !art.image || looksLikePlaceholder(art.image);
+            const prev = wrapper.previousElementSibling;
+            if (photoless || (prev && prev.classList.contains('cp-hold'))) holdCard(job, photoless);
+            if (photoless) { watch(job); return; }
             main.addEventListener('error', () => { job.broken = true; job.watching = false; watch(job); }, { once: true });
             main.addEventListener('load', () => {
                 if (main.naturalWidth < 140 || main.naturalHeight < 80) { job.broken = true; job.watching = false; watch(job); }   // Google Haberler ikonu gibi küçük görseller

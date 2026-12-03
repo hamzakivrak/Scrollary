@@ -1099,3 +1099,6 @@ body.tv-mode .card-img-wrapper[data-headline-photo="2"]::after, body.tv-mode .ca
 .card-img-wrapper[data-headline-photo="4"]::after { content: '🖼️ konu görseli'; position: absolute; left: 8px; bottom: 8px; font-size: 0.62rem; padding: 2px 7px; border-radius: 6px; background: rgba(15,23,42,0.5); color: #e2e8f0; pointer-events: none; z-index: 9; }
 .card-img-wrapper[data-headline-photo="4"] img.main-img { object-fit: cover; }
 body.tv-mode .card-img-wrapper[data-headline-photo="4"]::after { display: none; }
+
+/* Görseli bulunana kadar bekleyen kart (kartfoto.js) */
+.swipe-wrapper.cp-hold{display:none !important}
