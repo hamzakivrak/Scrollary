@@ -1652,15 +1652,21 @@
         const domKeys = new Set();
         const domLinks = new Set();
 
+        const keeper = domCards.find(c => c.classList.contains('tv-current'))
+            || (curLink ? domCards.find(c => c.dataset.link === curLink) : null);
+        if (keeper) {
+            const kl = keeper.dataset.link || '';
+            const kh = keeper.querySelector('h3');
+            const kt = fastTitleKey(kh ? kh.textContent : '');
+            if (kl) domLinks.add(kl);
+            if (kt.length > 10) domKeys.add(kt);
+        }
+
         for (const c of domCards) {
             const link = c.dataset.link || '';
             const h3 = c.querySelector('h3');
             const tk = fastTitleKey(h3 ? h3.textContent : '');
-            if (link === curLink || c.classList.contains('tv-current')) {
-                if (link) domLinks.add(link);
-                if (tk.length > 10) domKeys.add(tk);
-                continue;
-            }
+            if (c === keeper) continue;
             if ((link && domLinks.has(link)) || (hideRead && link && seenReadLinks.has(link)) || (tk.length > 10 && domKeys.has(tk))) {
                 c.remove();
                 continue;
@@ -1914,19 +1920,80 @@
     let currentFetchStartTimer = null;
     let activeCardElement = null;
 
+    let autoAdvanceDueAt = 0;
+
+    function cardTitleKey(c) {
+        const h = c && c.querySelector ? c.querySelector('h3') : null;
+        return fastTitleKey(h ? h.textContent : '');
+    }
+
     function advanceToNextCard() {
         if (document.hidden || overlayRoot() || aiOpen()) return;
         const l = cards();
         if (!l.length) return;
-        const nextIdx = (curIndex() + 1 >= l.length) ? 0 : (curIndex() + 1);
+        const start = curIndex();
+        const curEl = l[start];
+        const curL = curEl ? (curEl.dataset.link || '') : '';
+        const curT = curEl ? cardTitleKey(curEl) : '';
+        let nextIdx = -1;
+        // Aynı haberin kopyasına (aynı link/başlık) geçip orada takılmamak için atla
+        for (let step = 1; step < l.length; step++) {
+            const idx = (start + step) % l.length;
+            const c = l[idx];
+            if (!c || c === curEl) continue;
+            if (curL && (c.dataset.link || '') === curL) continue;
+            if (curT.length > 10 && cardTitleKey(c) === curT) continue;
+            nextIdx = idx;
+            break;
+        }
+        if (nextIdx < 0) {
+            // Listede başka haber yok: daha fazla yükle, bu haberi baştan başlat
+            loadMore();
+            attachCardLiveTickerAndReader(true);
+            return;
+        }
         showCard(nextIdx, true);
     }
+
+    function runAutoAdvance() {
+        const tok = tickerToken;
+        advanceToNextCard();
+        // Kart/ticker değişmediyse (geçiş sessizce başarısız) 1.5 sn sonra akışı yeniden başlat
+        setTimeout(() => {
+            if (tickerToken !== tok) return;
+            if (document.hidden || overlayRoot() || aiOpen()) return;
+            if (localStorage.getItem('tvAutoAdvance') === '0') return;
+            attachCardLiveTickerAndReader(true);
+        }, 1500);
+    }
+
+    function armAutoAdvance(delayMs, myToken) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceDueAt = Date.now() + delayMs;
+        autoAdvanceTimer = setTimeout(() => {
+            if (document.hidden || myToken !== tickerToken || overlayRoot() || aiOpen()) return;
+            autoAdvanceDueAt = 0;
+            runAutoAdvance();
+        }, delayMs);
+    }
+
+    // Bekçi: zamanlayıcı herhangi bir sebeple geçişi yapamadan kaybolursa haber takılı kalmasın
+    setInterval(() => {
+        if (!autoAdvanceDueAt) return;
+        if (document.hidden || overlayRoot() || aiOpen()) return;
+        if (localStorage.getItem('tvAutoAdvance') === '0') { autoAdvanceDueAt = 0; return; }
+        if (Date.now() > autoAdvanceDueAt + 6000) {
+            autoAdvanceDueAt = 0;
+            runAutoAdvance();
+        }
+    }, 3000);
 
     function stopCardTicker() {
         clearTimeout(autoAdvanceTimer);
         clearTimeout(nextCardWarmTimer);
         clearTimeout(currentFetchStartTimer);
         autoAdvanceTimer = null;
+        autoAdvanceDueAt = 0;
         nextCardWarmTimer = null;
         currentFetchStartTimer = null;
         tickerToken++;
@@ -2530,12 +2597,8 @@
             setTimeout(() => { if (myToken === tickerToken && badge.parentNode) badge.style.opacity = '0'; }, 3500);
 
             if (autoAdvanceEnabled) {
-                clearTimeout(autoAdvanceTimer);
                 const advanceDelayMs = Math.round(singlePassSec * 2 * 1000) + 400;
-                autoAdvanceTimer = setTimeout(() => {
-                    if (document.hidden || myToken !== tickerToken || overlayRoot() || aiOpen()) return;
-                    advanceToNextCard();
-                }, advanceDelayMs);
+                armAutoAdvance(advanceDelayMs, myToken);
             }
         }
 
@@ -2571,11 +2634,7 @@
         }
 
         if (autoAdvanceEnabled) {
-            clearTimeout(autoAdvanceTimer);
-            autoAdvanceTimer = setTimeout(() => {
-                if (document.hidden || myToken !== tickerToken || overlayRoot() || aiOpen()) return;
-                advanceToNextCard();
-            }, 28000);
+            armAutoAdvance(28000, myToken);
         }
 
         clearTimeout(currentFetchStartTimer);
@@ -2647,6 +2706,10 @@
     const cards = () => Array.from(document.querySelectorAll('#newsGrid .swipe-wrapper'));
     function curIndex() {
         const l = cards();
+        const cur = (activeCardElement && l.includes(activeCardElement) && activeCardElement.classList.contains('tv-current'))
+            ? activeCardElement
+            : l.find(c => c.classList.contains('tv-current'));
+        if (cur && (!curLink || cur.dataset.link === curLink)) return l.indexOf(cur);
         if (!curLink) return 0;
         const i = l.findIndex(c => c.dataset.link === curLink);
         return i < 0 ? 0 : i;
