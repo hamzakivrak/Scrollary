@@ -718,6 +718,43 @@
             ]
         },
         {
+            id: 'yol_radyo',
+            name: '🛤️ Yol Radyo (Deyiş & Türkü)',
+            shortName: 'Yol Radyo',
+            urls: [
+                'https://r1.comcities.com/proxy/radyoyol/stream'
+            ]
+        },
+        {
+            id: 'erzincan',
+            name: '🏔️ Erzincan Radyoları (Radyo Tek / Dost / İncitek)',
+            shortName: 'Erzincan',
+            urls: [
+                'http://yayin2.yayindakiler.com:4202/;',
+                'http://yayin1.yayindakiler.com:3156/;',
+                'http://yayin2.yayindakiler.com:4204/;',
+                'http://yayin1.yayindakiler.com:3030/;'
+            ]
+        },
+        {
+            id: 'ahmet_kaya',
+            name: '🌹 Ahmet Kaya Radyo',
+            shortName: 'Ahmet Kaya',
+            urls: [
+                'http://ahmetkaya.canliyayinda.com:9999/;',
+                'http://dinle.ahmetkaya.biz:9999/;stream/1'
+            ]
+        },
+        {
+            id: 'turku_radyo',
+            name: '🕊️ Türkü Radyo (Barışın Sesi • Özgün & Türkü)',
+            shortName: 'Türkü Radyo',
+            urls: [
+                'https://yayin.turkhosted.com:4591/;stream.mp3',
+                'http://radyo.turkuradyo.net:4591/;'
+            ]
+        },
+        {
             id: 'tsm',
             name: '🎼 Türk Sanat Müziği & Akustik (TSM / Nağme)',
             shortName: 'TSM / Nağme',
@@ -728,13 +765,82 @@
             ]
         },
         {
-            id: 'turkce_slow',
-            name: '🕯️ Türkçe Slow & Akustik (Slow Türk / JoyTürk Akustik)',
+            id: 'turkce_slow_tr',
+            name: '🕯️ Türkçe Slow (Slow Türk / Slow Radyo)',
             shortName: 'Türkçe Slow',
             urls: [
+                'https://radyo.duhnet.tv/slowturk',
                 'https://radyo.dogannet.tv/slowturk',
-                'https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_AKUSTIK.mp3',
-                'https://listen.powerapp.com.tr/powerlove/mpeg/icecast.audio'
+                'https://anadolu.liderhost.com.tr:10973/;',
+                'http://yayindaslowradyo.net:5050/;'
+            ]
+        },
+        {
+            // Not: id eski kayıtlı seçimler bozulmasın diye 'turkce_slow' kaldı; yayın yabancı slow.
+            id: 'turkce_slow',
+            name: '💞 Yabancı Slow (Power Love / Love Songs)',
+            shortName: 'Yabancı Slow',
+            urls: [
+                'https://listen.powerapp.com.tr/powerlove/mpeg/icecast.audio',
+                'https://stream.radioparadise.com/mellow-128',
+                'https://ice2.somafm.com/lush-128-mp3'
+            ]
+        },
+        {
+            id: 'yabanci_mellow',
+            name: '🌙 Yabancı Sakin Pop & Mellow (Radio Paradise Mellow • uyutmaz)',
+            shortName: 'Mellow',
+            urls: [
+                'https://stream.radioparadise.com/mellow-128',
+                'https://stream.radioparadise.com/mellow-320',
+                'https://ice2.somafm.com/lush-128-mp3'
+            ]
+        },
+        {
+            id: 'yabanci_akustik',
+            name: '🎸 Yabancı Akustik & Folk (Folk Forward / Left Coast)',
+            shortName: 'Akustik Folk',
+            urls: [
+                'https://ice2.somafm.com/folkfwd-128-mp3',
+                'https://ice4.somafm.com/leftcoast-128-mp3',
+                'https://stream.radioparadise.com/mellow-128'
+            ]
+        },
+        {
+            id: 'fr_fip',
+            name: '🇫🇷 Fransız FIP (Fransız & Dünya Müziği • Sakin Karışık)',
+            shortName: 'FIP',
+            urls: [
+                'https://icecast.radiofrance.fr/fip-midfi.mp3?id=radiofrance',
+                'https://icecast.radiofrance.fr/fip-lofi.mp3?id=radiofrance'
+            ]
+        },
+        {
+            id: 'fr_jazz',
+            name: '🇫🇷 Fransız FIP Jazz (Sakin & Şık)',
+            shortName: 'FIP Jazz',
+            urls: [
+                'https://icecast.radiofrance.fr/fipjazz-midfi.mp3?id=radiofrance',
+                'https://icecast.radiofrance.fr/fip-midfi.mp3?id=radiofrance'
+            ]
+        },
+        {
+            id: 'fr_groove',
+            name: '🇫🇷 Fransız FIP Groove (Soul & Funk • Sakin ama Canlı)',
+            shortName: 'FIP Groove',
+            urls: [
+                'https://icecast.radiofrance.fr/fipgroove-midfi.mp3?id=radiofrance',
+                'https://icecast.radiofrance.fr/fip-midfi.mp3?id=radiofrance'
+            ]
+        },
+        {
+            id: 'fr_chill',
+            name: '🇫🇷 Fransız Chill (Radio Meuh • Pop & Chanson Karışık)',
+            shortName: 'Radio Meuh',
+            urls: [
+                'https://radiomeuh.ice.infomaniak.ch/radiomeuh-128.mp3',
+                'https://icecast.radiofrance.fr/fippop-midfi.mp3?id=radiofrance',
+                'https://icecast.radiofrance.fr/fip-midfi.mp3?id=radiofrance'
             ]
         },
         {
