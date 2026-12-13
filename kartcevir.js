@@ -19,6 +19,11 @@
     const QA_PROMPT_T = 'Sen bir haber asistanısın. SADECE verilen haber metnine dayanarak Türkçe, kısa (en çok 3-4 cümle) ve net yanıtla. Metinde yoksa "Haberde bu bilgi yer almıyor." de. Markdown ve HTML kullanma.';
     const nlName = () => (window.nativeLangName ? window.nativeLangName() : 'Türkçe');   // ana dil (anadil.js)
     const SUM_PROMPT = { toString: () => SUM_PROMPT_T.replace('Türkçe', nlName()) };
+    // Dil öğrenme modu: kart özeti öğrenilen dilde (sade, öğrenciye uygun) hazırlanır (dilbilgisi.js)
+    const learnOn = () => { try { return !!(window.gramOn && window.gramOn()); } catch (e) { return false; } };
+    const learnCode = art => { try { return window.gramLearnLang(strip(art.title + '. ' + art.description)); } catch (e) { return 'en'; } };
+    const learnName = c => (window.gramLangName ? window.gramLangName(c) : c);
+    const learnSumPrompt = c => 'Sen bir haber editörüsün. Verilen haberi ' + learnName(c) + ' dilinde, dil öğrenen biri için sade ve anlaşılır cümlelerle, en fazla 4 kısa madde halinde özetle. Her madde tek cümle olsun ve "- " ile başlasın. Markdown başlık, kalın yazı ve HTML kullanma. Metindeki bilgiler dışında bilgi ekleme.';
     const QA_PROMPT = { toString: () => QA_PROMPT_T.replace('Türkçe', nlName()) };
 
     function closeOthers(except) {
@@ -100,12 +105,16 @@
             if (items.length === 1) sum.appendChild(el('p', 'cb-p', items[0]));
             else { const ul = el('ul', 'cb-list'); items.forEach(i => ul.appendChild(el('li', null, i))); sum.appendChild(ul); }
             if (note) sum.appendChild(el('div', 'cb-note', note));
+            try { if (window.gramDecorate) window.gramDecorate(sum, art); } catch (e) {}   // dil öğrenme: 🔊 🌐 🎓
         }
 
         async function startSummary() {
             if (st.sumStarted) return; st.sumStarted = true;
-            const cached = sumCache.get(art.link);
-            if (cached) { renderSum('🤖 Yapay zeka özeti', cached, ''); return; }
+            const LM = learnOn(), LC = LM ? learnCode(art) : '';
+            const ckey = LM ? art.link + '|L:' + LC : art.link;
+            const aiLabel = '🤖 Yapay zeka özeti' + (LM ? ' (' + learnName(LC) + ')' : '');
+            const cached = sumCache.get(ckey);
+            if (cached) { renderSum(aiLabel, cached, ''); return; }
             const rss = strip(art.description);
             if (rss) renderSum('📰 Haber özeti (RSS)', [rss], '⏳ Haber metni alınıyor…');
             else { sum.textContent = ''; sum.appendChild(el('div', 'cb-label', '⏳ Haber metni alınıyor…')); }
@@ -114,11 +123,11 @@
             if (aiOn() && text.length > 60) {
                 if (rss) renderSum('📰 Haber özeti (RSS)', [rss], '🤖 Yapay zeka özeti hazırlanıyor…');
                 try {
-                    const out = await groqChat([{ role: 'system', content: String(SUM_PROMPT) }, { role: 'user', content: 'Başlık: ' + art.title + '\n\nMetin:\n' + text }], { temperature: 0.3, maxTokens: 450 });
+                    const out = await groqChat([{ role: 'system', content: LM ? learnSumPrompt(LC) : String(SUM_PROMPT) }, { role: 'user', content: 'Başlık: ' + art.title + '\n\nMetin:\n' + text }], { temperature: 0.3, maxTokens: 450 });
                     const items = out.split('\n').map(l => l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 8).slice(0, 5);
                     if (!items.length) throw new Error('boş yanıt');
-                    sumCache.set(art.link, items); saveSum();
-                    renderSum('🤖 Yapay zeka özeti', items, noFull ? 'Not: haber metni alınamadı, RSS özetine dayanır.' : '');
+                    sumCache.set(ckey, items); saveSum();
+                    renderSum(aiLabel, items, noFull ? 'Not: haber metni alınamadı, RSS özetine dayanır.' : '');
                     return;
                 } catch (e) {
                     localSummary(text, 'yapay zeka kullanılamadı: ' + short(e), noFull);

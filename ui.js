@@ -1038,9 +1038,10 @@ function hardRefreshApp() {
 // 🌟 ORTAK YARDIMCI: Metni paragraflar halinde dinleme/çevirme simgeleriyle ekrana çizer.
 // Hem extracted metin için hem de AI'ın bulduğu metin için kullanılır.
 window.formatTextWithControls = function(paragraphsArray, containerElement) {
+    const gram = !!(window.gramOn && window.gramOn());   // dil öğrenme modunda 🎓 Dilbilgisi Sor düğmesi
     containerElement.innerHTML = paragraphsArray.map((txt, idx) => {
         const words = txt.split(' ').map(w => `<span class="t-word" onclick="translateSingleWord(this, event)">${escapeHtml(w)}</span>`).join(' ');
-        return `<div class="p-container"><p><span class="p-text" id="p_${idx}">${words}</span><span class="p-tools"><button type="button" class="btn-action-p" onclick="listenParagraph(${idx}, this)" title="Dinle" aria-label="Dinle">🔊</button><button type="button" class="btn-action-p" onclick="translateParagraph(${idx}, this)" title="Çevir" aria-label="Çevir">🌐</button></span></p><div class="translated-text" id="trans_${idx}"></div></div>`;
+        return `<div class="p-container"><p><span class="p-text" id="p_${idx}">${words}</span><span class="p-tools"><button type="button" class="btn-action-p" onclick="listenParagraph(${idx}, this)" title="Dinle" aria-label="Dinle">🔊</button><button type="button" class="btn-action-p" onclick="translateParagraph(${idx}, this)" title="Çevir" aria-label="Çevir">🌐</button>${gram ? `<button type="button" class="btn-action-p" onclick="gramAskPara(${idx})" title="Dilbilgisi sor" aria-label="Dilbilgisi sor">🎓</button>` : ''}</span></p><div class="translated-text" id="trans_${idx}"></div></div>`;
     }).join('');
 };
 

@@ -278,7 +278,7 @@
         const hint = $id('langModeHint');
         if (hint) hint.textContent = window.langMode() === 'read'
             ? 'Ana dilinden farklı dildeki haberlerin kart başlıkları, özeti ve okuma metni ' + window.nativeLangName() + ' diline çevrilir. Orijinal metin tek dokunuşla görünür.'
-            : 'Haberler orijinal dilinde kalır; istediğin cümleyi, paragrafı ya da kelimeyi ' + window.nativeLangName() + ' diline çevirerek dil öğrenebilirsin.';
+            : 'Haberler orijinal dilinde kalır; istediğin cümleyi, paragrafı ya da kelimeyi ' + window.nativeLangName() + ' diline çevirebilirsin. Paragraf sonundaki 🎓 ve seçtiğin kelime/cümledeki "AI\'a sor" ile dilbilgisi soruları sorabilirsin; kart özeti öğrendiğin dilde hazırlanır.';
     }
     function rerender() {
         document.body.classList.toggle('nl-read-mode', active());

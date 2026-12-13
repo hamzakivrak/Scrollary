@@ -1102,3 +1102,46 @@ body.tv-mode .card-img-wrapper[data-headline-photo="4"]::after { display: none; 
 
 /* Görseli bulunana kadar bekleyen kart (kartfoto.js) */
 .swipe-wrapper.cp-hold{display:none !important}
+
+/* ===== Dilbilgisi Sor (dilbilgisi.js) — dil öğrenme modu ===== */
+.gr-sheet { position: fixed; inset: 0; z-index: 5000; display: none; }
+.gr-sheet.on { display: block; }
+.gr-backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.6); }
+.gr-panel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+    max-height: 88vh; max-height: 88dvh; box-sizing: border-box; padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
+    background: var(--surface); color: var(--text-main); border: 1px solid rgba(255,255,255,0.14); border-bottom: 0; border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.5); animation: grUp .22s ease both; }
+@keyframes grUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.gr-head { display: flex; align-items: center; gap: 10px; }
+.gr-title { flex: 1; font-weight: 800; font-size: 1rem; }
+.gr-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.1); color: var(--text-main); font-size: .95rem; cursor: pointer; }
+.gr-focus { background: rgba(255,255,255,0.06); border-left: 3px solid var(--accent); border-radius: 10px; padding: 8px 10px; }
+.gr-flabel { font-size: .72rem; font-weight: 800; color: var(--accent); margin-bottom: 4px; }
+.gr-ftext { font-size: .92rem; line-height: 1.5; max-height: 6.5em; overflow-y: auto; word-break: break-word; -webkit-overflow-scrolling: touch; }
+.gr-ftext.gr-long { max-height: 8.5em; }
+.gr-ftools { display: flex; gap: 6px; margin-top: 6px; }
+.gr-ftools .gr-b, .gr-tools .gr-b { width: auto; height: auto; min-width: 34px; min-height: 30px; padding: 2px 9px; border-radius: 16px; font-size: .9rem; }
+.gr-tr { display: none; margin-top: 6px; padding: 6px 10px; border-left: 2px solid var(--accent); font-size: .86rem; line-height: 1.45; color: var(--text-muted); font-style: normal; white-space: pre-wrap; }
+.gr-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.gr-chips::-webkit-scrollbar { display: none; }
+.gr-chip { flex: 0 0 auto; padding: 7px 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07); color: var(--text-main); font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.gr-chip:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gr-chat { flex: 1 1 auto; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; user-select: text; -webkit-user-select: text; }
+.gr-chat:empty { min-height: 0; flex: 0 0 0; }
+.gr-msg { max-width: 94%; padding: 8px 11px; border-radius: 12px; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.gr-msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.gr-msg.bot { align-self: flex-start; background: rgba(255,255,255,0.09); }
+.gr-msg.err { background: rgba(239,68,68,0.18); }
+.gr-ask { display: flex; gap: 8px; }
+.gr-ask input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.25); color: var(--text-main); font-size: 16px; outline: none; }
+.gr-ask input:focus { border-color: var(--accent); }
+.gr-send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+.gr-send:disabled { opacity: .5; }
+.gr-ask-pill { display: block; margin: 8px auto 0; padding: 6px 12px; border-radius: 16px; border: 0; background: rgba(255,255,255,0.22); color: #fff; font-size: .82rem; font-weight: 800; cursor: pointer; }
+.gr-ask-pill:active { background: rgba(255,255,255,0.4); }
+.gr-item .gr-tools { margin-left: 6px; }
+.gr-item .gr-tr { margin-top: 4px; font-size: .82rem; }
+.gr-item .gr-tools .gr-b { opacity: 1; background: rgba(128,128,128,.18); border: 1px solid rgba(128,128,128,.4); color: inherit; }
+.gr-item .gr-tools .gr-b.on { background: rgba(139,92,246,.3); border-color: rgba(139,92,246,.7); }
+.gr-item .gr-tools .gr-b.playing { background: var(--danger, #ef4444); border-color: var(--danger, #ef4444); }
+.gr-item .gr-tools { display: inline-flex; gap: 4px; vertical-align: middle; }

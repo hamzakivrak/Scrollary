@@ -739,7 +739,7 @@ document.addEventListener('selectionchange', () => {
 
         if (text.length > 0 && selection.anchorNode) {
             let parent = selection.anchorNode.nodeType === 3 ? selection.anchorNode.parentNode : selection.anchorNode;
-            if (parent && parent.closest && parent.closest('#readerView')) {
+            if (parent && parent.closest && (parent.closest('#readerView') || (window.gramOn && window.gramOn() && parent.closest('.cb-sum')))) {
                 const range = selection.getRangeAt(0);
                 const rect = range.getBoundingClientRect();
                 showTooltip(text, rect);
@@ -752,6 +752,7 @@ async function showTooltip(text, rect) {
     if(!text) return;
     const tooltip = document.getElementById('wordTooltip');
     const targetLang = document.getElementById('targetLangSelect').value;
+    const gramCtx = (window.gramCtx && window.gramOn && window.gramOn()) ? window.gramCtx() : '';   // seçimin geçtiği paragraf (AI'a sor için)
     
     tooltip.innerText = '⏳...';
     tooltip.style.display = 'block';
@@ -786,6 +787,7 @@ async function showTooltip(text, rect) {
         };
         tooltip.appendChild(ab);
     }
+    if (!translated.startsWith('⚠️') && window.gramTooltipBtn) window.gramTooltipBtn(tooltip, text, gramCtx);
     setTimeout(() => {
         const tRect = tooltip.getBoundingClientRect();
         if (tRect.right > window.innerWidth) {
