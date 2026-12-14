@@ -1,6 +1,6 @@
 // sw.js v30 — ağ öncelikli: güncellemeler anında gelir, internet yoksa önbellekten açılır
-const CACHE = 'scrollary-shell-v75';
-const SHELL = ['./', './index.html', './style.css', './config.js', './auth.js', './api.js', './ai.js', './ui.js', './kartfoto.js', './native-voice.js', './websearch.js', './kartcevir.js', './anadil.js', './dilbilgisi.js', './native-page.js', './ozet-yerel.js', './sondakika.js', './gundem.js', './reader.js', './ghsync.js', './sesli-asistan.js', './manifest.json', './icon.png', './splash.png'];
+const CACHE = 'scrollary-shell-v77';
+const SHELL = ['./', './index.html', './style.css', './config.js', './auth.js', './api.js', './ai.js', './ui.js', './kartfoto.js', './native-voice.js', './websearch.js', './kartcevir.js', './anadil.js', './dilbilgisi.js', './linkyapistir.js', './native-page.js', './ozet-yerel.js', './sondakika.js', './gundem.js', './reader.js', './ghsync.js', './sesli-asistan.js', './manifest.json', './icon.png', './splash.png'];
 
 self.addEventListener('install', e => {
     self.skipWaiting();

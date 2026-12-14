@@ -48,6 +48,7 @@ function openModalSafe(modalId) {
 }
 
 window.addEventListener('popstate', (e) => {
+    if (window.gramPop && window.gramPop()) return;   // Dilbilgisi Sor penceresi açıksa geri tuşu yalnızca onu kapatır
     document.getElementById('newsModal').style.display = 'none';
     document.getElementById('settingsModal').style.display = 'none';
     document.getElementById('sourceFilterModal').style.display = 'none';

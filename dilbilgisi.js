@@ -3,7 +3,8 @@
      • Okuma ekranında her paragrafın sonunda 🔊 🌐 yanında 🎓: o paragrafa dair soru-cevap penceresi.
      • Kelime / cümle seçince çıkan balonda "🎓 AI'a sor": seçilen ifade (ve geçtiği paragraf) üzerine soru-cevap.
      • Kartı çevirince özetin her maddesinde 🔊 🌐 🎓 (kart üstünden dinle / çevir / sor).
-   Cevaplar ana dilde, örnekler öğrenilen dilde verilir. Yapay zeka anahtarı (Groq/Gemini) gerekir: groqChat() kullanılır.
+   Cevaplar ana dilde, örnekler öğrenilen dilde verilir; tablo istenirse gerçek tablo olarak çizilir.
+   Geri tuşu yalnızca bu pencereyi kapatır (tarayıcı geçmişine kayıt eklenir; ui.js popstate'i gramPop()'a sorar). Yapay zeka anahtarı (Groq/Gemini) gerekir: groqChat() kullanılır.
    Çeviri için mevcut getTranslation(), seslendirme için tarayıcının speechSynthesis'i kullanılır. */
 (function () {
     'use strict';
@@ -82,6 +83,9 @@
             ['❓ Neden bu biçimde?', 'Seçili ifade neden bu biçimde? Çekim, ek, artikel, hal, sıra gibi nedenleri kuralıyla açıkla.'],
             ['✍️ Örnek cümleler', 'Seçili ifadeyi kullanan 3 basit örnek cümle ver ve çevirilerini yaz.']
         ];
+        c.push(para
+            ? ['📊 Tablo olarak göster', 'Bu paragraftaki önemli kelimeleri tablo olarak göster: sözcük | türü | biçimi (hal, zaman, artikel vb.) | anlamı.', 1]
+            : ['📊 Çekim tablosu', 'Seçili ifadenin ya da kelimenin çekim/hal tablosunu göster (fiilse zamanlar ve kişiler, isimse hal ve sayı).', 1]);
         const T = para ? 'Metindeki' : 'Seçili ifadedeki';
         if (lang === 'de') {
             c.splice(2, 0,
@@ -108,12 +112,53 @@
             '- Yalnızca verilen metne ve gerçek dilbilgisi kurallarına dayan. Emin olmadığın şeyi uydurma; "emin değilim" de.\n' +
             (lang === 'de' ? '- Almanca: artikel (der/die/das), hal (Nominativ/Akkusativ/Dativ/Genitiv), edat + hal, sıfat çekimi (zayıf/karışık/güçlü), fiil zamanı, yan cümlede fiilin sonda olması gibi nedenleri belirt.\n' : '') +
             '- Markdown (**, ##, `) ve HTML kullanma. Kısa satırlar yaz, madde için "• " kullan.\n' +
+            '- TABLO: Öğrenci tablo isterse ya da çekim/hal/zaman gibi içerik tabloyla daha net olacaksa tablo ver. Tabloyu her satırı "|" ile başlayıp biten ayrı satırlar olarak yaz; ilk satır başlıklar, ikinci satır "|---|---|" biçiminde ayraç olsun; hücreleri kısa tut; açıklamayı tablonun içine değil altına yaz.\n' +
             '- Cevap en fazla yaklaşık 250 kelime olsun (cümle cümle analizde biraz daha uzun olabilir).';
     }
 
     /* ---------- Pencere ---------- */
     let sheet = null, S = null;
     const ansCache = new Map();
+
+    /* ---------- Tablo çizimi: "|" ile yazılmış satırları gerçek tabloya çevirir ---------- */
+    const isRow = l => /^\s*\|.*\|\s*$/.test(l) && (l.match(/\|/g) || []).length >= 2;
+    const isSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l) && l.indexOf('-') >= 0;
+    const cellsOf = l => { let t = l.trim(); if (t[0] === '|') t = t.slice(1); if (t.slice(-1) === '|') t = t.slice(0, -1); return t.split('|').map(c => c.replace(/\*\*|__/g, '').trim()); };
+    function renderAnswer(node, text) {
+        node.textContent = '';
+        let buf = [], rows = null, hasTable = false;
+        const flush = () => { const t = buf.join('\n').trim(); if (t) node.appendChild(el('div', 'gr-txt', t)); buf = []; };
+        const endTable = () => {
+            if (!rows) return;
+            const data = rows.filter(r => r.some(c => c)), cols = Math.max.apply(null, data.map(r => r.length).concat([1]));
+            rows = null;
+            if (!data.length) return;
+            hasTable = true;
+            const wrap = el('div', 'gr-tblwrap'), tb = el('table', 'gr-tbl');
+            data.forEach((r, i) => {
+                const tr = document.createElement('tr');
+                for (let k = 0; k < cols; k++) tr.appendChild(el(i === 0 ? 'th' : 'td', null, r[k] || ''));
+                (i === 0 ? tb.appendChild(el('thead')) : (tb.tBodies[0] || tb.appendChild(el('tbody')))).appendChild(tr);
+            });
+            wrap.appendChild(tb); node.appendChild(wrap);
+        };
+        String(text).split('\n').forEach(l => {
+            if (isRow(l)) { if (!rows) { flush(); rows = []; } if (!isSep(l)) rows.push(cellsOf(l)); return; }
+            if (rows) endTable();
+            buf.push(l);
+        });
+        endTable(); flush();
+        node.classList.toggle('has-table', hasTable);
+    }
+
+    /* ---------- Geri tuşu: pencere tarayıcı geçmişine bir kayıt olarak eklenir ---------- */
+    let histPushed = false, skipPop = 0;
+    // ui.js popstate'te çağırır: true dönerse geri hareketi bu pencereye aittir, okuma ekranı kapanmaz
+    window.gramPop = function () {
+        if (skipPop > 0) { skipPop--; return true; }
+        if (sheet && sheet.classList.contains('on')) { close(true); return true; }
+        return false;
+    };
 
     function build() {
         sheet = el('div', 'gr-sheet'); sheet.id = 'gramSheet';
@@ -149,8 +194,8 @@
         sheet._r = { flabel, ftext, ftr, chips, chat, inp, send, bSpeak, bTr };
         const stop = e => e.stopPropagation();
         ['click', 'mousedown', 'touchstart'].forEach(ev => panel.addEventListener(ev, stop, { passive: true }));
-        back.addEventListener('click', close);
-        x.onclick = close;
+        back.addEventListener('click', () => close());
+        x.onclick = () => close();
         bSpeak.onclick = () => S && speak(S.text, S.lang, bSpeak);
         bTr.onclick = () => { if (!S) return; if (ftr.dataset.done && ftr.style.display === 'block') { ftr.style.display = 'none'; return; } translate(S.text, ftr); };
         send.onclick = () => submit(inp.value);
@@ -158,11 +203,15 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) close(); });
     }
 
-    function close() {
+    function close(fromPop) {
         if (!sheet) return;
         sheet.classList.remove('on');
         try { window.speechSynthesis.cancel(); } catch (e) {}
         if (speakBtn) { speakBtn.textContent = '🔊'; speakBtn.classList.remove('playing'); speakBtn = null; }
+        if (histPushed) {
+            histPushed = false;
+            if (!fromPop) { skipPop++; try { history.back(); } catch (e) { skipPop--; } }   // ✕ / dışarı dokunma: kendi kaydımızı geri al
+        }
     }
 
     function open(o) {
@@ -189,6 +238,7 @@
             b.onclick = () => submit(q, label, !!long);
             r.chips.appendChild(b);
         });
+        if (!histPushed) { try { history.pushState({ gram: 1 }, ''); histPushed = true; } catch (e) {} }
         sheet.classList.add('on');
         r.chips.scrollLeft = 0;   // pencere görünürken sıfırlanır (gizliyken işe yaramaz)
         try { r.chat.scrollTop = 0; r.ftext.scrollTop = 0; } catch (e) {}
@@ -216,13 +266,13 @@
                 const ctxMsg = my.kind === 'para' ? '[PARAGRAF]\n' + my.text : (my.ctx ? '[PARAGRAF]\n' + my.ctx + '\n\n' : '') + '[SEÇİLİ İFADE]\n' + my.text;
                 const msgs = [{ role: 'system', content: sysPrompt(my.kind, my.lang) }, { role: 'user', content: ctxMsg.slice(0, 4000) }]
                     .concat(my.history.slice(-6), [{ role: 'user', content: q }]);
-                out = (await groqChat(msgs, { temperature: 0.3, maxTokens: long ? 1200 : 750 })).replace(/\*\*|__|^#+\s*/gm, '').trim();
+                out = (await groqChat(msgs, { temperature: 0.3, maxTokens: (long || /tablo/i.test(q)) ? 1300 : 750 })).replace(/\*\*|__|^#+\s*/gm, '').trim();
                 if (!out) throw new Error('boş yanıt');
                 if (ansCache.size > 60) ansCache.clear();
                 ansCache.set(ck, out);
             }
             my.history.push({ role: 'user', content: q }, { role: 'assistant', content: out });
-            a.textContent = out;
+            renderAnswer(a, out);
         } catch (e) {
             a.textContent = '⚠️ Yanıt alınamadı: ' + short(e);
             a.classList.add('err');

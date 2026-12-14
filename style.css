@@ -1145,3 +1145,24 @@ body.tv-mode .card-img-wrapper[data-headline-photo="4"]::after { display: none; 
 .gr-item .gr-tools .gr-b.on { background: rgba(139,92,246,.3); border-color: rgba(139,92,246,.7); }
 .gr-item .gr-tools .gr-b.playing { background: var(--danger, #ef4444); border-color: var(--danger, #ef4444); }
 .gr-item .gr-tools { display: inline-flex; gap: 4px; vertical-align: middle; }
+
+/* ===== Linki yapıştır, okuma modunda aç (linkyapistir.js) ===== */
+#modalPasteBtn.on { background: var(--surface-light); color: #fff; }
+.lp-bar { padding: 8px 12px 10px; background: var(--surface); border-bottom: 1px solid rgba(255,255,255,0.08); }
+.lp-hint { font-size: .74rem; color: var(--text-muted); margin-bottom: 6px; line-height: 1.35; }
+.lp-row { display: flex; gap: 8px; }
+.lp-row input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.25); color: var(--text-main); font-size: 16px; outline: none; }
+.lp-row input:focus { border-color: var(--accent); }
+.lp-go { padding: 0 14px; border-radius: 10px; border: 0; background: var(--primary); color: #fff; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.lp-row2 { margin-top: 8px; flex-wrap: wrap; }
+.lp-row2 button { flex: 1 1 auto; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07); color: var(--text-main); font-size: .8rem; font-weight: 700; cursor: pointer; }
+#linkPasteX { flex: 0 0 42px; }
+/* Dilbilgisi cevaplarında tablo */
+.gr-txt { white-space: pre-wrap; }
+.gr-txt + .gr-tblwrap, .gr-tblwrap + .gr-txt { margin-top: 6px; }
+.gr-msg.bot.has-table { max-width: 100%; align-self: stretch; }
+.gr-tblwrap { overflow-x: auto; margin: 4px 0; -webkit-overflow-scrolling: touch; border-radius: 8px; }
+.gr-tbl { border-collapse: collapse; font-size: .8rem; line-height: 1.35; min-width: 100%; }
+.gr-tbl th, .gr-tbl td { border: 1px solid rgba(255,255,255,0.2); padding: 5px 8px; text-align: left; vertical-align: top; white-space: normal; min-width: 64px; }
+.gr-tbl th { background: rgba(255,255,255,0.14); font-weight: 800; white-space: nowrap; }
+.gr-tbl tbody tr:nth-child(even) td { background: rgba(255,255,255,0.05); }
