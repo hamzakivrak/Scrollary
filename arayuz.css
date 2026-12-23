@@ -348,3 +348,6 @@ html.ui2 .grid-list .news-card { align-items: flex-start; }
 html.ui2 .grid-list .news-content { justify-content: flex-start; }
 html.ui2 body:not(.tv-mode) .news-card .fallback-logo { width: 72px !important; height: 72px !important; object-fit: cover !important; }
 html.ui2 .grid-list .card-img-wrapper[data-default-img="true"] { display: none; }
+/* Sekmeler arası kaydırma: boş sekmede de parmakla geçilebilsin */
+html.ui2 body:not(.shorts-mode) .news-grid { min-height: 62vh; align-content: start; touch-action: pan-y; }
+html.ui2 .card-back { touch-action: pan-y; }

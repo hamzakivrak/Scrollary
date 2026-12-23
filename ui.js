@@ -836,7 +836,7 @@ let isVerticalScroll = false;
 function handleDragStart(clientX, clientY, target) { 
     if (target && target.closest && target.closest('.gd-list')) { touchStartY = 0; return; }   // Gündem kaynak listesinde kaydırma: kart kaydırma/yenileme hareketi başlamasın
     if (window.scrollY <= 5) touchStartY = clientY;
-    const card = target.closest('.news-card'); 
+    const card = (window.uiSwipeTabs && uiSwipeTabs()) ? null : target.closest('.news-card'); 
     if(card) { 
         swipingCard = card; 
         touchStartX = clientX;

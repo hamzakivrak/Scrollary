@@ -40,11 +40,11 @@
     const TXT = {
         TR: { feed: 'Akış', search: 'Ara', voice: 'Sesli', saved: 'Kayıtlar', settings: 'Ayarlar', all: 'Tümü', now: 'Son dakika', hot: 'Gündem', sum: 'Özet', read: 'Oku', save: 'Kaydet', unsave: 'Kayıttan çıkar', share: 'Paylaş',
             savedMsg: 'Kaydedildi', unsavedMsg: 'Kayıtlardan çıkarıldı', hidden: 'Haber gizlendi', undo: 'Geri al', copied: 'Link kopyalandı', show: 'Göster', fresh: n => n + ' yeni haber', results: n => n ? n + ' haberi göster' : 'Eşleşen haber yok', showAll: 'Akışa dön',
-            sheet: 'Ara ve filtrele', savedT: 'Kayıtlı haberler', savedE: 'Henüz kayıtlı haber yok', savedH: 'Bir haberi sağa kaydır ya da yer imi simgesine dokun; burada saklanır.', none: 'Bu görünümde haber yok', noneH: 'Kaynak ya da konu filtresi haberleri gizliyor olabilir.', clear: 'Filtreleri temizle', off: 'Kaynaklara ulaşılamadı', offH: 'Bağlantını kontrol edip yeniden dene.', retry: 'Yeniden dene',
+            sheet: 'Ara ve filtrele', savedT: 'Kayıtlı haberler', savedE: 'Henüz kayıtlı haber yok', savedH: 'Haberdeki yer imi simgesine dokun; burada saklanır.', none: 'Bu görünümde haber yok', noneH: 'Kaynak ya da konu filtresi haberleri gizliyor olabilir.', clear: 'Filtreleri temizle', off: 'Kaynaklara ulaşılamadı', offH: 'Bağlantını kontrol edip yeniden dene.', retry: 'Yeniden dene',
             showRead: 'Okuduğum haberleri de göster', theme: 'Sayfa rengi', size: 'Yazı boyutu', face: 'Yazı tipi', book: 'Kitap', plain: 'Düz', target: 'Çeviri dili', back: 'Geri', look: 'Yazı ve sayfa ayarları', paste: 'Haber linki yapıştır', open: 'Tarayıcıda aç', ask: 'Haberi özetle ya da soru sor', refresh: 'Haberleri yenile', lang: 'Haber dili', help: 'Kullanım rehberi', gdName: 'Genel' },
         EN: { feed: 'Feed', search: 'Search', voice: 'Voice', saved: 'Saved', settings: 'Settings', all: 'All', now: 'Breaking', hot: 'Trending', sum: 'Summary', read: 'Read', save: 'Save', unsave: 'Remove from saved', share: 'Share',
             savedMsg: 'Saved', unsavedMsg: 'Removed from saved', hidden: 'Story hidden', undo: 'Undo', copied: 'Link copied', show: 'Show', fresh: n => n + ' new stories', results: n => n ? 'Show ' + n + ' stories' : 'No matching stories', showAll: 'Back to feed',
-            sheet: 'Search and filter', savedT: 'Saved stories', savedE: 'No saved stories yet', savedH: 'Swipe a story right or tap the bookmark to keep it here.', none: 'No stories in this view', noneH: 'A source or topic filter may be hiding them.', clear: 'Clear filters', off: 'Could not reach the sources', offH: 'Check your connection and try again.', retry: 'Try again',
+            sheet: 'Search and filter', savedT: 'Saved stories', savedE: 'No saved stories yet', savedH: 'Tap the bookmark on a story to keep it here.', none: 'No stories in this view', noneH: 'A source or topic filter may be hiding them.', clear: 'Clear filters', off: 'Could not reach the sources', offH: 'Check your connection and try again.', retry: 'Try again',
             showRead: 'Also show stories I have read', theme: 'Page color', size: 'Text size', face: 'Typeface', book: 'Book', plain: 'Plain', target: 'Translate to', back: 'Back', look: 'Text and page settings', paste: 'Paste a story link', open: 'Open in browser', ask: 'Summarize or ask about this story', refresh: 'Refresh stories', lang: 'News language', help: 'User guide', gdName: 'General' },
         DE: { feed: 'Feed', search: 'Suche', voice: 'Sprache', saved: 'Gemerkt', settings: 'Optionen', all: 'Alle', now: 'Eilmeldung', hot: 'Im Trend', sum: 'Kurzfassung', read: 'Lesen', save: 'Merken', share: 'Teilen', undo: 'Rückgängig' },
         FR: { feed: 'Fil', search: 'Chercher', voice: 'Voix', saved: 'Gardés', settings: 'Réglages', all: 'Tout', now: 'Direct', hot: 'Tendances', sum: 'Résumé', read: 'Lire', save: 'Garder', share: 'Partager', undo: 'Annuler' },
@@ -230,6 +230,44 @@
         });
     };
 
+    /* ---------- Sağa sola kaydırma: varsayılan sekme değiştirir; ayardan "kaydet / gizle" seçilebilir ---------- */
+    window.uiSwipeTabs = () => get('uiSwipe') !== 'kart';   // ui.js sorar: true ise kart kaydırma devre dışı
+    const paintSwipe = () => document.querySelectorAll('#uiSwipeBtns .vm-btn').forEach(b => b.classList.toggle('active', (b.dataset.mode === 'sekme') === uiSwipeTabs()));
+    window.setUiSwipe = m => { set('uiSwipe', m === 'kart' ? 'kart' : 'sekme'); paintSwipe(); guideFor = ''; labels(); };
+    (function () {
+        const g = $('newsGrid'); let x0 = 0, y0 = 0, dx = 0, on = false, lock = false, t0 = 0;
+        const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const put = (x, ms, o) => { g.style.transition = ms ? 'transform ' + ms + 'ms ease-out, opacity ' + ms + 'ms' : 'none'; g.style.transform = x ? 'translateX(' + x + 'px)' : ''; g.style.opacity = o == null ? '' : o; };
+        const next = dir => { const all = [...strip.querySelectorAll('.ui-tab')], i = all.findIndex(b => b.classList.contains('on')); return i < 0 ? null : all[i + dir] || null; };
+        g.addEventListener('touchstart', e => {
+            on = uiSwipeTabs() && e.touches.length === 1 && !isArchiveView && !window.wsActive && !e.target.closest('input, textarea, .gd-list, .cb-chat, .gr-tblwrap');
+            if (!on) return;
+            x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = false; t0 = Date.now();
+        }, { passive: true });
+        g.addEventListener('touchmove', e => {
+            if (!on) return;
+            if (e.touches.length > 1) { on = false; put(0, 150); return; }
+            const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+            if (!lock) {
+                if (Math.abs(my) > 10 && Math.abs(my) >= Math.abs(mx)) { on = false; return; }      // dikey kaydırma
+                if (Math.abs(mx) < 14 || Math.abs(mx) < Math.abs(my) * 1.4) return;
+                const sel = window.getSelection && String(getSelection()); if (sel) { on = false; return; }   // metin seçiliyor
+                lock = true;
+            }
+            touchStartY = 0; pullDistance = 0;                                                     // aynı hareket yenilemeyi tetiklemesin
+            dx = mx; put(next(dx < 0 ? 1 : -1) ? dx * .6 : dx * .15, 0, 1 - Math.min(.35, Math.abs(dx) / 700));
+        }, { passive: true });
+        const end = cancel => {
+            if (!on || !lock) { on = false; return; }
+            on = lock = false;
+            const dir = dx < 0 ? 1 : -1, b = next(dir), go = !cancel && b && (Math.abs(dx) > 70 || (Math.abs(dx) > 35 && Date.now() - t0 < 250));
+            if (!go) { put(0, 180); return; }
+            const w = calm() ? 0 : 60; b.click();
+            put(dir * w, 0, .3); void g.offsetWidth; put(0, 200, 1); setTimeout(() => put(0, 0), 230);
+        };
+        g.addEventListener('touchend', () => end(false)); g.addEventListener('touchcancel', () => end(true));
+    })();
+
     /* ---------- Boş ve yükleniyor ekranları ---------- */
     const SKEL = '<div class="ui-skel"><i></i><b></b><b></b><b class="k"></b></div>' + '<div class="ui-skel row"><b></b><b></b><b class="k"></b><i></i></div>'.repeat(4);
     function emptyState() {
@@ -295,7 +333,7 @@
     }
 
     /* ---------- Ayarlar ---------- */
-    const SET_IC = { gorunum: ['wand', 'palette', 'grid', 'device', 'gauge', 'image'], okuma: ['lang', 'tap', 'mic'], anahtar: ['user', 'key', 'brain', 'server', 'cloud', 'diag'], destek: ['heart', 'info'] };
+    const SET_IC = { gorunum: ['wand', 'palette', 'grid', 'device', 'gauge', 'image'], okuma: ['lang', 'tap', 'swipe', 'mic'], anahtar: ['user', 'key', 'brain', 'server', 'cloud', 'diag'], destek: ['heart', 'info'] };
     const TAB_IC = { gorunum: 'palette', okuma: 'book', anahtar: 'key', destek: 'info' };
     const SW = { radar: ['#0a162f', '#f0386b', '#4aa3ff'], gunduz: ['#ffffff', '#d11a54', '#1f6fe0'], oto: ['linear-gradient(105deg,#fff 50%,#0a162f 50%)', '#f0386b', '#4aa3ff'], default: ['#0f172a', '#e11d48', '#3b82f6'], glass: ['#111a30', '#e11d48', '#8fb7ff'], metallic: ['#232323', '#e11d48', '#9a9a9a'], hologram: ['#1b1742', '#ff0080', '#00e5ff'], animated: ['#101a36', '#e11d48', '#9333ea'], cyber: ['#101014', '#ff2bd6', '#00f0ff'], amoled: ['#000', '#e11d48', '#3b82f6'], ocean: ['#06223b', '#0ea5e9', '#2dd4bf'], forest: ['#0d2116', '#22c55e', '#a3e635'], sunset: ['#2a121d', '#f97316', '#f472b6'], royal: ['#1a1238', '#8b5cf6', '#e879f9'] };
     function vals() {
@@ -306,6 +344,11 @@
         });
     }
     function buildSettings() {
+        const tr = currentRegion === 'TR', sw = mk('details', 'setting-item', '<summary></summary><div class="setting-detail"><div class="view-controls" id="uiSwipeBtns"><button type="button" class="view-btn vm-btn" data-mode="sekme" onclick="setUiSwipe(\'sekme\')"></button><button type="button" class="view-btn vm-btn" data-mode="kart" onclick="setUiSwipe(\'kart\')"></button></div><p style="color:var(--text-muted);margin:0"></p></div>');
+        sw.querySelector('summary').textContent = tr ? 'Sağa Sola Kaydırma' : 'Swipe Left or Right';
+        const sb = sw.querySelectorAll('button'); sb[0].textContent = tr ? 'Sekme değiştir' : 'Switch tabs'; sb[1].textContent = tr ? 'Kaydet ya da gizle' : 'Save or hide';
+        sw.querySelector('p').textContent = tr ? 'Sekme değiştir: Tümü, Son dakika, Gündem ve konular arasında geçer. Kaydet ya da gizle: haberi sağa çekince kaydeder, sola çekince gizler.' : 'Switch tabs moves between All, Breaking, Trending and topics. Save or hide: swipe a story right to save it, left to hide it.';
+        const tapItem = $('tapPref_single').closest('.setting-item'); tapItem.after(sw); paintSwipe();
         document.querySelectorAll('.set-pane').forEach(p => p.querySelectorAll('.setting-item > summary').forEach((s, i) => {
             const label = s.textContent, key = s.dataset.i18n; s.removeAttribute('data-i18n'); s.textContent = '';
             s.innerHTML = svg((SET_IC[p.dataset.pane] || [])[i] || 'gear') + '<span class="us-name"></span><span class="us-val"></span>' + svg('down');
@@ -324,12 +367,12 @@
     }
     function buildGuide() {
         const G = currentRegion === 'TR' ? [
-            ['Haber akışı', [['tap', 'Karta dokun', 'Kart döner; arkasında özet ve soru kutusu çıkar.'], ['book', 'Oku ya da çift dokun', 'Haber reklamsız okuma ekranında açılır.'], ['swipe', 'Sağa kaydır: kaydet, sola kaydır: gizle', 'Yanlış yaparsan alttaki "Geri al" yeter.'], ['refresh', 'Ekranı aşağı çek', 'Yeni haberler taranır. "Akış" düğmesi de en başa döndürür.']]],
+            ['Haber akışı', [['tap', 'Karta dokun', 'Kart döner; arkasında özet ve soru kutusu çıkar.'], ['book', 'Oku ya da çift dokun', 'Haber reklamsız okuma ekranında açılır.'], uiSwipeTabs() ? ['swipe', 'Sağa sola kaydır', 'Tümü, Son dakika, Gündem ve konular arasında geçersin. Ayarlardan "Kaydet ya da gizle" olarak değiştirebilirsin.'] : ['swipe', 'Sağa kaydır: kaydet, sola kaydır: gizle', 'Yanlış yaparsan alttaki "Geri al" yeter.'], ['refresh', 'Ekranı aşağı çek', 'Yeni haberler taranır. "Akış" düğmesi de en başa döndürür.']]],
             ['Haber bulma', [['radar', 'Son dakika', 'Son saatlerin haberleri, tekrarlar elenmiş olarak.'], ['home', 'Gündem', 'Birden çok kaynağın aynı anda yazdığı konular.'], ['search', 'Ara', "Akışta ve web'de ara, konu ya da kaynağa göre süz, yeni kaynak ekle."]]],
             ['Okuma ekranı', [['type', 'Aa', 'Yazı boyutu, yazı tipi ve sayfa rengi.'], ['lang', 'Dil öğrenme', 'Paragraf sonundan çevir, dinle ya da dilbilgisi sor. Kelimeye dokunup da sorabilirsin.'], ['spark', 'Yıldız düğmesi', 'Haberi özetletir, soru sordurur.'], ['link', 'Link yapıştır', 'Açılmayan haberin linkini kopyalayıp burada okuma modunda aç.']]],
             ['Ayarlar', [['globe', 'Kendi dilinde oku', 'Okuma ve dil bölümünden ana dilini seç; yabancı haberler çevrilir.'], ['wand', 'Arayüz stili', 'Eski görünüme istediğin an dönebilirsin.']]]
         ] : [
-            ['Feed', [['tap', 'Tap a card', 'It flips to show a summary and a question box.'], ['book', 'Read, or double tap', 'Opens the story in the ad-free reader.'], ['swipe', 'Swipe right to save, left to hide', 'Undo appears at the bottom.'], ['refresh', 'Pull down', 'Scans for new stories.']]],
+            ['Feed', [['tap', 'Tap a card', 'It flips to show a summary and a question box.'], ['book', 'Read, or double tap', 'Opens the story in the ad-free reader.'], uiSwipeTabs() ? ['swipe', 'Swipe left or right', 'Moves between tabs. You can change this to save or hide in settings.'] : ['swipe', 'Swipe right to save, left to hide', 'Undo appears at the bottom.'], ['refresh', 'Pull down', 'Scans for new stories.']]],
             ['Finding stories', [['radar', 'Breaking', 'The last few hours, repeats removed.'], ['home', 'Trending', 'Topics several sources are covering.'], ['search', 'Search', 'Search the feed or the web, filter, add sources.']]],
             ['Reader', [['type', 'Aa', 'Text size, typeface and page color.'], ['lang', 'Language learning', 'Translate, listen or ask about grammar after each paragraph.'], ['spark', 'Sparkle button', 'Summarize or ask questions.'], ['link', 'Paste a link', 'Open any story link in the reader.']]]
         ];
