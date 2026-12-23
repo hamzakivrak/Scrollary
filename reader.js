@@ -788,7 +788,7 @@ function renderReaderText(paras, art, via) {
     else box.innerHTML = paras.map(p => `<p>${escapeHtml(p)}</p>`).join('');
     const mins = Math.max(1, Math.round(paras.join(' ').split(/\s+/).length / 200));
     box.dataset.rlen = String(paras.join(' ').length);
-    box.insertAdjacentHTML('afterbegin', `<div class="reader-meta">⏱️ ~${mins} dk okuma${via ? ' • ' + escapeHtml(via) : ''}</div>`);
+    box.insertAdjacentHTML('afterbegin', `<div class="reader-meta">${window.uiNoEmoji ? '' : '⏱️ ~'}${mins} dk okuma${via ? ' • ' + escapeHtml(via) : ''}</div>`);
     if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
     if (window.nlReaderHook) window.nlReaderHook(paras, art);   // ana dilde okuma modu
 }

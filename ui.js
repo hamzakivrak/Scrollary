@@ -175,7 +175,9 @@ function changeTheme(themeName, btnElement) {
     } else { 
         Array.from(document.querySelectorAll('.theme-btn')).find(b => b.getAttribute('onclick').includes(themeName))?.classList.add('active');
     } 
-    document.body.setAttribute('data-theme', themeName); 
+    let shown = themeName;   // 'oto': telefonun açık/koyu ayarına uyar
+    if (themeName === 'oto') { try { shown = matchMedia('(prefers-color-scheme: light)').matches ? 'gunduz' : 'radar'; } catch (e) { shown = 'radar'; } }
+    document.body.setAttribute('data-theme', shown); 
     currentTheme = themeName; 
     localStorage.setItem('appTheme', themeName); 
     // Durum çubuğu / PWA başlık rengi temayla uyumlu olsun
@@ -253,11 +255,11 @@ function archiveArticleByLink(link) {
 }
 
 function setGridSize(size, btnElement, skipSave = false) { 
-    document.querySelectorAll('.view-btn:not(.theme-btn)').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#layoutBtnsWrapper .view-btn').forEach(b => b.classList.remove('active'));   // yalnızca boyut düğmeleri (eskiden görünüm/performans seçimlerinin işareti de siliniyordu)
     if(btnElement) {
         btnElement.classList.add('active');
     } else { 
-        Array.from(document.querySelectorAll('.view-btn:not(.theme-btn)')).find(b => b.getAttribute('onclick').includes(size))?.classList.add('active');
+        Array.from(document.querySelectorAll('#layoutBtnsWrapper .view-btn')).find(b => b.getAttribute('onclick').includes(size))?.classList.add('active');
     } 
     const grid = document.getElementById('newsGrid'); 
     grid.className = 'news-grid grid-' + size; 
@@ -726,6 +728,7 @@ function renderNextBatch(forceClear = false) {
             tapTimer = setTimeout(() => { lastTap = 0; runTapAction(art, single, wrapper); }, 300);
         };
         const gh = wrapper.querySelector('.gn-hint'); if (gh) gh.textContent = gnHintText();
+        if (window.uiCardHook) uiCardHook(wrapper, art);         // yeni arayüz: kart düzeni ve eylemler (arayuz.js)
         grid.appendChild(wrapper);
         if (window.nlCardHook) nlCardHook(wrapper, art);          // ana dilde okuma modu: yabancı başlığı çevir (anadil.js)
         if (window.cardPhotoHook) cardPhotoHook(wrapper, art);   // fotoğrafı olmayan karta başlığa göre görsel bul (kartfoto.js)
@@ -889,10 +892,10 @@ function handleDragEnd() {
         swipingCard.classList.remove('swiping'); 
         if(swipeCurrentX > 100) { 
             swipingCard.style.transform = `translateX(100%)`;
-            setTimeout(() => { archiveArticleByLink(link); wrapper.style.display = 'none'; }, 300); 
+            setTimeout(() => { archiveArticleByLink(link); wrapper.style.display = 'none'; if (window.uiSwiped) uiSwiped(link, wrapper, 'save'); }, 300); 
         } else if(swipeCurrentX < -100) { 
             swipingCard.style.transform = `translateX(-100%)`;
-            setTimeout(() => { markAsRead(link, true); wrapper.style.display = 'none'; }, 300);
+            setTimeout(() => { markAsRead(link, true); wrapper.style.display = 'none'; if (window.uiSwiped) uiSwiped(link, wrapper, 'hide'); }, 300);
         } else { 
             swipingCard.style.transform = `translateX(0px)`;
         } 
@@ -982,7 +985,7 @@ function switchControlTab(tabId) {
     }, 100);
 }
 
-const layoutOrder = ['list', 'small', 'medium', 'large'];
+const layoutOrder = ['akis', 'list', 'small', 'medium', 'large'];
 document.addEventListener('keydown', function(e) {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 

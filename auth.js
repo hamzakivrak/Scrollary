@@ -111,7 +111,8 @@ async function loadFromCloud() {
                 localStorage.setItem('customRSSFeeds', JSON.stringify(data.customRSSFeeds));
             }
             if (data.appTheme) { 
-                changeTheme(data.appTheme);
+                if (window.uiKeepTheme && uiKeepTheme()) changeTheme(currentTheme);   // yeni arayüzün ilk açılışı: buluttaki eski tema ezmesin
+                else changeTheme(data.appTheme);
             }
             if (data.scrollaryRegion && data.scrollaryRegion !== currentRegion) { 
                 currentRegion = data.scrollaryRegion;

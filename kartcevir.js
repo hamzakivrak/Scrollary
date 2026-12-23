@@ -101,7 +101,7 @@
         function renderSum(label, items, note) {
             sum.textContent = '';
             try { sum.dataset.rt = localStorage.getItem('readerTheme') || 'sepya'; } catch (e) { sum.dataset.rt = 'sepya'; }   // okuma temasıyla aynı renkler
-            sum.appendChild(el('div', 'cb-label', label));
+            sum.appendChild(el('div', 'cb-label', window.uiNoEmoji ? uiNoEmoji(label) : label));
             if (items.length === 1) sum.appendChild(el('p', 'cb-p', items[0]));
             else { const ul = el('ul', 'cb-list'); items.forEach(i => ul.appendChild(el('li', null, i))); sum.appendChild(ul); }
             if (note) sum.appendChild(el('div', 'cb-note', note));
@@ -183,7 +183,7 @@
         const run = () => {
             try {
                 if (!w.isConnected || !w.classList.contains('flipped')) return;
-                const hd = document.querySelector('.controls-wrapper'), lim = (hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0) + 10;
+                const hd = document.getElementById('uiTabs') || document.querySelector('.controls-wrapper'), lim = (hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0) + 10;
                 const top = w.getBoundingClientRect().top;
                 if (top < lim) window.scrollBy({ top: top - lim, behavior: 'smooth' });
                 else if (top > window.innerHeight - 140) window.scrollBy({ top: top - lim, behavior: 'smooth' });

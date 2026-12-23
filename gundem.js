@@ -259,7 +259,7 @@
                 card.classList.toggle('read-article', typeof readArticles !== 'undefined' && readArticles.includes(art.link));
                 const h3 = card.querySelector('.news-content h3'); if (h3) h3.textContent = window.nlTitle ? window.nlTitle(art) : art.title;
                 const badge = card.querySelector('.source-badge'); if (badge) badge.textContent = art.source;
-                const when = card.querySelector('.meta span'); if (when) { const ago = Math.max(0, Math.round((Date.now() - art.timestamp) / 60000)); when.textContent = '🕒 ' + (ago < 60 ? ago + ' dk önce' : ago < 1440 ? Math.floor(ago / 60) + ' sa önce' : Math.floor(ago / 1440) + ' gün önce'); }
+                const when = card.querySelector('.meta span'); if (when) { const ago = Math.max(0, Math.round((Date.now() - art.timestamp) / 60000)); when.textContent = (document.documentElement.classList.contains('ui2') ? '' : '🕒 ') + (ago < 60 ? ago + ' dk önce' : ago < 1440 ? Math.floor(ago / 60) + ' sa önce' : Math.floor(ago / 1440) + ' gün önce'); }
                 // görsel: yalnızca bu kaynağın görseli; yoksa eski görsel kalmasın, kartfoto başlığa göre yenisini arasın
                 const wrap = card.querySelector('.card-img-wrapper');
                 let img = card.querySelector('img.main-img');
