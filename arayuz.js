@@ -58,7 +58,7 @@
     /* ---------- Yeni tema ve yerleşim adları ---------- */
     Object.keys(TRANSLATIONS).forEach(k => {
         const tr = k === 'TR', T = TRANSLATIONS[k];
-        T.themes = Object.assign({ radar: tr ? 'Radar' : 'Radar', gunduz: tr ? 'Gündüz' : 'Daylight', oto: tr ? 'Telefona göre' : 'Match device' }, T.themes);
+        T.themes = Object.assign({ oto: tr ? 'Telefona göre' : 'Match device', gunduz: tr ? 'Gündüz' : 'Daylight', bulut: tr ? 'Bulut' : 'Cloud', gokyuzu: tr ? 'Gökyüzü' : 'Sky', nane: tr ? 'Nane' : 'Mint', krem: tr ? 'Krem' : 'Cream', seftali: tr ? 'Şeftali' : 'Peach', gul: tr ? 'Gül' : 'Rose', lavanta: tr ? 'Lavanta' : 'Lavender', limon: tr ? 'Limon' : 'Lemon', tas: tr ? 'Taş' : 'Stone', radar: 'Radar' }, T.themes);
         T.layouts = Object.assign({ akis: tr ? 'Gazete' : 'Newspaper' }, T.layouts);
         if (T.cats) T.cats.News = '📰 ' + ((TXT[k] || {}).gdName || (tr ? 'Genel' : noEmoji(T.cats.News)));   // "Gündem" adı çok kaynaklı konulara ait; aynı isim iki sekmede olmasın
     });
@@ -335,7 +335,7 @@
     /* ---------- Ayarlar ---------- */
     const SET_IC = { gorunum: ['wand', 'palette', 'grid', 'device', 'gauge', 'image'], okuma: ['lang', 'tap', 'swipe', 'mic'], anahtar: ['user', 'key', 'brain', 'server', 'cloud', 'diag'], destek: ['heart', 'info'] };
     const TAB_IC = { gorunum: 'palette', okuma: 'book', anahtar: 'key', destek: 'info' };
-    const SW = { radar: ['#0a162f', '#f0386b', '#4aa3ff'], gunduz: ['#ffffff', '#d11a54', '#1f6fe0'], oto: ['linear-gradient(105deg,#fff 50%,#0a162f 50%)', '#f0386b', '#4aa3ff'], default: ['#0f172a', '#e11d48', '#3b82f6'], glass: ['#111a30', '#e11d48', '#8fb7ff'], metallic: ['#232323', '#e11d48', '#9a9a9a'], hologram: ['#1b1742', '#ff0080', '#00e5ff'], animated: ['#101a36', '#e11d48', '#9333ea'], cyber: ['#101014', '#ff2bd6', '#00f0ff'], amoled: ['#000', '#e11d48', '#3b82f6'], ocean: ['#06223b', '#0ea5e9', '#2dd4bf'], forest: ['#0d2116', '#22c55e', '#a3e635'], sunset: ['#2a121d', '#f97316', '#f472b6'], royal: ['#1a1238', '#8b5cf6', '#e879f9'] };
+    const SW = { radar: ['#0a162f', '#f0386b', '#4aa3ff'], gunduz: ['#ffffff', '#d11a54', '#1f6fe0'], bulut: ['#e8edf4', '#c2184f', '#1a5bb5'], gokyuzu: ['#dcebf9', '#0a62ad', '#a8324a'], nane: ['#def0e6', '#0d7146', '#1b5fae'], krem: ['#f8f0dc', '#a63a12', '#1d5f86'], seftali: ['#fde6d6', '#b8380f', '#7a3aa0'], gul: ['#fae3e9', '#b81e52', '#6f3fb0'], lavanta: ['#e9e4f8', '#6a3cc0', '#a82d6d'], limon: ['#faf4bf', '#8a4b00', '#1c6470'], tas: ['#e6e4df', '#20605f', '#a13a1c'], oto: ['linear-gradient(105deg,#fff 50%,#0a162f 50%)', '#f0386b', '#4aa3ff'], default: ['#0f172a', '#e11d48', '#3b82f6'], glass: ['#111a30', '#e11d48', '#8fb7ff'], metallic: ['#232323', '#e11d48', '#9a9a9a'], hologram: ['#1b1742', '#ff0080', '#00e5ff'], animated: ['#101a36', '#e11d48', '#9333ea'], cyber: ['#101014', '#ff2bd6', '#00f0ff'], amoled: ['#000', '#e11d48', '#3b82f6'], ocean: ['#06223b', '#0ea5e9', '#2dd4bf'], forest: ['#0d2116', '#22c55e', '#a3e635'], sunset: ['#2a121d', '#f97316', '#f472b6'], royal: ['#1a1238', '#8b5cf6', '#e879f9'] };
     function vals() {
         document.querySelectorAll('#settingsModal .setting-item').forEach(d => {
             const v = d.querySelector('.us-val'); if (!v) return;
@@ -391,6 +391,12 @@
         const hp = document.querySelector('[data-i18n="hideReadPopup"]'); if (hp) hp.textContent = t('showRead');
         savedHead.textContent = t('savedT');
         nav.querySelectorAll('[data-k]').forEach(b => { const s = t(b.dataset.k); b.lastElementChild.textContent = s; b.title = s; b.setAttribute('aria-label', s); });
+        const tw = $('themeBtnsWrapper');
+        if (tw && !tw.querySelector('.ui-thh')) [['gunduz', 'Açık temalar', 'Light themes'], ['radar', 'Koyu temalar', 'Dark themes']].forEach(([k, a, b]) => {
+            const at = [...tw.querySelectorAll('.theme-btn')].find(x => (x.getAttribute('onclick') || '').includes("'" + k + "'"));
+            if (at) { const h = mk('div', 'ui-thh'); h.textContent = currentRegion === 'TR' ? a : b; at.before(h); }
+        });
+        document.querySelectorAll('.rt-dot[data-rt="gece"]').forEach(d => { d.title = currentRegion === 'TR' ? 'Uygulama temasıyla aynı' : 'Same as app theme'; d.setAttribute('aria-label', d.title); });
         document.querySelectorAll('.theme-btn').forEach(b => {
             const k = ((b.getAttribute('onclick') || '').match(/'(\w+)'/) || [])[1], c = SW[k] || SW.default; if (b.querySelector('.sw')) return;
             b.innerHTML = '<span class="sw" style="--a:' + c[0] + ';--b:' + c[1] + ';--c:' + c[2] + '"></span><span></span>'; b.lastChild.textContent = noEmoji(TRANSLATIONS[currentRegion].themes[k]);

@@ -351,3 +351,17 @@ html.ui2 .grid-list .card-img-wrapper[data-default-img="true"] { display: none; 
 /* Sekmeler arası kaydırma: boş sekmede de parmakla geçilebilsin */
 html.ui2 body:not(.shorts-mode) .news-grid { min-height: 62vh; align-content: start; touch-action: pan-y; }
 html.ui2 .card-back { touch-action: pan-y; }
+
+/* ---------- Açık temalar ---------- */
+html.ui2 body:is([data-theme="bulut"],[data-theme="gokyuzu"],[data-theme="nane"],[data-theme="krem"],[data-theme="seftali"],[data-theme="gul"],[data-theme="lavanta"],[data-theme="limon"],[data-theme="tas"]) { --success: #0b6b4a; --danger: #b3222a; color-scheme: light; --line: color-mix(in srgb, var(--text-main) 17%, transparent); --field: color-mix(in srgb, var(--text-main) 8%, transparent); --press: color-mix(in srgb, var(--text-main) 16%, transparent); }
+html.ui2 body[data-theme="bulut"] { --bg-dark: #e8edf4; --surface: #f7f9fc; --surface-light: #d2dbe7; --text-main: #172233; --text-muted: #4a5a70; --primary: #c2184f; --primary-hover: #a01340; --accent: #1a5bb5; }
+html.ui2 body[data-theme="gokyuzu"] { --bg-dark: #dcebf9; --surface: #f1f7fd; --surface-light: #c0d8ef; --text-main: #0f2740; --text-muted: #41586f; --primary: #0a62ad; --primary-hover: #084f8c; --accent: #a8324a; }
+html.ui2 body[data-theme="nane"] { --bg-dark: #def0e6; --surface: #f1f9f4; --surface-light: #c0dfcd; --text-main: #12301f; --text-muted: #42604f; --primary: #0d7146; --primary-hover: #0a5a38; --accent: #1b5fae; }
+html.ui2 body[data-theme="krem"] { --bg-dark: #f8f0dc; --surface: #fdf9ee; --surface-light: #e9dcbd; --text-main: #35290f; --text-muted: #6a5a3a; --primary: #a63a12; --primary-hover: #872e0d; --accent: #1d5f86; }
+html.ui2 body[data-theme="seftali"] { --bg-dark: #fde6d6; --surface: #fff5ed; --surface-light: #f5cdb2; --text-main: #3b2014; --text-muted: #75503d; --primary: #b8380f; --primary-hover: #962c0a; --accent: #7a3aa0; }
+html.ui2 body[data-theme="gul"] { --bg-dark: #fae3e9; --surface: #fff3f6; --surface-light: #f0c5d0; --text-main: #3c1622; --text-muted: #764a58; --primary: #b81e52; --primary-hover: #961641; --accent: #6f3fb0; }
+html.ui2 body[data-theme="lavanta"] { --bg-dark: #e9e4f8; --surface: #f7f4fd; --surface-light: #d3caee; --text-main: #241a42; --text-muted: #5a5078; --primary: #6a3cc0; --primary-hover: #5630a0; --accent: #a82d6d; }
+html.ui2 body[data-theme="limon"] { --bg-dark: #faf4bf; --surface: #fffce3; --surface-light: #ebe08c; --text-main: #2f2b0a; --text-muted: #625a22; --primary: #8a4b00; --primary-hover: #6f3c00; --accent: #1c6470; }
+html.ui2 body[data-theme="tas"] { --bg-dark: #e6e4df; --surface: #f5f4f1; --surface-light: #d1cdc4; --text-main: #26241f; --text-muted: #5b574d; --primary: #20605f; --primary-hover: #184a49; --accent: #a13a1c; }
+html.ui2 .ui-thh { grid-column: 1 / -1; font-size: .93rem; font-weight: 700; margin-top: 6px; }
+html.ui2 .rt-dot[data-rt="gece"] { background: linear-gradient(115deg, var(--bg-dark) 50%, var(--primary) 50%) !important; }
