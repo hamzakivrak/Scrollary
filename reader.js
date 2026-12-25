@@ -824,6 +824,7 @@ function renderReaderText(paras, art, via) {
 
 // Orijinal sekmesi (temiz metin) metni çekmeyi başardıysa, okuma sekmesinde hata ekranı kalmasın
 window.readerSyncFromCache = function () {
+    if (window.wvStop && $id('tabReader') && $id('tabReader').classList.contains('active')) wvStop();
     try {
         const art = originalState && originalState.art;
         const box = $id('fullTextContainer');
@@ -1126,9 +1127,11 @@ function wvExtract(raw, link) {
         if ((m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:[^#]*&)?v=|v\/|shorts\/)|youtu\.be\/)([\w-]{11})/))) { id = 'yt' + m[1]; kind = 'iframe'; src = 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0&playsinline=1'; label = label || 'YouTube'; }
         else if ((m = url.match(/player\.vimeo\.com\/video\/(\d+)|vimeo\.com\/(\d{5,})/))) { id = 'vm' + (m[1] || m[2]); kind = 'iframe'; src = 'https://player.vimeo.com/video/' + (m[1] || m[2]); label = label || 'Vimeo'; }
         else if ((m = url.match(/dailymotion\.com\/(?:embed\/)?video\/([a-z0-9]+)/i))) { id = 'dm' + m[1]; kind = 'iframe'; src = 'https://www.dailymotion.com/embed/video/' + m[1]; label = label || 'Dailymotion'; }
+        else if ((m = url.match(/players\.brightcove\.net\/(\d+)\/([\w-]+)\/index\.html\?(?:[^#]*&)?videoId=([\w:-]+)/))) { id = 'bc' + m[3]; kind = 'iframe'; src = 'https://players.brightcove.net/' + m[1] + '/' + m[2] + '/index.html?videoId=' + m[3]; }
+        else if ((m = url.match(/(?:cdn\.jwplayer\.com|content\.jwplatform\.com)\/players\/([\w-]+)\.(?:html|js)/))) { id = 'jw' + m[1]; kind = 'iframe'; src = 'https://cdn.jwplayer.com/players/' + m[1] + '.html'; }
         else if (/\.(mp4|webm|m4v|m3u8)(\?|#|$)/i.test(url) && /^https:/.test(url)) { id = url.replace(/[?#].*$/, ''); kind = 'video'; label = label || 'Video'; }
         if (!kind || seen.has(id)) return;
-        seen.add(id); out.push({ kind, src, label });
+        seen.add(id); out.push({ id, kind, src, label });
     };
     try {
         const doc = new DOMParser().parseFromString(raw, 'text/html');
@@ -1136,10 +1139,111 @@ function wvExtract(raw, link) {
         doc.querySelectorAll('iframe[src],iframe[data-src],iframe[data-lazy-src]').forEach(f => add(f.getAttribute('src') || f.getAttribute('data-src') || f.getAttribute('data-lazy-src')));
         doc.querySelectorAll('video[src],video source[src]').forEach(v => add(v.getAttribute('src')));
         doc.querySelectorAll('script[type="application/ld+json"]').forEach(s => { try { (function walk(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk); if (/VideoObject/i.test(String(o['@type'] || ''))) { add(o.embedUrl); add(o.contentUrl); } Object.keys(o).forEach(k => walk(o[k])); })(JSON.parse(s.textContent)); } catch (e) {} });
+        doc.querySelectorAll('[data-video-id][data-account]').forEach(v => add('https://players.brightcove.net/' + v.dataset.account + '/' + (v.dataset.player || 'default') + '_default/index.html?videoId=' + v.dataset.videoId));
+        if (!out.length) {                               // video bilgisi yalnızca sayfanın kendi verisinde (script) duruyorsa
+            const txt = raw.replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+            const bc = txt.match(/players\.brightcove\.net\/\d+\/[\w-]+\/index\.html\?videoId=[\w:-]+/);
+            const acc = /(^|\.)aljazeera\.com$/.test(new URL(link).hostname) ? '665003303001' : (txt.match(/["']?(?:accountId|account_id|data-account)["']?\s*[:=]\s*["'](\d{10,})["']/) || [])[1];
+            const vid = (txt.match(/["'](?:videoId|video_id|brightcoveId|brightcoveVideoId)["']\s*:\s*["']?(\d{12,14})\b/) || [])[1];
+            if (bc) add('https://' + bc[0]);
+            else if (acc && vid) add('https://players.brightcove.net/' + acc + '/default_default/index.html?videoId=' + vid);
+            else { const f = txt.match(/https:\/\/[^\s"'<>\\]+?\.(?:mp4|m3u8)(?:\?[^\s"'<>\\]*)?/i); if (f) add(f[0]); }
+        }
     } catch (e) {}
+    // Aynı video hem mp4 hem m3u8 verilmişse her cihazda açılan mp4 öne geçsin
+    out.sort((a, b) => /\.m3u8/i.test(a.src) - /\.m3u8/i.test(b.src));
     return out.slice(0, 4);
 }
+let wvList = [];
+const wvFrame = m => { try { const f = $id('modalIframe'); if (f && f.contentWindow) f.contentWindow.postMessage(m, '*'); } catch (e) {} };
+function wvStop() {                                      // oynatıcıyı kaldırır: ses arkada sürmesin
+    const bar = $id('webVideoBar'); if (!bar || !bar.classList.contains('open')) return;
+    const box = bar.querySelector('.wv-box');
+    box.querySelectorAll('video').forEach(v => { try { v.pause(); if (v._hls) v._hls.destroy(); v.removeAttribute('src'); v.load(); } catch (e) {} });
+    box.innerHTML = ''; bar.classList.remove('open'); wvFrame({ rdVideoState: 0 });
+}
+function wvHls(el, src, fail) {                          // m3u8'i kendi açamayan cihazlarda küçük oynatıcı kitaplığı (yalnızca gerekince yüklenir)
+    const go = () => { try { if (!window.Hls || !window.Hls.isSupported()) return fail(); const h = el._hls = new window.Hls(); h.on(window.Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(src); h.attachMedia(el); el.play().catch(() => {}); } catch (e) { fail(); } };
+    if (window.Hls) return go();
+    const sc = document.createElement('script'); sc.src = 'hls.light.min.js'; sc.onload = go; sc.onerror = fail; document.head.appendChild(sc);
+}
+function wvPlay(i) {
+    const bar = $id('webVideoBar'), v = wvList[i]; if (!bar || !v) return;
+    wvStop();
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    const box = bar.querySelector('.wv-box'); bar.classList.add('open');
+    if (wvList.length > 1) {
+        const row = document.createElement('div'); row.className = 'wv-pick';
+        wvList.forEach((x, k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Video ' + (k + 1); b.className = k === i ? 'on' : ''; b.onclick = () => wvPlay(k); row.appendChild(b); });
+        box.appendChild(row);
+    }
+    let el;
+    if (v.kind === 'video') {
+        el = document.createElement('video'); el.controls = true; el.playsInline = true; el.autoplay = true; el.setAttribute('playsinline', '');
+        let tried = !/\.m3u8/i.test(v.src);
+        const fail = () => {
+            if (!el.isConnected || box.querySelector('.wv-err')) return;
+            const d = document.createElement('div'); d.className = 'wv-err'; d.innerHTML = '<span>Site bu videoyu yalnızca kendi sayfasında oynatıyor.</span>';
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Sitede izle'; b.onclick = () => window.openRealLink(); d.appendChild(b); el.replaceWith(d);
+        };
+        el.addEventListener('error', () => { if (!tried) { tried = true; el.removeAttribute('src'); wvHls(el, v.src, fail); } else if (!el._hls) fail(); });
+        el.src = v.src;
+    } else {
+        el = document.createElement('iframe'); el.src = v.src + (/\?/.test(v.src) ? '&' : '?') + (/brightcove/.test(v.src) ? 'autoplay=true' : 'autoplay=1');
+        el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; el.allowFullscreen = true; el.referrerPolicy = 'strict-origin-when-cross-origin'; el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups');
+    }
+    el.className = 'wv-player'; box.appendChild(el);
+    if (v.kind === 'video') { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
+    wvFrame({ rdVideoState: 1 });
+}
+window.wvPlay = wvPlay; window.wvStop = wvStop;
 function wvRender(vids) {
+    if (window.IS_TV) return wvRenderTv(vids);
+    const iv = $id('iframeView'); if (!iv) return;
+    let bar = $id('webVideoBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'webVideoBar'; const bn = $id('iframeBanner'); bn.parentNode.insertBefore(bar, bn.nextSibling); }
+    wvStop(); bar.innerHTML = ''; wvList = vids || [];
+    if (!wvList.length) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    const head = document.createElement('button'); head.type = 'button'; head.className = 'wv-head';
+    head.innerHTML = '<i class="wv-ico"></i><span class="wv-on">Videoyu oynat</span><span class="wv-off">Videoyu kapat</span>';
+    head.onclick = () => bar.classList.contains('open') ? wvStop() : wvPlay(0);
+    const box = document.createElement('div'); box.className = 'wv-box';
+    bar.appendChild(head); bar.appendChild(box);
+}
+// Sayfadaki oynat düğmesine / kapak görseline dokununca uygulamanın oynatıcısı açılır
+window.addEventListener('message', e => {
+    const i = e.data && e.data.rdVideo, f = $id('modalIframe');
+    if (!Number.isInteger(i) || !f || e.source !== f.contentWindow || !wvList[i]) return;
+    wvPlay(i);
+});
+// Haber penceresi kapanınca video da dursun
+document.addEventListener('DOMContentLoaded', () => { const m = $id('newsModal'); if (m && !window.IS_TV) new MutationObserver(() => { if (m.style.display === 'none') wvStop(); }).observe(m, { attributes: true, attributeFilter: ['style'] }); });
+// Sade önizleme sayfasının içinde çalışır (n: video sayısı). Sitenin kendi oynatıcı kodu atıldığı için dokunuşu yakalayıp üst pencereye bildirir.
+function rdVideoTap(page) {
+    var last = null, RE = /(^|[\s_-])(play|player|playbtn|playbutton|oynat|izle|video)([\s_-]|$)/i;
+    function big(x, y) { return document.elementsFromPoint(x, y).filter(function (n) { return /^(IMG|PICTURE|VIDEO|FIGURE)$/.test(n.tagName) && n.getBoundingClientRect().width > innerWidth * .6 && n.getBoundingClientRect().top + scrollY < innerHeight * 1.5; })[0]; }
+    document.addEventListener('click', function (e) {
+        var t = e.target; if (!t || !t.closest) return;
+        var mark = t.closest('[data-rdv]'), idx = 0, host = mark;
+        if (mark) idx = +mark.getAttribute('data-rdv');
+        else {
+            if (t.closest('header,nav,footer,h1,h2,h3,p')) return;
+            var a = t.closest('a[href]');
+            if (a) { var h = a.href.split('#')[0].replace(/\/$/, ''); if (h && h !== page && h.indexOf('javascript:') !== 0 && h.indexOf('about:') !== 0) return; }
+            for (var n = t, k = 0; n && n !== document.body && k < 6; n = n.parentElement, k++) {
+                var s = (n.getAttribute('class') || '') + ' ' + (n.getAttribute('aria-label') || '') + ' ' + (n.getAttribute('title') || '') + ' ' + (n.getAttribute('data-testid') || '');
+                if (RE.test(s.replace(/([a-z])([A-Z])/g, '$1 $2')) && n.offsetHeight < innerHeight * 1.1 && (n.textContent || '').length < 200) { host = n; break; }
+            }
+            host = big(e.clientX, e.clientY) || host;
+        }
+        if (!host) return;
+        e.preventDefault(); e.stopPropagation(); last = host;
+        parent.postMessage({ rdVideo: idx }, '*');
+    }, true);
+    addEventListener('message', function (e) { var d = e.data || {}; if (d.rdVideoState === 1) scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+function wvRenderTv(vids) {   // TV'deki eski davranış aynen
     const iv = $id('iframeView'); if (!iv) return;
     let bar = $id('webVideoBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'webVideoBar'; const bn = $id('iframeBanner'); bn.parentNode.insertBefore(bar, bn.nextSibling); }
@@ -1184,6 +1288,22 @@ function prepareFrameHtml(rawHtml, link, interactive) {
         doc.querySelectorAll('link[rel="preload"][as="style"], link[rel="alternate stylesheet"]').forEach(l => l.setAttribute('rel', 'stylesheet'));
         doc.querySelectorAll('link[rel~="stylesheet"][media]').forEach(l => { if (/print|^$/i.test(l.getAttribute('media'))) l.setAttribute('media', 'all'); });
         doc.querySelectorAll('noscript').forEach(n => { try { const t = new DOMParser().parseFromString('<body>' + n.textContent + '</body>', 'text/html'); t.querySelectorAll('link[rel~="stylesheet"]').forEach(l => (doc.head || doc.documentElement).appendChild(doc.importNode(l, true))); } catch (e) {} });
+        const vids = window.IS_TV ? [] : wvExtract(rawHtml, link);
+        if (vids.length) {
+            const idOf = u => { const x = u ? wvExtract('<iframe src="' + String(u).replace(/"/g, '&quot;') + '"></iframe>', link)[0] || wvExtract('<video src="' + String(u).replace(/"/g, '&quot;') + '"></video>', link)[0] : null; return x ? vids.findIndex(v => v.id === x.id) : -1; };
+            doc.querySelectorAll('iframe, video').forEach(n => {
+                const sr = n.querySelector && n.querySelector('source[src]');
+                let i = idOf(n.getAttribute('src') || n.getAttribute('data-src') || n.getAttribute('data-lazy-src') || (sr && sr.getAttribute('src')));
+                if (i < 0 && n.tagName === 'VIDEO') i = 0;
+                if (i < 0) return;
+                const y = /^yt(.+)/.exec(vids[i].id), im = y ? 'https://i.ytimg.com/vi/' + y[1] + '/hqdefault.jpg' : n.getAttribute('poster');
+                const d = doc.createElement('div'); d.className = 'rdv'; d.setAttribute('data-rdv', i); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Videoyu oynat');
+                if (im) { const g = doc.createElement('img'); g.setAttribute('src', im); g.setAttribute('alt', ''); d.appendChild(g); }
+                d.appendChild(doc.createElement('b')); n.replaceWith(d);
+            });
+            const vs = doc.createElement('style'); vs.textContent = '.rdv{position:relative!important;display:block!important;width:100%!important;height:auto!important;aspect-ratio:16/9;background:#0b1220;overflow:hidden;cursor:pointer;margin:0 0 14px}.rdv img{position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:cover}.rdv b{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:#e0305f}.rdv b:after{content:"";position:absolute;left:27px;top:21px;border:13px solid transparent;border-left:20px solid #fff;border-right:0}';
+            (doc.head || doc.documentElement).appendChild(vs);
+        }
         doc.querySelectorAll('noscript').forEach(n => { const im = n.querySelector('img[src]'); if (!im) return; const pv = n.previousElementSibling; if (pv && pv.tagName === 'IMG' && !/^data:|placeholder|blank|1x1/i.test(pv.getAttribute('src') || 'data:')) return; if (pv && pv.tagName === 'IMG') pv.remove(); n.replaceWith(im); });
         doc.querySelectorAll('script, iframe, object, embed, link[rel="preload"], link[rel="modulepreload"]').forEach(n => n.remove());
         doc.querySelectorAll('[class*="advert"], [class*="reklam"], [id*="advert"], [id*="reklam"], [class*="cookie"], [id*="cookie"], [class*="consent"], [id*="consent"]').forEach(n => n.remove());
@@ -1217,6 +1337,7 @@ function prepareFrameHtml(rawHtml, link, interactive) {
         const chk = doc.createElement('script');
         chk.textContent = "addEventListener('load',function(){setTimeout(function(){try{var t=(document.body.innerText||'').replace(/\\s+/g,' ').trim().length;var h=document.documentElement.scrollHeight;parent.postMessage({rdBlank:t<250||h<400},'*')}catch(e){}},700)})";
         (doc.body || doc.documentElement).appendChild(chk);
+        if (doc.querySelector('.rdv') || (!window.IS_TV && wvExtract(rawHtml, link).length)) { const vt = doc.createElement('script'); vt.textContent = '(' + rdVideoTap + ')(' + JSON.stringify(link.split('#')[0].replace(/\/$/, '')).replace(/</g, '\\u003c') + ')'; (doc.body || doc.documentElement).appendChild(vt); }
     }
     const textLen = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim().length;
     return { html: '<!DOCTYPE html>' + doc.documentElement.outerHTML, textLen };

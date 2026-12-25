@@ -1174,3 +1174,13 @@ body.tv-mode .card-img-wrapper[data-headline-photo="4"]::after { display: none; 
 .cb-site { margin-top: 10px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--primary); color: #fff; font-weight: 700; cursor: pointer; }
 #newsModal .iframe-banner .banner-open { width: auto !important; padding: 0 14px !important; background: var(--primary) !important; color: #fff !important; font-weight: 700; font-size: .85rem; white-space: nowrap; }
 html.ui2 .fail-actions button { border-radius: 22px; padding: 0 18px; }
+
+/* Orijinal Site: uygulama içi video oynatıcı */
+body:not(.tv-mode) #webVideoBar .wv-head { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: .95rem; }
+.wv-ico { width: 28px; height: 28px; border-radius: 50%; background: var(--primary); position: relative; flex: 0 0 auto; }
+.wv-ico::after { content: ''; position: absolute; left: 11px; top: 8px; border: 6px solid transparent; border-left: 9px solid #fff; border-right: 0; }
+#webVideoBar .wv-off, #webVideoBar.open .wv-on { display: none; } #webVideoBar.open .wv-off { display: inline; }
+#webVideoBar.open .wv-ico::after { left: 9px; top: 9px; width: 10px; height: 10px; border: 0; background: #fff; }
+body:not(.tv-mode) #webVideoBar.open .wv-box { padding: 0; overflow: hidden; } body:not(.tv-mode) #webVideoBar .wv-player { border-radius: 0; margin: 0; }
+.wv-pick { display: flex; gap: 8px; padding: 0 12px 10px; overflow-x: auto; } .wv-pick button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--surface-light); color: var(--text-main); font-weight: 600; white-space: nowrap; } .wv-pick button.on { background: var(--primary); color: #fff; }
+.wv-err { padding: 22px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text-main); } .wv-err button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--primary); color: #fff; font-weight: 700; }
