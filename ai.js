@@ -694,24 +694,43 @@ function pickDictTerms(d) {      // [çeviri, sözlük] yanıtından en çok 3 k
     if (d && Array.isArray(d[1])) d[1].slice(0, 2).forEach(g => { if (g && Array.isArray(g[1])) g[1].slice(0, 3).forEach(add); });
     return out.slice(0, 3);
 }
-async function getWordTranslation(text, tl, near) {
+async function getWordTranslation(text, tl, near, onBetter) {
     text = String(text || '').trim();
     const sl = wordSrcLang(text, near);
     if (/^(fr|it)$/.test(sl)) text = text.replace(/^(l|d|j|m|t|s|c|n|qu|jusqu|lorsqu|puisqu|un|dell|all|dall|nell|sull|quest)['’](?=\p{L}{2})/iu, '');      // l'accord → accord
-    if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) return getTranslation(text, tl, sl);
+    if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) {
+        try { return text.length < 400 ? await limitMs(gtQuick(text, tl, sl && sl !== tl ? sl : 'auto'), 14000) : await getTranslation(text, tl, sl); }
+        catch (e) { return '⚠️ Çeviri alınamadı, tekrar dokun'; }
+    }
     const key = 'w|' + sl + '|' + tl + '|' + text;
     if (GT_CACHE.has(key)) return GT_CACHE.get(key);
+    // Sözlük ve genel çeviri aynı anda başlar: ilk gelen hemen gösterilir, sözlük sonradan gelirse yerine geçer
     const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
-    for (const viaProxy of [false, true]) {
-        try {
-            let d;
-            if (!viaProxy) { const r = await fetchWithTimeout(u, 6000); if (!r.ok) throw new Error('HTTP ' + r.status); d = await r.json(); }
-            else { if (typeof fetchHtmlRace !== 'function') break; d = JSON.parse(await fetchHtmlRace(u)); }
-            const terms = pickDictTerms(d), out = terms.length ? terms.join(', ') : gtFlatten(d).trim();
-            if (out) { GT_CACHE.set(key, out); return out; }
-        } catch (e) {}
-    }
-    return getTranslation(text, tl, sl);
+    const dict = Date.now() < wordDictOff ? Promise.reject(new Error('sözlük kapalı')) : limitMs((async () => {
+        const r = await fetchWithTimeout(u, 5000); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json(), terms = pickDictTerms(d), out = terms.length ? terms.join(', ') : gtFlatten(d).trim();
+        if (!out) throw new Error('boş');
+        GT_CACHE.set(key, out); return out;
+    })(), 5500).catch(e => { wordDictOff = Date.now() + 300000; throw e; });      // ulaşılamıyorsa 5 dk boyunca hiç bekletme
+    const quick = new Promise(r => setTimeout(r, Date.now() < wordDictOff ? 0 : 500)).then(() => GT_CACHE.has(key) ? GT_CACHE.get(key) : gtQuick(text, tl, sl));
+    let shown = '';
+    dict.then(t => { if (shown && shown !== t && onBetter) onBetter(t); }, () => {});
+    try { shown = await limitMs(Promise.any([dict, quick]), 12000); } catch (e) { shown = '⚠️ Çeviri alınamadı, kelimeye tekrar dokun'; }
+    return shown;
+}
+let wordDictOff = 0;
+function limitMs(p, ms) { return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('zaman aşımı')), ms))]); }
+// Kısa metin: servisler sırayla beklenmez, kısa aralıklarla başlatılıp ilk yanıt alınır
+async function gtQuick(text, tl, sl) {
+    const key = 'q|' + sl + '>' + tl + '|' + text;
+    if (GT_CACHE.has(key)) return GT_CACHE.get(key);
+    const n = GT_PROVIDERS.length, out = await Promise.any(GT_PROVIDERS.map((_, i) => (gtPref + i) % n).map(async (idx, i) => {
+        await new Promise(r => setTimeout(r, i * 900));
+        const t = (await limitMs(GT_PROVIDERS[idx].run(text, tl, sl || 'auto'), 9000) || '').trim();
+        if (!t) throw new Error('boş');
+        return { t, idx };
+    }));
+    gtPref = out.idx; GT_CACHE.set(key, out.t); return out.t;
 }
 // ✨ kelime çevirisi: yapay zeka kelimeyi geçtiği cümleyle birlikte görür
 async function getAIWord(text, tl, near) {
@@ -827,8 +846,10 @@ async function showTooltip(text, rect, near) {
     tooltip.style.top = (rect.bottom + 10) + 'px'; 
     tooltip.style.left = (rect.left + (rect.width/2)) + 'px';
 
-    const seq = ++tipSeq; tipNear = near || '';
-    const translated = await getWordTranslation(text, targetLang, near);
+    const seq = ++tipSeq; tipNear = near || ''; delete tooltip.dataset.ai;
+    let translated;
+    try { translated = await getWordTranslation(text, targetLang, near, t => { const sp = seq === tipSeq && tooltip.querySelector('span'); if (sp && !tooltip.dataset.ai) sp.textContent = t; }); }
+    catch (e) { translated = '⚠️ Çeviri alınamadı, kelimeye tekrar dokun'; }
     if (seq !== tipSeq) return;      // bu arada başka kelimeye dokunuldu
     const safeText = encodeURIComponent(text);
 
@@ -849,7 +870,7 @@ async function showTooltip(text, rect, near) {
             e.stopPropagation(); ab.disabled = true; ab.textContent = '⏳';
             try {
                 const t = await getAIWord(text, targetLang, near);
-                const sp = tooltip.querySelector('span'); if (sp) sp.textContent = t;
+                const sp = tooltip.querySelector('span'); if (sp) sp.textContent = t; tooltip.dataset.ai = '1';
                 ab.remove();
             } catch (er) { ab.disabled = false; ab.textContent = '✨'; if (typeof showToastGlobal === 'function') showToastGlobal('⚠️ AI çeviri yapılamadı: ' + String(er.message || er).slice(0, 80), 3500); }
         };
