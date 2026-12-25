@@ -1,5 +1,5 @@
 // sw.js v30 — ağ öncelikli: güncellemeler anında gelir, internet yoksa önbellekten açılır
-const CACHE = 'scrollary-shell-v87';
+const CACHE = 'scrollary-shell-v88';
 const SHELL = ['./', './index.html', './style.css', './arayuz.css', './arayuz.js', './artikel.js', './artikel.css', './tvarayuz.css', './tvarayuz.js', './fonts/schibsted-grotesk-latin-wght-normal.woff2', './fonts/schibsted-grotesk-latin-ext-wght-normal.woff2', './fonts/literata-latin-wght-normal.woff2', './fonts/literata-latin-ext-wght-normal.woff2', './config.js', './auth.js', './api.js', './ai.js', './ui.js', './kartfoto.js', './native-voice.js', './websearch.js', './kartcevir.js', './anadil.js', './dilbilgisi.js', './linkyapistir.js', './native-page.js', './ozet-yerel.js', './sondakika.js', './gundem.js', './reader.js', './ghsync.js', './sesli-asistan.js', './manifest.json', './icon.png', './splash.png'];
 
 self.addEventListener('install', e => {

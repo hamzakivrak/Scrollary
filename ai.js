@@ -674,8 +674,10 @@ async function getTranslation(text, targetLang) {
 // Önce kaynak dil açıkça verilip sözlük karşılıkları istenir; olmazsa genel çeviriye düşülür.
 function wordSrcLang(text, near) {
     try {
-        const near2 = String(near || '') || (document.getElementById('fullTextContainer') || {}).innerText || '';
-        return (window.detectLang && window.detectLang(near2.slice(0, 900))) || '';
+        const find = t => (window.detectLang && t ? window.detectLang(String(t).slice(0, 900)) : '') || '';
+        const all = () => [...document.querySelectorAll('#fullTextContainer .p-text')].slice(0, 6).map(e => e.innerText).join(' ');
+        const reg = String(typeof currentRegion === 'string' ? currentRegion : '').toLowerCase();      // paragraf kısaysa haberin tamamı, o da olmazsa seçili haber dili
+        return find(near) || find(all()) || (ttsLangMap[reg.toUpperCase()] ? reg : '');
     } catch (e) { return ''; }
 }
 function pickDictTerms(d) {      // [çeviri, sözlük] yanıtından en çok 3 karşılık
@@ -686,6 +688,7 @@ function pickDictTerms(d) {      // [çeviri, sözlük] yanıtından en çok 3 k
 async function getWordTranslation(text, tl, near) {
     text = String(text || '').trim();
     const sl = wordSrcLang(text, near);
+    if (/^(fr|it)$/.test(sl)) text = text.replace(/^(l|d|j|m|t|s|c|n|qu|jusqu|lorsqu|puisqu|un|dell|all|dall|nell|sull|quest)['’](?=\p{L}{2})/iu, '');      // l'accord → accord
     if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) return getTranslation(text, tl);
     const key = 'w|' + sl + '|' + tl + '|' + text;
     if (GT_CACHE.has(key)) return GT_CACHE.get(key);
@@ -769,7 +772,7 @@ async function aiRetranslateParagraph(idx, btn) {
 function translateSingleWord(spanEl, event) {
     document.querySelectorAll('.t-word').forEach(el => el.classList.remove('highlighted'));
     spanEl.classList.add('highlighted');
-    const cleanText = spanEl.innerText.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const cleanText = spanEl.innerText.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}\p{M}]+$/gu, '');      // \p{M}: Hintçe/Arapça ünlü işaretleri kelimenin parçası
     const rect = spanEl.getBoundingClientRect(), p = spanEl.closest('.p-text');
     showTooltip(cleanText, rect, p ? p.innerText : '');
 }
@@ -796,7 +799,12 @@ document.addEventListener('selectionchange', () => {
     }, 400); 
 });
 
-let tipSeq = 0;
+let tipSeq = 0, tipNear = '';
+// Seslendirme: seçili haber dili değil, metnin kendi dili (bağlantıyla açılan haberlerde farklı olabilir)
+function speechLang(near) {
+    const l = wordSrcLang('', near), more = { IT: 'it-IT', PT: 'pt-PT', NL: 'nl-NL', JA: 'ja-JP', KO: 'ko-KR' }, k = l.toUpperCase();
+    return ttsLangMap[k] || more[k] || ttsLangMap[currentRegion] || 'en-US';
+}
 async function showTooltip(text, rect, near) {
     if(!text) return;
     const tooltip = document.getElementById('wordTooltip');
@@ -810,7 +818,7 @@ async function showTooltip(text, rect, near) {
     tooltip.style.top = (rect.bottom + 10) + 'px'; 
     tooltip.style.left = (rect.left + (rect.width/2)) + 'px';
 
-    const seq = ++tipSeq;
+    const seq = ++tipSeq; tipNear = near || '';
     const translated = await getWordTranslation(text, targetLang, near);
     if (seq !== tipSeq) return;      // bu arada başka kelimeye dokunuldu
     const safeText = encodeURIComponent(text);
@@ -857,7 +865,7 @@ function listenSingleWord(encodedText, event) {
     window.speechSynthesis.cancel(); 
     const text = decodeURIComponent(encodedText);
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = typeof ttsLangMap !== 'undefined' && ttsLangMap[currentRegion] ? ttsLangMap[currentRegion] : 'en-US';
+    utterance.lang = speechLang(tipNear);
     window.speechSynthesis.speak(utterance);
 }
 
@@ -887,7 +895,7 @@ function listenParagraph(idx, btn) {
     btn.innerText = '⏹️';
     
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = ttsLangMap[currentRegion] || 'en-US';
+    utterance.lang = speechLang(text);
     utterance.onend = () => {
         btn.classList.remove('playing');
         btn.innerText = '🔊';

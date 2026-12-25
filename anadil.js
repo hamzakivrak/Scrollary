@@ -48,7 +48,7 @@
         if (cnt(/[぀-ヿ]/g) / letters > 0.2) return 'ja';
         if (cnt(/[가-힯]/g) / letters > 0.4) return 'ko';
         if (cnt(/[一-鿿]/g) / letters > 0.4) return 'ja';
-        const words = s.toLocaleLowerCase('tr').match(/[\p{L}']+/gu) || [];
+        const words = (/[ışğİŞĞ]/.test(s) ? s.toLocaleLowerCase('tr') : s.toLowerCase()).match(/[\p{L}']+/gu) || [];
         if (words.length < 3) return '';
         let best = '', bestN = 0, second = 0;
         for (const k in SWSET) {
