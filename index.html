@@ -51,6 +51,7 @@
         #aiFab:active{transform:scale(.94)}
     </style>
     <link rel="stylesheet" href="arayuz.css?v=3">
+    <link rel="stylesheet" href="artikel.css?v=1">
     <link rel="stylesheet" href="tvarayuz.css?v=1">
 
 </head>
@@ -615,7 +616,7 @@
     
 <script>
 (function(){var m=document.getElementById('newsModal'),b=document.getElementById('modalBodyArea');if(!m||!b)return;var y=0;
-b.addEventListener('scroll',function(){var c=b.scrollTop;if(c>y+12&&c>140)m.classList.add('rd-compact');else if(c<y-12||c<60)m.classList.remove('rd-compact');y=c;},{passive:true});
+b.addEventListener('scroll',function(){var c=b.scrollTop;if(c>y+12&&c>140&&(m.classList.contains('rd-compact')||b.scrollHeight-b.clientHeight-c>130))m.classList.add('rd-compact');else if(c<y-12||c<60)m.classList.remove('rd-compact');y=c;},{passive:true});
 new MutationObserver(function(){if(m.style.display!=='flex'&&m.classList.contains('rd-compact'))m.classList.remove('rd-compact');}).observe(m,{attributes:true,attributeFilter:['style']});})();
 </script>
 <script>
@@ -633,7 +634,7 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script src="ai.js?v=5.9"></script>
 <script src="ui.js?v=8.1"></script>
 <script src="kartfoto.js?v=6.9"></script>
-<script src="kartcevir.js?v=6.4"></script>
+<script src="kartcevir.js?v=6.5"></script>
 <script src="anadil.js?v=5"></script>
 <script src="dilbilgisi.js?v=2"></script>
 <script src="sondakika.js?v=5.4.2"></script>
@@ -646,6 +647,7 @@ i.value=v;if(v&&s)s.textContent='✅ Kayıtlı: hızlı sunucu açık';})();
 <script src="sesli-asistan.js?v=5.6"></script>
 <script src="tv.js?v=5.9"></script>
 <script src="arayuz.js?v=4"></script>
+<script src="artikel.js?v=1"></script>
 <script src="tvarayuz.js?v=1"></script>
 </body>
 </html>

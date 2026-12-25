@@ -1,0 +1,12 @@
+/* artikel.css — der mavi, die pembe, das yeşil (Almanca metinde). Zemin açık/koyu: data-ag, artikel.js yazar */
+:is([data-ag="acik"], .ag-row) { --ag-m: #1547c0; --ag-f: #b3125f; --ag-n: #0b6b34; }
+[data-ag="koyu"], .ag-row[data-ag="koyu"] { --ag-m: #86b8ff; --ag-f: #ff97c8; --ag-n: #72e3a1; }
+html.ag-on [data-ag] .ag-m:not(.highlighted), .ag-row b.ag-m { color: var(--ag-m) !important; }
+html.ag-on [data-ag] .ag-f:not(.highlighted), .ag-row b.ag-f { color: var(--ag-f) !important; }
+html.ag-on [data-ag] .ag-n:not(.highlighted), .ag-row b.ag-n { color: var(--ag-n) !important; }
+.ag-row { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-main); font-size: .93rem; }
+.ag-row[hidden] { display: none !important; }
+.ag-row .ag-k { font-weight: 600; }
+.ag-row b { margin-left: 8px; font-weight: 700; }
+.ag-row button { min-height: 44px; min-width: 84px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line, rgba(128,128,128,.35)); background: transparent; color: var(--text-main); font: inherit; font-weight: 600; }
+.ag-row button.on { border-color: var(--primary); }

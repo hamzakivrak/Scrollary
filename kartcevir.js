@@ -112,6 +112,7 @@
                 b.onclick = e => { e.stopPropagation(); window.openSiteForArticle(art); }; sum.appendChild(b);
             }
             try { if (window.gramDecorate) window.gramDecorate(sum, art); } catch (e) {}   // dil öğrenme: 🔊 🌐 🎓
+            try { if (window.artikelColor) window.artikelColor(sum); } catch (e) {}          // Almanca isimler: der/die/das renkleri
         }
 
         async function startSummary() {
