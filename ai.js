@@ -670,6 +670,54 @@ async function getTranslation(text, targetLang) {
     return out;
 }
 
+// Tek kelime: cümlesiz ve dili tahmin ettirilerek çevrilince "Rusyano", "tetiklendide" gibi bozuk ekler çıkıyordu.
+// Önce kaynak dil açıkça verilip sözlük karşılıkları istenir; olmazsa genel çeviriye düşülür.
+function wordSrcLang(text, near) {
+    try {
+        const near2 = String(near || '') || (document.getElementById('fullTextContainer') || {}).innerText || '';
+        return (window.detectLang && window.detectLang(near2.slice(0, 900))) || '';
+    } catch (e) { return ''; }
+}
+function pickDictTerms(d) {      // [çeviri, sözlük] yanıtından en çok 3 karşılık
+    const out = [], add = t => { t = String(t || '').trim(); if (t && !out.some(x => x.toLocaleLowerCase('tr') === t.toLocaleLowerCase('tr'))) out.push(t); };
+    if (d && Array.isArray(d[1])) d[1].slice(0, 2).forEach(g => { if (g && Array.isArray(g[1])) g[1].slice(0, 3).forEach(add); });
+    return out.slice(0, 3);
+}
+async function getWordTranslation(text, tl, near) {
+    text = String(text || '').trim();
+    const sl = wordSrcLang(text, near);
+    if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) return getTranslation(text, tl);
+    const key = 'w|' + sl + '|' + tl + '|' + text;
+    if (GT_CACHE.has(key)) return GT_CACHE.get(key);
+    const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+    for (const viaProxy of [false, true]) {
+        try {
+            let d;
+            if (!viaProxy) { const r = await fetchWithTimeout(u, 6000); if (!r.ok) throw new Error('HTTP ' + r.status); d = await r.json(); }
+            else { if (typeof fetchHtmlRace !== 'function') break; d = JSON.parse(await fetchHtmlRace(u)); }
+            const terms = pickDictTerms(d), out = terms.length ? terms.join(', ') : gtFlatten(d).trim();
+            if (out) { GT_CACHE.set(key, out); return out; }
+        } catch (e) {}
+    }
+    return getTranslation(text, tl);
+}
+// ✨ kelime çevirisi: yapay zeka kelimeyi geçtiği cümleyle birlikte görür
+async function getAIWord(text, tl, near) {
+    near = String(near || '').replace(/\s+/g, ' ').trim();
+    if (!near || text.split(/\s+/).length > 6) return getAITranslation(text, tl);
+    if (!allAIKeys().length) throw new Error('Ayarlardan Groq veya Gemini anahtarı ekleyin');
+    const at = Math.max(0, near.indexOf(text) - 200), ctx = near.slice(at, at + 420), key = tl + '|w|' + text + '|' + ctx;
+    if (AI_TR_CACHE.has(key)) return AI_TR_CACHE.get(key);
+    const lang = AI_LANG_NAMES[tl] || tl;
+    const out = (await groqChat([
+        { role: 'system', content: 'Verilen kelimenin, geçtiği cümledeki anlamının ' + lang + ' karşılığını yaz. En fazla 3 karşılık, virgülle ayır. Fiilse mastar, isimse yalın hâlini kullan. Açıklama yazma.' },
+        { role: 'user', content: 'Kelime: ' + text + '\nCümle: ' + ctx }
+    ], { temperature: 0.1, maxTokens: 300 })).trim();
+    if (!out) throw new Error('boş yanıt');
+    if (AI_TR_CACHE.size > 200) AI_TR_CACHE.clear();
+    AI_TR_CACHE.set(key, out); return out;
+}
+
 async function translateParagraph(idx, btnEl) {
     const pEl = document.getElementById('p_' + idx);
     const transDiv = document.getElementById('trans_' + idx);
@@ -721,9 +769,9 @@ async function aiRetranslateParagraph(idx, btn) {
 function translateSingleWord(spanEl, event) {
     document.querySelectorAll('.t-word').forEach(el => el.classList.remove('highlighted'));
     spanEl.classList.add('highlighted');
-    const cleanText = spanEl.innerText.replace(/[.,!?;:"()]/g, '');
-    const rect = spanEl.getBoundingClientRect();
-    showTooltip(cleanText, rect);
+    const cleanText = spanEl.innerText.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const rect = spanEl.getBoundingClientRect(), p = spanEl.closest('.p-text');
+    showTooltip(cleanText, rect, p ? p.innerText : '');
 }
 
 let tooltipTimeout;
@@ -742,13 +790,14 @@ document.addEventListener('selectionchange', () => {
             if (parent && parent.closest && (parent.closest('#readerView') || (window.gramOn && window.gramOn() && parent.closest('.cb-sum')))) {
                 const range = selection.getRangeAt(0);
                 const rect = range.getBoundingClientRect();
-                showTooltip(text, rect);
+                const pt = parent.closest('.p-text, .cb-p, li'); showTooltip(text, rect, pt ? (pt.dataset.grText || pt.innerText) : '');
             }
         }
     }, 400); 
 });
 
-async function showTooltip(text, rect) {
+let tipSeq = 0;
+async function showTooltip(text, rect, near) {
     if(!text) return;
     const tooltip = document.getElementById('wordTooltip');
     const targetLang = document.getElementById('targetLangSelect').value;
@@ -761,7 +810,9 @@ async function showTooltip(text, rect) {
     tooltip.style.top = (rect.bottom + 10) + 'px'; 
     tooltip.style.left = (rect.left + (rect.width/2)) + 'px';
 
-    const translated = await getTranslation(text, targetLang);
+    const seq = ++tipSeq;
+    const translated = await getWordTranslation(text, targetLang, near);
+    if (seq !== tipSeq) return;      // bu arada başka kelimeye dokunuldu
     const safeText = encodeURIComponent(text);
 
     tooltip.innerHTML = `
@@ -780,7 +831,7 @@ async function showTooltip(text, rect) {
         ab.onclick = async (e) => {
             e.stopPropagation(); ab.disabled = true; ab.textContent = '⏳';
             try {
-                const t = await getAITranslation(text, targetLang);
+                const t = await getAIWord(text, targetLang, near);
                 const sp = tooltip.querySelector('span'); if (sp) sp.textContent = t;
                 ab.remove();
             } catch (er) { ab.disabled = false; ab.textContent = '✨'; if (typeof showToastGlobal === 'function') showToastGlobal('⚠️ AI çeviri yapılamadı: ' + String(er.message || er).slice(0, 80), 3500); }
