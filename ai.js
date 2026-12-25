@@ -590,19 +590,19 @@ function gtSplit(c, max) {   // cümle sınırından max karakterlik parçalara 
     return out;
 }
 const GT_PROVIDERS = [
-    { name: 'Google', run: async (c, tl) => {
-        const r = await fetchWithTimeout(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${tl}&dt=t&q=${encodeURIComponent(c)}`, 7000);
+    { name: 'Google', run: async (c, tl, sl) => {
+        const r = await fetchWithTimeout(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(c)}`, 7000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return gtFlatten(await r.json());
     } },
-    { name: 'Google2', run: async (c, tl) => {
-        const r = await fetchWithTimeout(`https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${tl}&q=${encodeURIComponent(c)}`, 7000);
+    { name: 'Google2', run: async (c, tl, sl) => {
+        const r = await fetchWithTimeout(`https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${sl}&tl=${tl}&q=${encodeURIComponent(c)}`, 7000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return gtFlatten(await r.json());
     } },
-    { name: 'MyMemory', run: async (c, tl) => {
+    { name: 'MyMemory', run: async (c, tl, sl) => {
         const parts = await Promise.all(gtSplit(c, 450).map(async q => {
-            const r = await fetchWithTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=Autodetect|${tl}`, 8000);
+            const r = await fetchWithTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${sl === 'auto' ? 'Autodetect' : sl}|${tl}`, 8000);
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const d = await r.json();
             const t = d && d.responseData && d.responseData.translatedText;
@@ -611,18 +611,26 @@ const GT_PROVIDERS = [
         }));
         return parts.join(' ');
     } },
-    { name: 'Vekil', run: async (c, tl) => {   // doğrudan erişim engelliyse mevcut CORS vekilleri üzerinden
+    { name: 'Vekil', run: async (c, tl, sl) => {   // doğrudan erişim engelliyse mevcut CORS vekilleri üzerinden
         if (typeof fetchHtmlRace !== 'function') throw new Error('vekil yok');
-        const raw = await fetchHtmlRace(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${tl}&dt=t&q=${encodeURIComponent(c)}`);
+        const raw = await fetchHtmlRace(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(c)}`);
         return gtFlatten(JSON.parse(raw));
     } }
 ];
 
-async function gtChunk(c, tl, errs) {
+// Kaynak dil: seçili haber dili çeviriciye açıkça bildirilir, tahmine bırakılmaz.
+// Metin açıkça başka bir dildeyse (ör. bağlantıyla açılan haber) o dil verilir; kaynak = hedef çıkarsa ancak o zaman 'auto'.
+function transSrc(text, tl) {
+    const reg = String(typeof currentRegion === 'string' ? currentRegion : '').toLowerCase();
+    let d = ''; try { d = (window.detectLang && window.detectLang(text)) || ''; } catch (e) {}
+    const sl = d || (ttsLangMap[reg.toUpperCase()] ? reg : '');
+    return sl && sl !== String(tl).split('-')[0] ? sl : 'auto';
+}
+async function gtChunk(c, tl, errs, sl) {
     for (let k = 0; k < GT_PROVIDERS.length; k++) {
         const idx = (gtPref + k) % GT_PROVIDERS.length, p = GT_PROVIDERS[idx];
         try {
-            const t = (await p.run(c, tl) || '').trim();
+            const t = (await p.run(c, tl, sl || 'auto') || '').trim();
             if (t) { gtPref = idx; return t; }
             errs.push(p.name + ': boş yanıt');
         } catch (e) {
@@ -632,7 +640,7 @@ async function gtChunk(c, tl, errs) {
     return '';
 }
 
-const AI_LANG_NAMES = { tr:'Türkçe', en:'İngilizce', de:'Almanca', fr:'Fransızca', es:'İspanyolca', it:'İtalyanca', ru:'Rusça', ar:'Arapça', pt:'Portekizce', nl:'Felemenkçe', ja:'Japonca', ko:'Korece', 'zh-CN':'Çince', zh:'Çince', pl:'Lehçe', uk:'Ukraynaca', fa:'Farsça', az:'Azerbaycanca' };
+const AI_LANG_NAMES = { hi:'Hintçe', tr:'Türkçe', en:'İngilizce', de:'Almanca', fr:'Fransızca', es:'İspanyolca', it:'İtalyanca', ru:'Rusça', ar:'Arapça', pt:'Portekizce', nl:'Felemenkçe', ja:'Japonca', ko:'Korece', 'zh-CN':'Çince', zh:'Çince', pl:'Lehçe', uk:'Ukraynaca', fa:'Farsça', az:'Azerbaycanca' };
 const AI_TR_CACHE = new Map();
 // Kullanıcı isteyince: kendi Groq/Gemini anahtarlarıyla yapay zeka çevirisi. Başarısızsa hata fırlatır.
 async function getAITranslation(text, tl) {
@@ -643,7 +651,7 @@ async function getAITranslation(text, tl) {
     if (AI_TR_CACHE.has(key)) return AI_TR_CACHE.get(key);
     const lang = AI_LANG_NAMES[tl] || tl;
     const out = (await groqChat([
-        { role: 'system', content: 'Sen profesyonel bir haber çevirmenisin. Verilen metni doğal, akıcı ve doğru biçimde ' + lang + ' diline çevir. Anlamı değiştirme, ekleme yapma, yorum ya da açıklama yazma, özel isimleri koru. Metin zaten ' + lang + ' ise olduğu gibi döndür. SADECE çeviriyi yaz.' },
+        { role: 'system', content: 'Sen profesyonel bir haber çevirmenisin. Verilen metni doğal, akıcı ve doğru biçimde ' + lang + ' diline çevir.' + (AI_LANG_NAMES[transSrc(text, tl)] ? ' Kaynak dil: ' + AI_LANG_NAMES[transSrc(text, tl)] + '.' : '') + ' Anlamı değiştirme, ekleme yapma, yorum ya da açıklama yazma, özel isimleri koru. Metin zaten ' + lang + ' ise olduğu gibi döndür. SADECE çeviriyi yaz.' },
         { role: 'user', content: text }
     ], { temperature: 0.2, maxTokens: 2048 })).trim();
     if (!out) throw new Error('boş yanıt');
@@ -652,14 +660,15 @@ async function getAITranslation(text, tl) {
     return out;
 }
 
-async function getTranslation(text, targetLang) {
+async function getTranslation(text, targetLang, srcLang) {
     text = String(text || '').trim();
     if (!text) return '';
-    const key = targetLang + '|' + text;
+    const sl = srcLang && srcLang !== targetLang ? srcLang : transSrc(text, targetLang);
+    const key = sl + '>' + targetLang + '|' + text;
     if (GT_CACHE.has(key)) return GT_CACHE.get(key);
     const chunks = gtSplit(text, 1200);   // uzun paragraflar GET isteğine sığmaz
     const errs = [];
-    const parts = await Promise.all(chunks.map(c => gtChunk(c, targetLang, errs)));
+    const parts = await Promise.all(chunks.map(c => gtChunk(c, targetLang, errs, sl)));
     if (parts.some(p => !p)) {
         try { console.warn('Çeviri hatası:', errs.join(' | ')); } catch (e) {}
         return '⚠️ Çeviri bağlantı hatası (' + errs.slice(0, 3).join('; ').slice(0, 110) + ')';
@@ -689,7 +698,7 @@ async function getWordTranslation(text, tl, near) {
     text = String(text || '').trim();
     const sl = wordSrcLang(text, near);
     if (/^(fr|it)$/.test(sl)) text = text.replace(/^(l|d|j|m|t|s|c|n|qu|jusqu|lorsqu|puisqu|un|dell|all|dall|nell|sull|quest)['’](?=\p{L}{2})/iu, '');      // l'accord → accord
-    if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) return getTranslation(text, tl);
+    if (!text || !sl || sl === tl || text.split(/\s+/).length > 3) return getTranslation(text, tl, sl);
     const key = 'w|' + sl + '|' + tl + '|' + text;
     if (GT_CACHE.has(key)) return GT_CACHE.get(key);
     const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
@@ -702,7 +711,7 @@ async function getWordTranslation(text, tl, near) {
             if (out) { GT_CACHE.set(key, out); return out; }
         } catch (e) {}
     }
-    return getTranslation(text, tl);
+    return getTranslation(text, tl, sl);
 }
 // ✨ kelime çevirisi: yapay zeka kelimeyi geçtiği cümleyle birlikte görür
 async function getAIWord(text, tl, near) {
@@ -714,7 +723,7 @@ async function getAIWord(text, tl, near) {
     const lang = AI_LANG_NAMES[tl] || tl;
     const out = (await groqChat([
         { role: 'system', content: 'Verilen kelimenin, geçtiği cümledeki anlamının ' + lang + ' karşılığını yaz. En fazla 3 karşılık, virgülle ayır. Fiilse mastar, isimse yalın hâlini kullan. Açıklama yazma.' },
-        { role: 'user', content: 'Kelime: ' + text + '\nCümle: ' + ctx }
+        { role: 'user', content: (AI_LANG_NAMES[wordSrcLang(text, near)] ? 'Kaynak dil: ' + AI_LANG_NAMES[wordSrcLang(text, near)] + '\n' : '') + 'Kelime: ' + text + '\nCümle: ' + ctx }
     ], { temperature: 0.1, maxTokens: 300 })).trim();
     if (!out) throw new Error('boş yanıt');
     if (AI_TR_CACHE.size > 200) AI_TR_CACHE.clear();
@@ -736,7 +745,7 @@ async function translateParagraph(idx, btnEl) {
     transDiv.style.display = 'block';
     if (transDiv.dataset.lang === targetLang && transDiv.dataset.done) { renderTrans(transDiv, idx, transDiv.dataset.done, transDiv.dataset.ai === '1'); return; }
     transDiv.textContent = '⏳ …';
-    const translated = await getTranslation(pEl.innerText, targetLang);
+    const translated = await getTranslation(pEl.innerText, targetLang, wordSrcLang('', pEl.innerText));
     if (translated.startsWith('⚠️')) { transDiv.textContent = translated; return; }
     transDiv.dataset.lang = targetLang; transDiv.dataset.done = translated; transDiv.dataset.ai = '0';
     renderTrans(transDiv, idx, translated, false);

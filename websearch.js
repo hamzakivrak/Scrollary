@@ -97,7 +97,7 @@
         wsTrFail = false;
         for (let i = 0; i < 2; i++) {                          // ücretsiz çeviri bazen ilk denemede düşer: bir kez daha dene
             try {
-                const r = await getTranslation(q, rc);
+                const r = await getTranslation(q, rc, qLang);
                 if (r && !r.startsWith('⚠️')) { if (r.trim().toLowerCase() !== q.toLowerCase() && r.length < 160) { wsTrQ = r.trim(); return wsTrQ; } return q; }
             } catch (e) {}
         }
