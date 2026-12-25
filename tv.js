@@ -35,7 +35,7 @@
     } catch (e) {}
 
     const $ = (id) => document.getElementById(id);
-    const OVERLAYS = ['newsModal', 'settingsModal', 'sourceFilterModal', 'guideModal', 'voiceModal'];
+    const OVERLAYS = ['tvMenu', 'newsModal', 'settingsModal', 'sourceFilterModal', 'guideModal', 'voiceModal'];
 
     const initTickerScale = parseFloat(localStorage.getItem('tvTickerScale')) || 1.0;
     document.documentElement.style.setProperty('--ticker-scale', String(initTickerScale));
@@ -690,6 +690,7 @@
     }
 
     function updateClockBadge() {
+        if (window.tvTopUpdate) return window.tvTopUpdate();   // yeni TV görünümü kendi üst satırını çizer
         const cl = $('tvClockBadge');
         if (!cl) return;
         try {
@@ -1408,6 +1409,7 @@
     function refreshCount() {
         const l = cards(), i = curIndex(); const total = (typeof filteredArticles !== 'undefined' && filteredArticles.length) || l.length;
         const cnt = $('tvCount'); if (cnt && l.length) cnt.textContent = (i + 1) + ' / ' + total;
+        if (window.tvTopUpdate) window.tvTopUpdate();
     }
     const aiOpen = () => { const a = $('aiInlineResult'); return !!a && getComputedStyle(a).display !== 'none'; };
 
@@ -3047,6 +3049,10 @@
         }
 
         const id = top.id;
+        if (id === 'tvMenu' && window.tvMenuBack && window.tvMenuBack()) {      // seçenek listesinden ayar listesine
+            if (fromPopState) { try { history.pushState({ tvGuard: 1 }, ''); } catch (e) {} }
+            return true;
+        }
         const idx = openStack.lastIndexOf(id);
         if (idx !== -1) openStack.splice(idx, 1);
 
@@ -3159,6 +3165,7 @@
     }
     function focusIn(root) {
         if (!root) return;
+        if (root.id === 'tvMenu') return window.tvMenuFocus();
         if (root.id === 'settingsModal') injectTvSettings();
         const list = candidates(root);
         const first = list.find(e => e.tagName === 'SUMMARY') || list.find(e => !e.classList.contains('btn-close')) || list[0];
@@ -3536,6 +3543,7 @@
                 else { const b = $('tabWeb'); if (b) b.click(); setTimeout(() => window.tvApplyZoom(), 200); }
                 return;
             }
+            if (ov.id === 'tvMenu') { window.tvMenuKey(dir); return; }
             if (!move(dir, ov) && (dir === 'up' || dir === 'down')) scrollOverlay(dir, ov);
             return;
         }
@@ -3574,7 +3582,7 @@
             return;
         }
 
-        if (isBackEvent(e) && !inText) {
+        if (isBackEvent(e) && (!inText || k === 'Escape' || k === 'GoBack' || k === 'BrowserBack')) {   // yazı kutusunda yalnızca silme tuşu serbest
             clearPendingArrowTimers();
             if (aiOpen() || ov) {
                 e.preventDefault(); e.stopImmediatePropagation();
@@ -3632,6 +3640,7 @@
                         leftSingleTimer = null;
                         lastLeftTapAt = 0;
                         if (overlayRoot() || aiOpen() || Date.now() < navCooldownUntil || Date.now() < radioBurstUntil) return;
+                        if (window.tvMenuOpen) { window.tvMenuOpen('ayarlar'); return; }
                         stopCardTicker();
                         ensureHistoryGuard();
                         injectTvSettings();
@@ -3661,6 +3670,7 @@
                         rightSingleTimer = null;
                         lastRightTapAt = 0;
                         if (overlayRoot() || aiOpen() || Date.now() < navCooldownUntil || Date.now() < radioBurstUntil) return;
+                        if (window.tvMenuOpen) { window.tvMenuOpen('konular'); return; }
                         openPanel();
                     }, 520);
                 }
@@ -3673,6 +3683,7 @@
         if (!ov && !inText) {
             e.preventDefault(); e.stopImmediatePropagation();
             stopOkBoost();
+            if (!okDownAt) { okUsedCombo = false; return; }      // OK menüde basılıp menü kapandıysa, bırakma hareketi haberi açmasın
             const heldMs = okDownAt ? (Date.now() - okDownAt) : 0;
             const wasCombo = okUsedCombo;
             okDownAt = 0;
@@ -3827,5 +3838,19 @@
 
         setTimeout(ensureCurrent, 250);
     }
+    // tvarayuz.js (yeni TV görünümü) bu işlevleri kullanır; haber akışı, radyo ve kumanda mantığı burada kalır
+    window.TV = {
+        stations: RADIO_STATIONS, station: getCurrentRadioStation, radioPlaying: isRadioPlaying, playRadio: startOrSwitchRadio,
+        BAR, resetBar: () => { barKind = ''; sync(); }, setFocus, curFocus, move, sync, scheduleSync, visible,
+        stopTicker: stopCardTicker, guard: ensureHistoryGuard, close: () => closeTopmostOverlay(false), overlay: overlayRoot, aiOpen, openPanel,
+        index: curIndex, currentArticle: findCurrentArticleObj,
+        restart: () => { curLink = null; activeCardElement = null; },
+        goLink: link => {
+            for (let k = 0; k < 12 && !cards().some(c => c.dataset.link === link); k++) { const n = cards().length; loadMore(); if (cards().length === n) break; }
+            const i = cards().findIndex(c => c.dataset.link === link);
+            if (i >= 0) showCard(i, true);
+            return i >= 0;
+        }
+    };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

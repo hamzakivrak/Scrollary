@@ -1,0 +1,88 @@
+/* tvarayuz.css — Yeni TV görünümü (html.tv2). Klasik TV görünümü tv.js içindeki stildir ve değişmez.
+   Mi Stick için: bulanıklaştırma, gölge animasyonu ve yeni CSS işlevleri kullanılmaz. Ölçüler 960x540 mantıksal ekrana göredir. */
+html.tv2 body.tv-mode { --t-bg: #0a162f; --t-surf: #14233f; --t-surf2: #21345a; --t-text: #f2f6fd; --t-mute: #a9b9d6; --t-pri: #e0305f; --t-acc: #7dbbff; --t-gold: #ffe3a1; --t-ui: 'Schibsted', system-ui, Roboto, sans-serif;
+  padding: 0 !important; background: var(--t-bg) !important; font-family: var(--t-ui); color: var(--t-text); }
+html.tv2 body.tv-mode .container { height: 100vh; overflow: hidden; }
+html.tv2 body.tv-mode #newsGrid { background: var(--t-bg); }
+html.tv2 body.tv-mode #newsGrid .swipe-wrapper { border-radius: 0 !important; }
+html.tv2 body.tv-mode :is(.sd-bar, .ws-bar) { display: none !important; }
+html.tv2 .i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+
+/* ---------- Haber ekranı ---------- */
+html.tv2 body.tv-mode #tvClockBadge, html.tv2 body.tv-mode .tv-fetch-badge, html.tv2 body.tv-mode .swipe-wrapper.tv-current .source-badge, html.tv2 body.tv-mode .swipe-wrapper.tv-current .meta { display: none !important; }
+html.tv2 #tvTop { position: fixed; left: 0; right: 0; top: 0; z-index: 2000; display: flex; align-items: center; gap: 14px; padding: 22px 40px 30px; font-size: 17px; line-height: 1.2; font-weight: 600; color: #fff; pointer-events: none; background: linear-gradient(180deg, rgba(6,12,27,.86), rgba(6,12,27,.5) 60%, transparent); }
+html.tv2 #tvTop .src { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
+html.tv2 #tvTop .src img { width: 30px; height: 30px; border-radius: 50%; }
+html.tv2 #tvTop .dim { color: #cfdaee; font-weight: 500; }
+html.tv2 #tvTop .view { background: var(--t-pri); border-radius: 6px; padding: 4px 10px; font-size: 15px; font-weight: 700; }
+html.tv2 #tvTop .r { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+html.tv2 #tvTop .rad { display: flex; align-items: center; gap: 8px; color: var(--t-acc); max-width: 260px; } html.tv2 #tvTop .rad span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } html.tv2 #tvTop .rad .i { width: 20px; height: 20px; }
+html.tv2 #tvTop .clk { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
+html.tv2 body.tv-ov #tvTop, html.tv2 body.tv-panel #tvTop { display: none; }
+html.tv2 body.tv-mode .swipe-wrapper.tv-current .news-content { top: 0 !important; max-height: none !important; padding: 80px 40px 50px !important; gap: 6px !important;
+  background: linear-gradient(180deg, rgba(6,12,27,0) 0%, rgba(6,12,27,.32) 26%, rgba(6,12,27,.6) 46%, rgba(6,12,27,.76) 100%) !important; }
+html.tv2 body.tv-mode .swipe-wrapper.tv-current .news-content h3 { color: #fff !important; font-family: var(--t-ui) !important; font-weight: 800 !important; font-size: calc(33px * var(--title-scale, 1)) !important; line-height: 1.14 !important; letter-spacing: -.02em; text-shadow: 0 1px 8px rgba(0,0,0,.6) !important; -webkit-line-clamp: 3 !important; padding: 0 0 4px !important; max-width: 24em; }
+html.tv2 .tv-vscroll-viewport { height: 46vh; max-height: 46vh; padding: 0; }
+html.tv2 .tv-vscroll-track { gap: 18px; padding-top: 12vh; }
+html.tv2 .tv-vscroll-sentence, html.tv2 .tv-vscroll-sentence:nth-child(even) { background: none; border: 0; border-radius: 0; padding: 0; font-family: var(--t-ui); font-size: calc(30px * var(--ticker-scale, 1)) !important; line-height: 1.4 !important; letter-spacing: 0 !important; word-spacing: 0 !important; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.9); max-width: 30em; }
+html.tv2 .tv-vscroll-sentence:nth-child(even) { color: var(--t-gold); }
+html.tv2 .tv-ticker-wrap { background: rgba(6,12,27,.88); border: 0; border-radius: 0; margin: 0 -40px; width: calc(100% + 80px); border-top: 3px solid var(--t-pri); }
+html.tv2 .tv-ticker-track { font-family: var(--t-ui); font-size: calc(31px * var(--ticker-scale, 1)) !important; letter-spacing: 0 !important; word-spacing: 0 !important; text-shadow: none; }
+html.tv2 .tv-ticker-sent.even { color: var(--t-gold); } html.tv2 .tv-ticker-track .tv-sep { color: var(--t-pri); }
+html.tv2 .tv-waiting-box { background: none; border: 0; padding: 6px 0 18px; font: 500 20px/1.3 var(--t-ui); color: #cfdaee; text-shadow: none; } html.tv2 .tv-waiting-dot { background: var(--t-pri); box-shadow: none; }
+html.tv2 #newsGrid .status-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 24px; color: var(--t-text); text-align: center; padding: 60px; }
+
+/* ---------- Alt ipuçları ve bildirim ---------- */
+html.tv2 #tvBar { padding: 9px 40px; font: 500 15px/1.3 var(--t-ui); letter-spacing: 0; color: #d6e0f2; background: rgba(6,12,27,.9); border: 0; }
+html.tv2 #tvBar b { display: inline-block; min-width: 26px; padding: 1px 7px; margin-right: 6px; border-radius: 5px; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; text-align: center; }
+html.tv2 body.tv-mode #toastNotification { top: auto !important; bottom: 62px !important; left: 50% !important; right: auto !important; width: auto !important; max-width: 76vw; padding: 12px 24px !important; border-radius: 10px !important; background: var(--t-text) !important; color: var(--t-bg) !important; font: 700 19px/1.3 var(--t-ui) !important; box-shadow: none !important; transform: translate(-50%, 20px) !important; opacity: 0; visibility: hidden; transition: opacity .2s; z-index: 7000; }
+html.tv2 body.tv-mode #toastNotification.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) !important; } html.tv2 body.tv-mode #toastNotification > span:first-child { display: none; }
+
+/* ---------- Menü ---------- */
+html.tv2 #tvMenu { position: fixed; inset: 0; z-index: 3500; display: none; background: var(--t-bg); font-family: var(--t-ui); color: var(--t-text); }
+html.tv2 .tm-rail { width: 262px; flex: 0 0 auto; background: #071024; padding: 26px 14px 48px 26px; display: flex; flex-direction: column; gap: 3px; box-sizing: border-box; }
+html.tv2 .tm-brand { display: flex; align-items: center; gap: 12px; font-size: 23px; font-weight: 800; letter-spacing: -.025em; margin: 0 0 14px 8px; } html.tv2 .tm-brand img { width: 36px; height: 36px; border-radius: 50%; }
+html.tv2 #tvMenu button { font-family: inherit; border: 0; cursor: pointer; text-align: left; color: var(--t-text); background: none; }
+html.tv2 .tm-r { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px !important; border-radius: 10px !important; font-size: 20px; font-weight: 600; color: var(--t-mute) !important; }
+html.tv2 .tm-r.on { color: #fff !important; background: var(--t-surf) !important; } html.tv2 .tm-r.live::after { content: ''; margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--t-pri); }
+html.tv2 .tm-pane { flex: 1 1 auto; min-width: 0; padding: 34px 40px 70px; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; scroll-padding: 90px 0 110px; } html.tv2 .tm-pane::-webkit-scrollbar { display: none; }
+html.tv2 .tm-pane h2 { font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; margin: 0 0 6px; color: #fff; } html.tv2 .tm-pane h3 { font-size: 19px; font-weight: 700; color: var(--t-mute); margin: 24px 0 10px; }
+html.tv2 .tm-pane .lead { font-size: 18px; line-height: 1.45; color: var(--t-mute); margin: 0 0 18px; max-width: 34em; }
+html.tv2 .tm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } html.tv2 .tm-grid.two { grid-template-columns: repeat(2, 1fr); }
+html.tv2 #tvMenu .tm-b { min-height: 58px; padding: 9px 16px; border-radius: 10px; background: var(--t-surf); font-size: 19px; font-weight: 650; line-height: 1.22; display: flex; align-items: center; gap: 12px; min-width: 0; box-sizing: border-box; }
+html.tv2 .tm-b > span { min-width: 0; } html.tv2 .tm-b small { display: block; font-size: 15px; font-weight: 500; color: var(--t-mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } html.tv2 .tm-b .i { width: 22px; height: 22px; }
+html.tv2 #tvMenu .tm-b.on { box-shadow: inset 0 0 0 2px var(--t-pri); } html.tv2 .tm-b .ck { margin-left: auto; color: var(--t-pri); visibility: hidden; } html.tv2 .tm-b.on .ck { visibility: visible; } html.tv2 .tm-b.off { color: var(--t-mute) !important; }
+html.tv2 .tm-list { display: flex; flex-direction: column; gap: 6px; } html.tv2 #tvMenu .tm-list .tm-b { width: 100%; }
+html.tv2 .tm-b .val { margin-left: auto; color: var(--t-acc); font-weight: 600; font-size: 18px; white-space: nowrap; padding-left: 16px; }
+html.tv2 .tm-b.head { font-size: 19px !important; } html.tv2 .tm-b.head .tl { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.tv2 .tm-keys { display: grid; grid-template-columns: 190px 1fr; gap: 12px 18px; font-size: 19px; margin: 0; } html.tv2 .tm-keys dt { font-weight: 750; color: #fff; } html.tv2 .tm-keys dd { margin: 0; color: var(--t-mute); }
+/* Odak: koltuktan bir bakışta seçilen dolu açık kutu */
+html.tv2 body.tv-mode #tvMenu button.tv-focus { background: #fff !important; color: #0a162f !important; outline: 0 !important; box-shadow: none !important; } html.tv2 #tvMenu button.tv-focus :is(small, .val) { color: #3b4d70; } html.tv2 #tvMenu .tm-b.tv-focus .ck { color: #c21f4d; }
+
+/* ---------- Eski pencereler: Ara, kaynak ekleme, hesap ve anahtarlar ---------- */
+html.tv2 body.tv-mode.tv-panel #controlsWrapper { background: var(--t-bg) !important; padding: 28px 8% 70px !important; border: 0 !important; border-radius: 0 !important; font-family: var(--t-ui); }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper :is(.controls-toggle, #tabBtn_filter, #fetchBtn, .ws-fav-chips:empty) { display: none !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper .sticky-tabs { background: none !important; border: 0 !important; gap: 12px !important; margin-bottom: 20px !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper .c-tab { font-size: 21px !important; padding: 12px 18px !important; border-radius: 10px !important; background: var(--t-surf) !important; color: var(--t-text) !important; border: 0 !important; } html.tv2 body.tv-mode.tv-panel #controlsWrapper .c-tab.active { box-shadow: inset 0 0 0 2px var(--t-pri) !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper :is(input:not([type=checkbox]), button:not(.c-tab)) { font-size: 19px !important; padding: 13px 18px !important; border-radius: 10px !important; } html.tv2 body.tv-mode.tv-panel #controlsWrapper .search-box input { padding-left: 52px !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper :is(label, p, div) { font-size: 18px; } html.tv2 body.tv-mode .tv-rss-item { font-size: 19px !important; padding: 13px 16px !important; }
+html.tv2 body.tv-mode #settingsModal .modal-content { width: 100vw !important; max-width: none !important; height: 100vh !important; max-height: none !important; border-radius: 0 !important; border: 0 !important; background: var(--t-bg) !important; padding: 20px 8% 60px !important; font-family: var(--t-ui); box-shadow: none !important; }
+html.tv2 body.tv-mode #settingsModal :is(.modal-header, .modal-body) { background: none !important; border: 0 !important; } html.tv2 body.tv-mode #settingsModal .modal-header h3 { font-size: 32px !important; font-weight: 800; }
+html.tv2 body.tv-mode #settingsModal :is(.set-tabs, #tvSettingsDetail, #tvRadioSettingsDetail, .btn-close) { display: none !important; }
+html.tv2 body.tv-mode #settingsModal details.setting-item { background: var(--t-surf) !important; border: 0 !important; box-shadow: none !important; } html.tv2 body.tv-mode #settingsModal details.setting-item > summary { font-size: 21px !important; padding: 15px 18px !important; }
+html.tv2 body.tv-mode #settingsModal details.setting-item > summary.tv-focus { background: #fff !important; color: #0a162f !important; outline: 0 !important; border-left-color: #fff !important; box-shadow: none !important; transform: none !important; }
+html.tv2 body.tv-mode #settingsModal details.setting-item > summary::before { content: '' !important; }
+html.tv2 body.tv-mode #settingsModal :is(.setting-detail, .tap-label, label, select, input, button, .tap-select) { font-size: 18px !important; } html.tv2 body.tv-mode #settingsModal :is(select, input:not([type=checkbox]), button, textarea) { padding: 11px 15px !important; } html.tv2 body.tv-mode #settingsModal p { font-size: 16px !important; line-height: 1.45 !important; }
+html.tv2 body.tv-mode .tv-focus, html.tv2 body.tv-mode :focus-visible { outline: 3px solid #fff !important; box-shadow: none !important; }
+html.tv2 body.tv-mode #newsModal .modal-source-name { font-family: var(--t-ui); }
+html.tv2 body.tv-mode #readerView .p-container p { font-family: 'Literata', Georgia, serif; } html.tv2 body.tv-mode #readerView .reader-title { font-family: var(--t-ui); font-weight: 800; letter-spacing: -.022em; }
+html.tv2 #tvTop [hidden] { display: none !important; }
+html.tv2 .tm-pane h2 + .tm-grid { margin-top: 18px; }
+html.tv2 .tm-b .tl { display: block; }
+html.tv2 body.tv-panel #tvBar, html.tv2 body.tv-ov #tvBar { background: #071024; }
+html.tv2 body.tv-mode .modal { padding: 0 !important; }
+html.tv2 body.tv-mode :is(#controlsWrapper, #settingsModal) { --primary: #e0305f; --accent: #7dbbff; --text-main: #f2f6fd; --text-muted: #a9b9d6; --surface: #14233f; --surface-light: #21345a; }
+html.tv2 body.tv-mode #settingsModal details.setting-item > summary { justify-content: flex-start !important; text-align: left !important; } html.tv2 body.tv-mode #settingsModal details.setting-item > summary::after { margin-left: auto; }
+html.tv2 body.tv-mode.tv-panel #pane_add :is(div, p, span, a, label, summary) { font-size: 18px !important; line-height: 1.4; } html.tv2 body.tv-mode.tv-panel #pane_add div[style*="border"] { border: 0 !important; background: var(--t-surf) !important; border-radius: 12px !important; padding: 16px 18px !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper :is(#pane_add, #pane_search) button { background: var(--t-pri) !important; color: #fff !important; border: 0 !important; }
+html.tv2 body.tv-mode.tv-panel #controlsWrapper :is(button, .c-tab, .tv-rss-item).tv-focus { background: #fff !important; color: #0a162f !important; outline: 0 !important; }

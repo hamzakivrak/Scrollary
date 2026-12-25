@@ -8,6 +8,10 @@
     const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
     const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
     window.setUiStyle = function (v) {
+        if (window.IS_TV) {     // TV'nin kendi stil anahtarı var; telefon temasına dokunmaz
+            if ((v === 'klasik') !== root.classList.contains('tv2')) return;
+            set('tvStyle', v === 'klasik' ? 'klasik' : 'yeni'); location.reload(); return;
+        }
         if ((v === 'klasik') !== root.classList.contains('ui2')) return;   // zaten bu görünümde
         if (v === 'klasik') {   // eski tema ve yerleşimi geri ver
             set('uiStyle', 'klasik'); set('uiTheme', currentTheme); set('uiLayout', currentLayout);
@@ -18,7 +22,7 @@
         }
         location.reload();
     };
-    const styleBtns = () => document.querySelectorAll('#uiStyleBtns .vm-btn').forEach(b => b.classList.toggle('active', (b.dataset.mode === 'yeni') === root.classList.contains('ui2')));
+    const styleBtns = () => document.querySelectorAll('#uiStyleBtns .vm-btn').forEach(b => b.classList.toggle('active', (b.dataset.mode === 'yeni') === root.classList.contains(window.IS_TV ? 'tv2' : 'ui2')));
     styleBtns();
     if (window.IS_TV) { root.classList.remove('ui2'); return; }
     if (!root.classList.contains('ui2')) return;
