@@ -33,6 +33,13 @@
         return p;
     };
 
+    // Görünen site penceresi: kullanıcı çerez onayını / girişini kendisi yapar, sonra sayfa okuma moduna aktarılır (yeni APK gerekir)
+    window.nativeOpenSiteAvailable = () => typeof N.openSite === 'function';
+    let siteRes = null;
+    window.__nvSite = { ev: (url, html) => { const r = siteRes; siteRes = null; if (r) r({ url, html }); } };
+    window.nativeOpenSite = url => new Promise(res => { if (siteRes) siteRes({ url: '', html: '' }); siteRes = res; try { N.openSite(url); } catch (e) { siteRes = null; res({ url: '', html: '' }); } });
+    window.nativeForgetShared = host => { [...SHARED.keys()].forEach(k => { try { if (new URL(k).hostname.endsWith(host)) SHARED.delete(k); } catch (e) {} }); };
+
     // Aynı adres için tek açılış (okuma modu, özet ve ön yükleme paylaşır)
     const SHARED = new Map();
     window.nativeFetchPageShared = function (url, ms) {

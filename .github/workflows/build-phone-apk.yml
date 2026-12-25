@@ -488,6 +488,88 @@ jobs:
               js("window.__nvPage&&window.__nvPage.ev(" + JSONObject.quote(id) + "," + JSONObject.quote(url) + "," + JSONObject.quote(html) + "," + JSONObject.quote(err) + ")");
           }
 
+          // ---- Görünen site penceresi: çerez onayını / girişi kullanıcı kendisi yapar; çerezler görünmeyen tarayıcıyla ortaktır ----
+          private boolean siteOpen = false;
+          private void siteDone(final String url, final String html) {
+              CookieManager.getInstance().flush();
+              js("window.__nvSite&&window.__nvSite.ev(" + JSONObject.quote(url) + "," + JSONObject.quote(html) + ")");
+          }
+
+          @SuppressLint("SetJavaScriptEnabled")
+          private void showSite(final String url) {
+              if (siteOpen) return;
+              if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) { siteDone("", ""); return; }
+              siteOpen = true;
+              final WebView w = new WebView(this);   // köprü EKLENMEZ: site uygulamaya erişemez
+              WebSettings ws = w.getSettings();
+              ws.setJavaScriptEnabled(true);
+              ws.setDomStorageEnabled(true);
+              ws.setAllowFileAccess(false);
+              ws.setAllowContentAccess(false);
+              ws.setUserAgentString(ws.getUserAgentString().replace("; wv)", ")").replaceAll("Version/\\d+\\.\\d+ ", ""));
+              CookieManager.getInstance().setAcceptCookie(true);
+              CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+
+              final float dp = getResources().getDisplayMetrics().density;
+              final android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+              root.setOrientation(android.widget.LinearLayout.VERTICAL);
+              root.setBackgroundColor(Color.parseColor("#0a162f"));
+              root.setFitsSystemWindows(true);
+              final android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+              bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+              bar.setPadding((int) (16 * dp), (int) (6 * dp), (int) (8 * dp), (int) (6 * dp));
+              final android.widget.TextView title = new android.widget.TextView(this);
+              title.setTextColor(Color.WHITE);
+              title.setTextSize(15);
+              title.setSingleLine(true);
+              title.setText(Uri.parse(url).getHost());
+              final android.widget.Button done = new android.widget.Button(this);
+              done.setAllCaps(false);
+              done.setText("Okuma moduna aktar");
+              bar.addView(title, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+              bar.addView(done, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+              root.addView(bar, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+              root.addView(w, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+              w.setWebChromeClient(new WebChromeClient());
+              w.setWebViewClient(new WebViewClient() {
+                  @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                      String u = r.getUrl().toString();
+                      return !(u.startsWith("http://") || u.startsWith("https://"));
+                  }
+                  @Override public void onPageStarted(WebView v, String u, Bitmap f) {
+                      String h = Uri.parse(u).getHost();
+                      title.setText(h == null ? "" : h);   // giriş yaparken hangi sitede olunduğu hep görünsün
+                  }
+              });
+
+              final Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+              d.setContentView(root);
+              final String[] out = new String[] { "", "" };
+              d.setOnKeyListener((x, code, ev) -> {
+                  if (code != KeyEvent.KEYCODE_BACK) return false;
+                  if (ev.getAction() == KeyEvent.ACTION_UP) { if (w.canGoBack()) w.goBack(); else d.dismiss(); }
+                  return true;
+              });
+              d.setOnDismissListener(x -> { siteOpen = false; destroyPopup(w); siteDone(out[0], out[1]); });
+              done.setOnClickListener(v -> {
+                  done.setEnabled(false);
+                  final String cur = w.getUrl() == null ? "" : w.getUrl();
+                  w.evaluateJavascript("document.documentElement.outerHTML", new ValueCallback<String>() {
+                      public void onReceiveValue(String val) {
+                          String html = "";
+                          try { html = (String) new org.json.JSONTokener(val).nextValue(); } catch (Exception e) { }
+                          if (html != null && html.length() > 1500000) html = html.substring(0, 1500000);
+                          out[0] = cur; out[1] = html == null ? "" : html;
+                          if (d.isShowing()) d.dismiss();
+                      }
+                  });
+              });
+              d.show();
+              if (d.getWindow() != null) d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+              w.loadUrl(url);
+          }
+
           public class NativeVoice {
                   @JavascriptInterface public void openAuth(final String url) {
                       runOnUiThread(new Runnable() { public void run() {
@@ -505,6 +587,9 @@ jobs:
                   }
               @JavascriptInterface public void fetchPage(final String id, final String url, final int timeoutMs) {
                   runOnUiThread(new Runnable() { public void run() { startFetch(id, url, timeoutMs); } });
+              }
+              @JavascriptInterface public void openSite(final String url) {
+                  runOnUiThread(new Runnable() { public void run() { showSite(url); } });
               }
               @JavascriptInterface public void cancelFetch(final String id) {
                   runOnUiThread(new Runnable() { public void run() { fetchDone(id, "", "", "iptal"); } });

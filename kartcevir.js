@@ -5,7 +5,7 @@
 // Kart akışına dokunmaz: ui.js yalnızca runTapAction içinden cardFlipToggle çağırır. TV modunda etkin değildir (tv.js dokunuşları zaten 'reader' yapar).
 (function () {
     'use strict';
-    const SUM_KEY = 'cardSumV1';
+    const SUM_KEY = 'cardSumV2';   // V1'de metin alınamadığında RSS'ten çıkan zayıf özetler de kalıcı saklanıyordu
     let sumCache = new Map();
     try { (JSON.parse(localStorage.getItem(SUM_KEY)) || []).forEach(([k, v]) => sumCache.set(k, v)); } catch (e) {}
     function saveSum() { try { localStorage.setItem(SUM_KEY, JSON.stringify(Array.from(sumCache.entries()).slice(-80))); } catch (e) {} }
@@ -105,6 +105,12 @@
             if (items.length === 1) sum.appendChild(el('p', 'cb-p', items[0]));
             else { const ul = el('ul', 'cb-list'); items.forEach(i => ul.appendChild(el('li', null, i))); sum.appendChild(ul); }
             if (note) sum.appendChild(el('div', 'cb-note', note));
+            const wi = /alınamadı/.test(note || '') && window.siteWallInfo ? window.siteWallInfo(art) : null;
+            if (wi && wi.type) {                       // neden alınamadığını söyle, çözümü tek dokunuşa indir
+                sum.lastChild.textContent = wi.type === 'onay' ? 'Tam metin alınamadı: ' + wi.host + ' önce çerez onayı istiyor.' : wi.type === 'abone' ? 'Haberin tamamı abonelere özel; özet açık bölüme dayanır.' : 'Site metni vermedi; özet kısa açıklamaya dayanır.';
+                const b = el('button', 'cb-site', wi.type === 'onay' ? 'Siteyi aç ve onayla' : wi.type === 'abone' ? 'Giriş yap' : 'Siteyi aç'); b.type = 'button';
+                b.onclick = e => { e.stopPropagation(); window.openSiteForArticle(art); }; sum.appendChild(b);
+            }
             try { if (window.gramDecorate) window.gramDecorate(sum, art); } catch (e) {}   // dil öğrenme: 🔊 🌐 🎓
         }
 
@@ -126,7 +132,7 @@
                     const out = await groqChat([{ role: 'system', content: LM ? learnSumPrompt(LC) : String(SUM_PROMPT) }, { role: 'user', content: 'Başlık: ' + art.title + '\n\nMetin:\n' + text }], { temperature: 0.3, maxTokens: 450 });
                     const items = out.split('\n').map(l => l.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim()).filter(l => l.length > 8).slice(0, 5);
                     if (!items.length) throw new Error('boş yanıt');
-                    sumCache.set(ckey, items); saveSum();
+                    if (!noFull) { sumCache.set(ckey, items); saveSum(); }
                     renderSum(aiLabel, items, noFull ? 'Not: haber metni alınamadı, RSS özetine dayanır.' : '');
                     return;
                 } catch (e) {
@@ -173,7 +179,9 @@
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doAsk(); } });
         inp.addEventListener('focus', () => { getText(); });   // soru yazarken metin hazırlansın
 
-        back._start = startSummary;
+        const again = () => { st.textP = null; st.hasFull = false; st.sumStarted = false; };
+        back._start = async () => { if (st.sumStarted && st.textP && !st.hasFull && !st.running) again(); if (st.sumStarted) return; st.running = true; try { await startSummary(); } finally { st.running = false; } };   // metin alınamadıysa kart yeniden çevrilince bir daha dener
+        window.addEventListener('scrollary-site', e => { if (!wrapper.isConnected || !st.textP || st.hasFull) return; let h = ''; try { h = window.siteWallInfo(art).host; } catch (x) {} if (h !== e.detail.host) return; again(); if (wrapper.classList.contains('flipped')) back._start(); });
         wrapper.appendChild(back);
         return back;
     }

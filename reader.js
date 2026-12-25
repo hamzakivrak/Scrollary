@@ -447,8 +447,22 @@ function isBlockedHtml(html) { return !html || html.length < 800 || (html.length
 const WALL_TEXT_RE = /(automatisierten? Zugriff|Zugriff.{0,40}(blockiert|verweigert)|unbefugten|Data[- ]?Mining|text and data mining|automated (access|means)|scrapers?, ?(crawlers|spiders)|crawlers?, ?spiders?|bot[- ]?traffic|unusual traffic|are you a robot|erişim engellendi|otomatik (erişim|araç)|veri madenciliği|kazıyıcı)/i;
 // Tek başına yeterli kesin engel cümleleri (Cloudflare / WAF / Imperva güvenlik sayfaları)
 const WALL_STRONG_RE = /(security service to protect itself|triggered the security solution|you have been blocked|sorry, you have been blocked|performance (&|and) security by|cloudflare ray id|ray id:\s*[0-9a-f]{8,}|checking (if the site connection is secure|your browser before)|verify(ing)? you are human|enable javascript and cookies to continue|why have i been blocked|incapsula incident|request unsuccessful)/i;
+// Çerez onayı ekranı ("reklamla oku / reklamsız abone ol"): haber metni DEĞİLDİR, haber sayılıp önbelleğe girmesin
+const CONSENT_RE = /(mit werbung (weiter)?lesen|weiter mit werbung|werbefrei(e|er|es)? (lesen|nutzen|abo|zugang)|zustimmen und weiter|akzeptieren und weiter|pur[- ]?abo|contentpass|mit tracking (und|&) werbung|alle akzeptieren|accept all cookies|accept (and|&) continue|before you continue|manage (your )?(privacy|cookie) (settings|preferences)|accepter et (continuer|fermer)|continuer sans accepter|aceptar y continuar|tüm çerezleri kabul)/gi;
+const PAY_RE = /(isAccessibleForFree["']?\s*:\s*["']?false)/i;
+const siteHost = u => { try { return new URL(u).hostname.replace(/^(www|m|amp)\./, ''); } catch (e) { return ''; } };
+const SITE_WALL = new Map();   // site -> 'onay' | 'robot'
+const PAY_SEEN = new Set();    // sitenin kendisinin "abonelere özel" diye işaretlediği haberler
+function consentHits(t) { return new Set((t.match(CONSENT_RE) || []).map(x => x.toLowerCase())).size; }
+function isConsentPage(html, finalUrl) {
+    if (finalUrl && /(\/zustimmung|^https?:\/\/(consent|zustimmung|cmp|myprivacy)\.|\/consent(\/|\?|$))/i.test(finalUrl)) return true;
+    if (!html || /<article\b|"articleBody"|property=["']og:type["'][^>]*article/i.test(html)) return false;
+    const t = html.replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    return t.length < 12000 && consentHits(t) >= 2;
+}
 function looksLikeWallText(paras) {
     const t = (paras || []).join(' ');
+    if (t.length < 5000 && consentHits(t) >= 2) return true;
     if (t.length >= 6000) return false;
     return WALL_STRONG_RE.test(t) || (t.match(new RegExp(WALL_TEXT_RE.source, 'gi')) || []).length >= 2;
 }
@@ -641,13 +655,18 @@ function translateGoogUrl(u) {
 async function fetchViaRoute(route, url, timeout = 11000) {
     if (route.native) {                                   // APK: görünmeyen gerçek tarayıcı penceresi
         const r = await window.nativeFetchPageShared(url, 18000);
-        if (isBlockedHtml(r.html)) throw new Error('engel');
-        return r.html;
+        return checkPage(r.html, url, r.url);
     }
     const res = await fetchWithTimeout(route.url(url), timeout, route.headers ? { headers: route.headers } : {});
     if (!res.ok) throw new Error('http ' + res.status);
     const html = route.json ? ((await res.json()).contents || '') : await res.text();
-    if (isBlockedHtml(html)) throw new Error('engel');
+    return checkPage(html, url, '');
+}
+function checkPage(html, url, finalUrl) {
+    const h = siteHost(url);
+    if (isBlockedHtml(html)) { if (!SITE_WALL.has(h)) SITE_WALL.set(h, 'robot'); throw new Error('engel'); }
+    if (isConsentPage(html, finalUrl)) { SITE_WALL.set(h, 'onay'); throw new Error('site çerez onayı istiyor'); }
+    if (PAY_RE.test(html)) PAY_SEEN.add(url);
     return html;
 }
 
@@ -694,11 +713,16 @@ window.prefetchArticle = function (art) {
 // Sayfa yolu hızlıysa Jina hiç devreye girmez; yavaşsa/bloklandıysa 1.2 sn sonra yedek olarak başlar
 async function extractArticle(url, hint, fresh) {
     // Kısa haberler (KAP/ajans bildirimi: 2-3 cümle) normal eşiğin altında kalır; hiçbir yol uzun metin bulamazsa en iyi kısa sonuç kullanılır
-    let shortBest = null;
+    let shortBest = null, shortReady = null;
+    const shortP = new Promise(res => { shortReady = res; });
+    const related = paras => { const hs = hintWords(hint), txt = paras.join(' ').toLocaleLowerCase('tr'); let hit = 0; hs.forEach(w => { if (txt.includes(w)) hit++; }); return !hs.size || hit >= Math.min(2, hs.size); };
     const accept = (paras, via) => {
         if (looksLikeWallText(paras)) throw new Error('site otomatik erişimi engelliyor (robot uyarı sayfası)');
         const len = paras.join(' ').length;
-        if (paras.length >= 1 && len >= 150 && (!shortBest || len > shortBest.paras.join(' ').length)) shortBest = { paras, via };
+        if (paras.length >= 1 && len >= 110 && (!shortBest || len > shortBest.paras.join(' ').length)) {
+            shortBest = { paras, via };
+            if (related(paras)) setTimeout(shortReady, 2500);   // haberle ilgili kısa metin bulundu: daha uzunu 2,5 sn içinde gelmezse bunu göster
+        }
         if (paras.length < 2 || len < 350) throw new Error('kısa (' + len + ' karakter, ' + paras.length + ' paragraf)');
         return { paras, via };
     };
@@ -740,13 +764,12 @@ async function extractArticle(url, hint, fresh) {
         if (!ps.join('').trim()) ps = (d.body.textContent || '').split(/\n+/);
         return accept(finalizeParas(ps, hint), 'msn');
     }) } : null;
-    try { const r = await memRace('ext:' + memSite(url), [...(msnTask ? [msnTask] : []), page, jina, ...extra]); finished = true; return r; }
-    catch (e) {
-        if (shortBest) {
-            const hs = hintWords(hint), txt = shortBest.paras.join(' ').toLocaleLowerCase('tr');
-            let hit = 0; hs.forEach(w => { if (txt.includes(w)) hit++; });
-            if (!hs.size || hit >= Math.min(2, hs.size)) return { paras: shortBest.paras, via: shortBest.via + ' • kısa haber' };
-        }
+    const asShort = () => ({ paras: shortBest.paras, via: shortBest.via + ' • kısa haber' });
+    try {
+        const all = memRace('ext:' + memSite(url), [...(msnTask ? [msnTask] : []), page, jina, ...extra]);
+        const r = await Promise.race([all, shortP.then(asShort)]); all.catch(() => {}); finished = true; return r;
+    } catch (e) {
+        if (shortBest && related(shortBest.paras)) return asShort();
         finished = true;
         throw e;
     }
@@ -789,6 +812,12 @@ function renderReaderText(paras, art, via) {
     const mins = Math.max(1, Math.round(paras.join(' ').split(/\s+/).length / 200));
     box.dataset.rlen = String(paras.join(' ').length);
     box.insertAdjacentHTML('afterbegin', `<div class="reader-meta">${window.uiNoEmoji ? '' : '⏱️ ~'}${mins} dk okuma${via ? ' • ' + escapeHtml(via) : ''}</div>`);
+    const cr = READER_CACHE.get(art.link);
+    if (cr && cr.pay && !window.IS_TV) {
+        const n = document.createElement('div'); n.className = 'reader-pay';
+        n.innerHTML = `<p><strong>Haberin devamı ${escapeHtml(art.source)} abonelerine özel.</strong> Yukarıda sitenin herkese açtığı bölüm var.</p><div class="fail-actions"></div>`;
+        box.appendChild(n); wallButtons(n.querySelector('.fail-actions'), art, 'Aboneliğim var, giriş yap');
+    }
     if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
     if (window.nlReaderHook) window.nlReaderHook(paras, art);   // ana dilde okuma modu
 }
@@ -801,23 +830,34 @@ window.readerSyncFromCache = function () {
         if (!art || !box) return;
         const hit = READER_CACHE.get(art.link);
         if (!hit || !hit.paras || !hit.paras.length) return;
-        const failed = !!box.querySelector('.reader-fail');
+        const failed = !!box.querySelector('.reader-fail') || (!box.dataset.rlen && !box.querySelector('.p-container'));   // hata ekranı ya da hâlâ 'analiz ediliyor'
         const len = hit.paras.join(' ').length, shown = parseInt(box.dataset.rlen || '0', 10);
         // okuma sekmesi boşsa ya da Orijinal sayfadan çıkan metin gösterilenden belirgin biçimde uzunsa (veya gösterilen uyarı metniyse) güncelle
         if (failed || (hit.via === 'orijinal sayfa' && box.dataset.rlen && len > shown * 1.4)) renderReaderText(hit.paras, art, hit.via);
     } catch (e) {}
 };
 
+function wallButtons(host, art, openLabel) {
+    const b = (label, fn, alt) => { const e = document.createElement('button'); e.type = 'button'; e.textContent = label; if (alt) e.className = 'alt'; e.onclick = fn; host.appendChild(e); };
+    b(openLabel, () => window.openSiteForArticle(art));
+    if (window.wsSearch) b('Başka kaynakta bul', () => window.findElsewhere(art), true);
+}
+const FAIL_TXT = {
+    onay: h => ['Bu site önce çerez onayı istiyor', h + ' haberlerini, siteye bir kez onay verdikten sonra gösteriyor. Siteyi açıp seçimini yap, sonra geri dön; bundan sonraki haberleri de okuma modunda açılır.', 'Siteyi aç ve onayla'],
+    abone: h => ['Bu haber abonelere özel', h + ' bu haberi yalnızca abonelerine açıyor. Aboneliğin varsa bir kez giriş yapman yeterli.', 'Giriş yap'],
+    robot: h => ['Site otomatik okumaya izin vermedi', h + ' sayfayı uygulamaya vermedi. Siteyi açıp haberi gördükten sonra geri dönersen metin okuma moduna aktarılır.', 'Siteyi aç'],
+    '': () => ['Metin alınamadı', 'Site yanıt vermedi ya da bağlantı çok yavaş.', 'Siteyi aç']
+};
 function renderFailUI(art, url) {
     const box = $id('fullTextContainer');
+    const info = window.siteWallInfo(art), txt = FAIL_TXT[info.type](info.host || art.source);
+    const inApp = window.nativeOpenSiteAvailable && window.nativeOpenSiteAvailable();
     box.innerHTML = `
         <div class="reader-fail">
-            <h3>🛡️ Metin otomatik alınamadı</h3>
-            <p>Site güvenlik duvarı engelledi ya da bağlantı çok yavaş.</p>
-            <div class="fail-actions">
-                <button id="rfRetry" type="button">🔄 Tekrar dene</button>
-                <a href="${escapeHtml(url)}" target="_blank" rel="noopener">🌐 Orijinal siteyi aç</a>
-            </div>
+            <h3>${escapeHtml(txt[0])}</h3>
+            <p>${escapeHtml(txt[1])}</p>
+            ${info.type && nativeOk() && !inApp ? '<p>Bunun uygulama içinde çalışması için telefon uygulamasının yeni sürümü gerekiyor: <a href="https://github.com/hamzakivrak/Scrollary/releases/tag/phone-latest" target="_blank" rel="noopener">yeni APK’yı indir</a>.</p>' : ''}
+            <div class="fail-actions" id="rfActs"><button id="rfRetry" type="button" class="alt">Tekrar dene</button></div>
             <details>
                 <summary>Gerçek haber linkini yapıştır</summary>
                 <div class="fail-paste">
@@ -830,7 +870,8 @@ function renderFailUI(art, url) {
         <div class="reader-fallback-desc"><strong>Özet:</strong><br>${escapeHtml(art.description)}</div>`;
     if (typeof resetArticleChat === 'function') resetArticleChat('Bu haberin sadece özeti mevcut:\n' + art.description, art.description);
     const token = readerToken;
-    $id('rfRetry').onclick = () => loadReaderText(art, token, undefined, true);
+    wallButtons($id('rfActs'), art, txt[2]); $id('rfActs').appendChild($id('rfRetry'));
+    $id('rfRetry').onclick = () => { SITE_WALL.delete(info.host); loadReaderText(art, token, undefined, true); };
     const input = $id('manualPastedUrl');
     const go = () => { const v = input.value.trim(); if (/^https?:\/\//.test(v)) loadReaderText(art, token, v); };
     input.addEventListener('input', go);
@@ -845,26 +886,85 @@ function refreshRealLinks(art) {
     ['modalLinkExt', 'stickyOpenLink', 'aiResultLink'].forEach(id => { const a = $id(id); if (a) a.href = real; });
 }
 
-// Ekranı değiştirmeden haber metnini (paragraf listesi) getirir; kart arkasındaki özet / soru-cevap kullanır. Bulamazsa null.
-const _paraJobs = new Map();
-window.fetchArticleParas = function (art) {
-    if (!art || !art.link) return Promise.resolve(null);
-    const c = READER_CACHE.get(art.link);
-    if (c && c.paras && looksLikeWallText(c.paras)) { READER_CACHE.delete(art.link); persistReaderCache(); }
-    else if (c && c.paras) return Promise.resolve(c.paras);
-    if (_paraJobs.has(art.link)) return _paraJobs.get(art.link);
-    const job = (async () => {
-        if (art.content) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return fp; }
-        let url = art.link;
-        if (workerBase()) {
-            try { const w = await workerRead(url, art); if (w) { workerRemember(url, w); READER_CACHE.set(art.link, { paras: w.paras, via: 'hızlı sunucu' }); persistReaderCache(); return w.paras; } } catch (e) {}
-        }
-        if (/news\.google\.com/.test(url)) { const real = await resolveGoogleNewsUrl(url, art); if (!real) return null; url = real; }
-        try { const res = await extractArticle(url, art, false); READER_CACHE.set(art.link, res); persistReaderCache(); return res.paras; }
-        catch (e) { return null; }
-    })().finally(() => { setTimeout(() => _paraJobs.delete(art.link), 3000); });
-    _paraJobs.set(art.link, job);
+// ---------- Tek kaynak: okuma modu, kart özeti ve temiz metin görünümü AYNI işi bekler ----------
+// Biri metne ulaşırsa (orijinal sekmesi dahil) diğerleri de anında alır.
+const _artJobs = new Map(), _artWait = new Map();
+const parasLen = p => (p || []).join(' ').length;
+function publishArticle(art, res, force) {
+    if (!res || !res.paras || !res.paras.length || looksLikeWallText(res.paras)) return false;
+    const old = READER_CACHE.get(art.link);
+    if (!force && old && !looksLikeWallText(old.paras) && parasLen(res.paras) <= parasLen(old.paras) * 1.4) return false;
+    const pay = PAY_SEEN.has(art.link) || PAY_SEEN.has(realLinkOf(art));
+    if (pay && parasLen(res.paras) < 2500) res.pay = true; else delete res.pay;
+    READER_CACHE.delete(art.link); READER_CACHE.set(art.link, res); persistReaderCache();
+    (_artWait.get(art.link) || []).forEach(f => f(res)); _artWait.delete(art.link);
+    return true;
+}
+const nativeOk = () => !!(window.nativePageAvailable && window.nativePageAvailable());
+// Kullanıcının uygulama içinde açıp onayladığı / giriş yaptığı siteler: önce kendi oturumuyla açılır
+function ownSites() { try { return JSON.parse(localStorage.getItem('siteOwn') || '{}'); } catch (e) { return {}; } }
+
+async function realUrlOf(url, art) {
+    if (!/news\.google\.com/.test(url)) return url;
+    const tasks = [{ delay: 0, run: async () => { const u = await resolveGoogleNewsUrl(url, art); if (!u) throw new Error('çözülemedi'); return u; } }];
+    if (nativeOk()) tasks.push({ delay: 0, run: async () => {      // APK: yönlendirmeyi görünmeyen gerçek tarayıcı çözer
+        const r = await window.nativeFetchPageShared(url, 20000);
+        const host = siteHost(r.url);
+        if (!host || /(^|\.)google\.com(\.tr)?$/.test(host)) { rtrace('uygulama tarayıcısı: yönlendirme tamamlanmadı (' + (host || 'adres yok') + ')'); throw new Error('yönlendirme'); }
+        rtrace('uygulama tarayıcısı: ' + host);
+        const gid = gnId(url); if (gid) gnRemember(gid, r.url);
+        try { checkPage(r.html, r.url, r.url); HTML_SHARED.set(r.url, { t: Date.now(), p: Promise.resolve(r.html) }); } catch (e) {}
+        return r.url;
+    } });
+    try { return await raceStaggered(tasks); } catch (e) { return null; }
+}
+
+function obtainArticle(art, fresh) {
+    if (!fresh) {
+        const c = READER_CACHE.get(art.link);
+        if (c && c.paras && !looksLikeWallText(c.paras)) return Promise.resolve(c);
+        if (_artJobs.has(art.link)) return _artJobs.get(art.link);
+    }
+    const work = (async () => {
+        const url0 = art.link;
+        const viaWorker = async () => {                              // hızlı sunucu: çöz + indir + ayıkla tek istekte
+            const w = await workerRead(url0, art); if (!w) throw new Error('worker');
+            workerRemember(url0, w); return { paras: w.paras, via: 'hızlı sunucu' };
+        };
+        const viaPage = async () => {
+            const url = await realUrlOf(url0, art); if (!url) throw new Error('adres çözülemedi');
+            if (originalState.art === art) refreshRealLinks(art);
+            if (nativeOk() && ownSites()[siteHost(url)]) {
+                try {
+                    const pg = await window.nativeFetchPageShared(url, 18000), html = checkPage(pg.html, url, pg.url), ps = extractFromHtml(html, art);
+                    if (parasLen(ps) >= 150 && !looksLikeWallText(ps)) return { paras: ps, via: 'kendi oturumun' };
+                } catch (e) { rtrace('kendi oturumun: ' + ((e && e.message) || e)); }
+            }
+            try { return await extractArticle(url, art, fresh); }
+            catch (e) { if (SITE_WALL.get(siteHost(url)) === 'onay') throw e; rtrace('ilk deneme başarısız, otomatik yeniden deneniyor'); return extractArticle(url, art, true); }
+        };
+        const own = nativeOk() && ownSites()[siteHost(realLinkOf(art))];
+        const tasks = [{ delay: workerBase() && !own ? 900 : 0, run: viaPage }];
+        if (workerBase() && !own) tasks.push({ delay: 0, run: viaWorker });
+        SITE_WALL.delete(siteHost(realLinkOf(art)));
+        const got = raceStaggered(tasks).then(res => { publishArticle(art, res, fresh); if (originalState.art === art) window.readerSyncFromCache(); return READER_CACHE.get(art.link) || res; }, () => READER_CACHE.get(art.link) || null);
+        // Site onay istiyorsa kullanıcıyı bekletme: 4 sn daha tanı, olmazsa ne yapacağını göster (geç gelen metin yine de ekrana düşer)
+        let iv = 0, t0 = 0;
+        const wall = new Promise(res => { iv = setInterval(() => { if (SITE_WALL.get(siteHost(realLinkOf(art))) === 'onay') { t0 = t0 || Date.now(); if (Date.now() - t0 > 4000) res(null); } }, 300); });
+        try { return await Promise.race([got, wall]); } finally { clearInterval(iv); }
+    })();
+    const seen = new Promise(res => { const l = _artWait.get(art.link) || []; l.push(res); _artWait.set(art.link, l); });
+    const job = Promise.race([work, seen]).finally(() => { setTimeout(() => { if (_artJobs.get(art.link) === job) _artJobs.delete(art.link); }, 1500); });
+    _artJobs.set(art.link, job);
     return job;
+}
+
+// Ekranı değiştirmeden haber metnini (paragraf listesi) getirir; kart arkasındaki özet / soru-cevap kullanır. Bulamazsa null.
+window.fetchArticleParas = async function (art) {
+    if (!art || !art.link) return null;
+    if (art.content && !READER_CACHE.has(art.link)) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return fp; }
+    const r = await obtainArticle(art, false);
+    return r && r.paras ? r.paras : null;
 };
 
 async function loadReaderText(art, token, urlOverride, fresh) {
@@ -872,65 +972,68 @@ async function loadReaderText(art, token, urlOverride, fresh) {
     const box = $id('fullTextContainer');
 
     let cached = READER_CACHE.get(art.link);
-    if (cached && looksLikeWallText(cached.paras)) { READER_CACHE.delete(art.link); persistReaderCache(); cached = null; }   // eski sürümde kaydedilmiş robot uyarı sayfasını at
-    if (cached && !urlOverride) return renderReaderText(cached.paras, art, cached.via);
+    if (cached && looksLikeWallText(cached.paras)) { READER_CACHE.delete(art.link); persistReaderCache(); cached = null; }   // eski sürümde kaydedilmiş uyarı/onay ekranını at
+    if (cached && !urlOverride && !fresh) return renderReaderText(cached.paras, art, cached.via);
     if (art.content && !urlOverride) { const fp = finalizeParas(art.content.split('\n\n'), art); if (fp.length >= 2) return renderReaderText(fp, art, 'yayıncı feed'); }
 
-    box.innerHTML = skeletonHtml(t.extracting);
+    box.innerHTML = skeletonHtml(t.extracting); delete box.dataset.rlen;
     READER_TRACE.length = 0;
-    let url = urlOverride || art.link;
-    rtrace((workerBase() ? 'worker açık' : (workerDown() ? 'worker ulaşılamıyor (10 dk devre dışı)' : 'worker yok')) + ' | açılıyor: ' + url.replace(/^https?:\/\//, '').slice(0, 60));
-    // APK: Google Haberler linkini görünmeyen gerçek tarayıcıda aç (yönlendirmeyi tarayıcı çözer) — worker ile paralel başlar
-    const natP = (window.nativePageAvailable && window.nativePageAvailable() && /news\.google\.com/.test(url) && !urlOverride)
-        ? window.nativeFetchPageShared(url, 20000).catch(e => { rtrace('uygulama tarayıcısı: ' + ((e && e.message) || e)); return null; }) : null;
-    if (workerBase() && !urlOverride) {                       // hızlı yol: çöz + indir + ayıkla tek istekte
-        try {
-            const w = await workerRead(url, art);
-            if (token !== readerToken) return;
-            if (w) {
-                workerRemember(url, w); refreshRealLinks(art);
-                const res = { paras: w.paras, via: 'hızlı sunucu' };
-                READER_CACHE.set(art.link, res); persistReaderCache();
-                return renderReaderText(res.paras, art, res.via);
-            }
-        } catch (e) { rtrace('worker hata: ' + ((e && e.message) || e)); if (token !== readerToken) return; }
-    }
-    if (natP) {
-        const r = await natP;
-        if (token !== readerToken) return;
-        let host = ''; try { host = new URL(r && r.url).hostname; } catch (e) {}
-        if (r && host && !/(^|\.)google\.com(\.tr)?$/.test(host) && !isBlockedHtml(r.html)) {
-            rtrace('uygulama tarayıcısı: ' + host);
-            HTML_SHARED.set(r.url, { t: Date.now(), p: Promise.resolve(r.html) });
-            const gid = gnId(url); if (gid) gnRemember(gid, r.url);
-            url = r.url; refreshRealLinks(art);
-        } else if (r) rtrace('uygulama tarayıcısı: yönlendirme tamamlanmadı (' + (host || 'adres yok') + ')');
-    }
-    if (/news\.google\.com/.test(url)) {
-        const real = await resolveGoogleNewsUrl(url, art);
+    rtrace((workerBase() ? 'worker açık' : (workerDown() ? 'worker ulaşılamıyor (10 dk devre dışı)' : 'worker yok')) + ' | açılıyor: ' + (urlOverride || art.link).replace(/^https?:\/\//, '').slice(0, 60));
+    let res = null, url = urlOverride || art.link;
+    if (urlOverride) {
+        const real = await realUrlOf(url, art);
         if (token !== readerToken) return;
         if (!real) return renderFailUI(art, url);
-        url = real; refreshRealLinks(art);
-    }
-    if (urlOverride) { const ext = $id('modalLinkExt'); if (ext) ext.href = url; }
-
-    let res = null;
-    try { res = await extractArticle(url, art, fresh); }
-    catch (e) {
-        if (token !== readerToken) return;
-        // Orijinal sekmesi veya ön yükleme araya girip aynı haberi başarıyla çekmiş olabilir
-        const late = READER_CACHE.get(art.link);
-        if (late) res = late;
-        else {                                       // ilk deneme yolların ısınmasına (worker, uygulama tarayıcısı) takılabilir: bir kez daha dene
-            rtrace('ilk deneme başarısız, otomatik yeniden deneniyor');
-            try { res = await extractArticle(url, art, true); } catch (e2) { res = null; }
-        }
+        url = real; const ext = $id('modalLinkExt'); if (ext) ext.href = url;
+        try { res = await extractArticle(url, art, fresh); } catch (e) { res = null; }
+        if (res) publishArticle(art, res, true);
+    } else {
+        res = await obtainArticle(art, fresh);
+        url = realLinkOf(art);
     }
     if (token !== readerToken) return;               // kullanıcı başka habere geçti
     if (!res) return renderFailUI(art, url);
-    READER_CACHE.set(art.link, res); persistReaderCache();
+    refreshRealLinks(art);
+    if (urlOverride) { const ext = $id('modalLinkExt'); if (ext) ext.href = url; }
     renderReaderText(res.paras, art, res.via);
 }
+
+// ---------- Sitenin kendi duvarı: kullanıcı siteyi uygulama içinde açar, onayı / girişi KENDİSİ yapar ----------
+// Çerezler uygulamada kalır; görünmeyen tarayıcı sonraki haberleri aynı oturumla açar. Abonelik duvarı aşılmaz, yalnızca kullanıcının hakkı olan içerik gelir.
+window.siteWallInfo = function (art) {
+    const url = realLinkOf(art), h = siteHost(url), c = READER_CACHE.get(art.link);
+    const pay = (c && c.pay) || PAY_SEEN.has(url) || PAY_SEEN.has(art.link);
+    return { type: SITE_WALL.get(h) === 'onay' && !c ? 'onay' : pay ? 'abone' : SITE_WALL.get(h) || '', host: h, url };
+};
+window.openSiteForArticle = async function (art) {
+    const url = realLinkOf(art), h = siteHost(url);
+    if (!(window.nativeOpenSite && window.nativeOpenSiteAvailable && window.nativeOpenSiteAvailable())) { window.open(url, '_blank', 'noopener'); return false; }
+    const r = await window.nativeOpenSite(url);
+    const o = ownSites(); o[h] = Date.now(); try { localStorage.setItem('siteOwn', JSON.stringify(o)); } catch (e) {}
+    SITE_WALL.delete(h); READER_CACHE.delete(art.link); _artJobs.delete(art.link);
+    [...HTML_SHARED.keys()].forEach(k => { if (siteHost(k) === h) HTML_SHARED.delete(k); });
+    if (window.nativeForgetShared) window.nativeForgetShared(h);
+    if (r && r.html && siteHost(r.url) === h) {      // kullanıcının ekranında açık olan sayfanın kendisi
+        try {
+            const html = checkPage(r.html, url, r.url), ps = extractFromHtml(html, art), hs = hintWords(art), txt = ps.join(' ').toLocaleLowerCase('tr');
+            let hit = 0; hs.forEach(w => { if (txt.includes(w)) hit++; });
+            if (parasLen(ps) >= 150 && hit >= Math.min(2, hs.size)) { publishArticle(art, { paras: ps, via: 'kendi oturumun' }, true); HTML_SHARED.set(url, { t: Date.now(), p: Promise.resolve(r.html) }); }
+        } catch (e) {}
+    }
+    if (originalState.art === art && $id('newsModal').style.display === 'flex') {
+        const web = !!($id('tabWeb') && $id('tabWeb').classList.contains('active'));
+        originalState.loaded = false; originalState.mounted = false; originalState.cleanForced = false;
+        loadReaderText(art, readerToken, undefined, !READER_CACHE.has(art.link));
+        if (web) { originalState.noAutoClean = true; doLoadOriginalFrame(false); }
+    }
+    window.dispatchEvent(new CustomEvent('scrollary-site', { detail: { host: h, link: art.link } }));
+    return true;
+};
+window.findElsewhere = function (art) {              // aynı olayı yazan, herkese açık başka kaynaklar
+    const w = art.title.replace(/[^\p{L}\p{N}\s'’-]/gu, ' ').split(/\s+/).filter(x => x.length > 2).slice(0, 8).join(' ');
+    if (typeof closeModalSafe === 'function' && $id('newsModal').style.display === 'flex') closeModalSafe('newsModal');
+    setTimeout(() => { if (window.wsSearch) window.wsSearch(w, '7d'); window.scrollTo({ top: 0 }); }, 150);
+};
 
 // ---------- Orijinal site sekmesi ----------
 // Varsayılan "sade önizleme": sayfa proxy'den çekilir, scriptler/reklamlar atılır, tembel görseller açılır.
@@ -979,6 +1082,7 @@ function setBanner(statusHtml, opts = {}) {
         (mode && mode !== 'interactive' ? btn('reloadFrameInteractive()', '⚡', 'Etkileşimli mod') : '') +
         (mode && mode !== 'clean' ? btn('showCleanView()', '📄', 'Temiz metin görünümü') : '') +
         (mode && mode !== 'sade' ? btn('showSadeView()', '🖼️', 'Sade önizleme') : '') +
+        (opts.siteBtn ? `<button type="button" class="banner-link banner-open" onclick="openSiteForArticle(originalState.art)">Siteyi aç</button>` : '') +
         (opts.readerBtn ? btn("setLastMode('reader');switchTab('reader')", '📖', 'Okuma modu') : '') +
         `<a class="banner-link" href="${escapeHtml(realLinkOf(originalState.art))}" target="_blank" rel="noopener" title="Asıl habere git" aria-label="Asıl habere git">↗️</a></span>`;
 }
@@ -1067,6 +1171,10 @@ function prepareFrameHtml(rawHtml, link, interactive) {
     doc.querySelectorAll('img, source').forEach(el => {
         const ds = el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-original');
         if (ds && (!el.getAttribute('src') || /^data:|placeholder|blank|1x1/i.test(el.getAttribute('src')))) el.setAttribute('src', ds);
+        else if (!el.getAttribute('src') || /^data:|placeholder|blank|1x1|loading|lazy/i.test(el.getAttribute('src'))) {   // sitelerin kendine özgü tembel yükleme adları
+            const at = [...el.attributes].find(a => /^data-/.test(a.name) && !/srcset/.test(a.name) && /^(https?:)?\/\/\S+\.(jpe?g|png|webp|avif)(\?\S*)?$/i.test(a.value.trim()));
+            if (at) el.setAttribute('src', at.value.trim());
+        }
         const dss = el.getAttribute('data-srcset') || el.getAttribute('data-lazy-srcset');
         if (dss) el.setAttribute('srcset', dss);
         el.removeAttribute('loading');
@@ -1076,6 +1184,7 @@ function prepareFrameHtml(rawHtml, link, interactive) {
         doc.querySelectorAll('link[rel="preload"][as="style"], link[rel="alternate stylesheet"]').forEach(l => l.setAttribute('rel', 'stylesheet'));
         doc.querySelectorAll('link[rel~="stylesheet"][media]').forEach(l => { if (/print|^$/i.test(l.getAttribute('media'))) l.setAttribute('media', 'all'); });
         doc.querySelectorAll('noscript').forEach(n => { try { const t = new DOMParser().parseFromString('<body>' + n.textContent + '</body>', 'text/html'); t.querySelectorAll('link[rel~="stylesheet"]').forEach(l => (doc.head || doc.documentElement).appendChild(doc.importNode(l, true))); } catch (e) {} });
+        doc.querySelectorAll('noscript').forEach(n => { const im = n.querySelector('img[src]'); if (!im) return; const pv = n.previousElementSibling; if (pv && pv.tagName === 'IMG' && !/^data:|placeholder|blank|1x1/i.test(pv.getAttribute('src') || 'data:')) return; if (pv && pv.tagName === 'IMG') pv.remove(); n.replaceWith(im); });
         doc.querySelectorAll('script, iframe, object, embed, link[rel="preload"], link[rel="modulepreload"]').forEach(n => n.remove());
         doc.querySelectorAll('[class*="advert"], [class*="reklam"], [id*="advert"], [id*="reklam"], [class*="cookie"], [id*="cookie"], [class*="consent"], [id*="consent"]').forEach(n => n.remove());
     } else {
@@ -1175,9 +1284,8 @@ function buildCleanPage(art, paras, trans, title) {
 // Site proxylere izin vermiyorsa: metni başka yoldan alıp temiz bir sayfa olarak göster (+ yapay zeka bağlamı)
 async function showCleanFallback(art, link) {
     try {
-        let hit = READER_CACHE.get(art.link);
-        if (!hit && workerBase()) { try { const w = await workerRead(link, art); if (w) { workerRemember(link, w); hit = { paras: w.paras, via: 'hızlı sunucu' }; READER_CACHE.set(art.link, hit); persistReaderCache(); } } catch (e) {} }
-        if (!hit) { if (/news\.google\.com/.test(link)) link = (await resolveGoogleNewsUrl(link, art)) || link; hit = await extractArticle(link, art); READER_CACHE.set(art.link, hit); persistReaderCache(); }
+        const hit = await obtainArticle(art, false);
+        if (!hit) return false;
         if (originalState.art !== art) return true;
         originalState.mounted = true;
         mountFrame(buildCleanPage(art, hit.paras), false);
@@ -1238,14 +1346,14 @@ async function doLoadOriginalFrame(interactive) {
         // Orijinal sekmesindeki sayfa "gerçek" sayılır: okuma modunda metin yoksa, uyarı sayfasıysa ya da bu sayfadan çıkan metin belirgin biçimde daha uzunsa okuma metni bundan alınır
         if (!(art.content && art.content.length > 500)) {
             try {
-                const paras = extractFromHtml(raw, art);
-                const len = paras.join(' ').length;
-                const old = READER_CACHE.get(art.link);
-                const oldLen = old && old.paras ? old.paras.join(' ').length : 0;
-                if (len >= 350 && !looksLikeWallText(paras) && (!old || looksLikeWallText(old.paras) || len > oldLen * 1.4)) {
-                    READER_CACHE.set(art.link, { paras, via: 'orijinal sayfa' }); persistReaderCache();
-                    if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
-                    if (window.readerSyncFromCache) window.readerSyncFromCache();
+                const paras = extractFromHtml(raw, art), len = parasLen(paras);
+                const hs = hintWords(art), txt = paras.join(' ').toLocaleLowerCase('tr'); let near = 0; hs.forEach(w => { if (txt.includes(w)) near++; });
+                // kısa haberler (110+ karakter) da başlıkla örtüşüyorsa geçerlidir
+                if (len >= 350 || (len >= 110 && near >= Math.min(2, hs.size))) {
+                    if (publishArticle(art, { paras, via: 'orijinal sayfa' })) {
+                        if (typeof resetArticleChat === 'function') resetArticleChat(paras.join('\n'), art.description);
+                        window.readerSyncFromCache();
+                    }
                 }
             } catch (e) {}
         }
@@ -1266,11 +1374,13 @@ async function doLoadOriginalFrame(interactive) {
     } catch (e) {
         clearTimeout(cleanTimer);
         if (st.art !== art) return;
-        if (st.cleanForced) { setBanner('📄 Temiz metin görünümü', { mode: 'clean', readerBtn: true }); return; }
+        if (st.cleanForced && st.mounted) { setBanner('📄 Temiz metin görünümü', { mode: 'clean', readerBtn: true }); return; }
         const ok = link && !/news\.google\.com/.test(link) ? await showCleanFallback(art, link) : false;
         if (ok || st.art !== art) return;
         st.loaded = false;                           // tekrar basınca yeniden denesin
-        setBanner(e && e.message === 'gn' ? '⚠️ Google Haberler adresi çözülemedi' : '⚠️ Site engelli: önizleme ve metin alınamadı', { readerBtn: true });
+        const wt = window.siteWallInfo(art).type;
+        setBanner(e && e.message === 'gn' ? '⚠️ Google Haberler adresi çözülemedi' : wt === 'onay' ? 'Site çerez onayı istiyor' : wt === 'abone' ? 'Bu haber abonelere özel' : '⚠️ Site önizlemeye izin vermedi', { readerBtn: true, siteBtn: !!wt });
+        if (!st.mounted && !window.IS_TV) mountFrame('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.6 system-ui;margin:0;padding:48px 24px;text-align:center;color:#334155;background:#fff"><p>' + escapeHtml(FAIL_TXT[wt](siteHost(realLinkOf(art)))[1]) + '</p></body>', false);
     }
 }
 

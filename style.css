@@ -1166,3 +1166,11 @@ body.tv-mode .card-img-wrapper[data-headline-photo="4"]::after { display: none; 
 .gr-tbl th, .gr-tbl td { border: 1px solid rgba(255,255,255,0.2); padding: 5px 8px; text-align: left; vertical-align: top; white-space: normal; min-width: 64px; }
 .gr-tbl th { background: rgba(255,255,255,0.14); font-weight: 800; white-space: nowrap; }
 .gr-tbl tbody tr:nth-child(even) td { background: rgba(255,255,255,0.05); }
+
+/* Site duvarı: onay / abonelik açıklaması ve düğmeleri */
+.reader-pay { margin-top: 22px; padding: 16px; border-radius: 14px; background: var(--rt-panel, rgba(127,127,127,.14)); } .reader-pay p { margin: 0 0 12px; font-size: .95rem; line-height: 1.5; }
+.fail-actions button.alt { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px var(--rt-line, rgba(127,127,127,.45)); }
+.reader-fail p a { color: var(--rt-accent, var(--accent)); font-weight: 700; }
+.cb-site { margin-top: 10px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--primary); color: #fff; font-weight: 700; cursor: pointer; }
+#newsModal .iframe-banner .banner-open { width: auto !important; padding: 0 14px !important; background: var(--primary) !important; color: #fff !important; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+html.ui2 .fail-actions button { border-radius: 22px; padding: 0 18px; }
