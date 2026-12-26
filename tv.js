@@ -1797,7 +1797,7 @@
             if (typeof showToastGlobal === 'function') {
                 showToastGlobal(
                     modeVal === 'full'
-                        ? '📄 Kart üzerinde Haberin Tüm Metni (2 kez) akacak'
+                        ? '📄 Kart üzerinde Haberin Tüm Metni (2 kez, uzunsa 1 kez) akacak'
                         : '✨ Kart üzerinde 3-5 Cümlelik 5N1K Özeti (2 kez) akacak',
                     1500
                 );
@@ -1852,7 +1852,7 @@
         try {
             localStorage.setItem('tvAutoAdvance', String(val));
             if (typeof showToastGlobal === 'function') {
-                showToastGlobal(val === '1' ? '🔄 Otomatik haber geçişi açıldı (2 tur sonunda geçer)' : '⏸️ Otomatik geçiş kapatıldı', 1400);
+                showToastGlobal(val === '1' ? '🔄 Otomatik haber geçişi açıldı (2 tur, uzun haberde 1 tur sonunda geçer)' : '⏸️ Otomatik geçiş kapatıldı', 1400);
             }
         } catch (e) {}
         if (!overlayRoot()) attachCardLiveTickerAndReader(true);
@@ -1994,7 +1994,7 @@
 
                 <label class="tap-label" for="tvAutoAdvanceSelect">Otomatik Sonraki Habere Geçiş</label>
                 <select id="tvAutoAdvanceSelect" class="tap-select" onchange="window.tvSetAutoAdvance(this.value)">
-                    <option value="1">🔄 Açık (Seçilen metin 2 kez akınca otomatik geçer)</option>
+                    <option value="1">🔄 Açık (Metin 2 kez, uzun haber 1 kez akınca geçer)</option>
                     <option value="0">⏸️ Kapalı (Yalnızca kumanda ile geç)</option>
                 </select>
                 <p style="color: var(--text-muted); font-size: 0.78rem; margin: 4px 0 10px 0;">Seçilen özet veya tam metin 2 tam tur aktıktan sonra kendiliğinden sıradaki habere geçer.</p>
@@ -2726,20 +2726,22 @@
             trackEl.style.animation = '';
 
             badge.className = 'tv-fetch-badge ' + (badgeClass || 'ok');
-            badge.textContent = badgeText;
+            // Bir turu 90 saniyeyi aşan uzun haber bir kez, diğerleri iki kez akar
+            const passes = singlePassSec > 90 ? 1 : 2;
+            badge.textContent = passes === 1 ? badgeText.replace('2 kez akar', 'uzun haber, 1 kez akar') : badgeText;
             setTimeout(() => { if (myToken === tickerToken && badge.parentNode) badge.style.opacity = '0'; }, 3500);
 
             if (autoAdvanceEnabled) {
                 // Asıl ölçü metnin gerçekten iki kez akmasıdır (OK ile hızlandırılınca daha erken biter); süre yalnızca yedektir
                 let laps = 0;
                 trackEl.addEventListener('animationiteration', e => {
-                    if (e.target !== trackEl || ++laps < 2 || myToken !== tickerToken) return;
+                    if (e.target !== trackEl || ++laps < passes || myToken !== tickerToken) return;
                     if (document.hidden || overlayRoot() || aiOpen() || localStorage.getItem('tvAutoAdvance') === '0') return;
                     clearTimeout(autoAdvanceTimer);
                     autoAdvanceDueAt = 0;
                     runAutoAdvance();
                 });
-                const advanceDelayMs = Math.round(singlePassSec * 2 * 1000) + 400;
+                const advanceDelayMs = Math.round(singlePassSec * passes * 1000) + 400;
                 armAutoAdvance(advanceDelayMs, myToken);
             }
         }
