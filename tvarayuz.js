@@ -96,7 +96,7 @@
 
     const pct = l => l.map(v => [String(v), '%' + Math.round(v * 100)]);
     const SET = [
-        ['Kartta akan metin', 'tvCardContentMode', 'ai', [['ai', 'Kısa özet'], ['full', 'Haberin tamamı']], v => tvSetCardContentMode(v)],
+        ['Kartta akan metin', 'tvCardContentMode', 'ai', [['ai', 'Kısa özet, yapay zeka', () => window.TV.hasKey() ? '' : 'Anahtar eklenmemiş'], ['hizli', 'Hızlı özet, yapay zekasız', () => window.TV.hasKey() ? 'Anahtar ve kota kullanmaz' : 'Önerilen: anahtar gerekmez'], ['full', 'Haberin tamamı']], v => tvSetCardContentMode(v)],
         ['Akış yönü', 'tvTickerDir', 'vertical', [['vertical', 'Aşağıdan yukarı'], ['horizontal', 'Sağdan sola bant']], v => tvSetTickerDir(v)],
         ['Akış hızı', 'tvTickerSpeed', '1.0', [['0.6', 'Çok yavaş'], ['0.8', 'Yavaş'], ['1.0', 'Normal'], ['1.3', 'Hızlı'], ['1.6', 'Çok hızlı'], ['2.0', '2 kat'], ['2.5', '2,5 kat'], ['3.2', '3 kat'], ['4.0', '4 kat']], v => tvSetTickerSpeed(v)],
         ['Akan metin boyutu', 'tvTickerScale', '1.0', pct([.4, .5, .6, .7, .8, .9, 1, 1.2, 1.4, 1.6]), v => tvSetTickerScale(v)],
@@ -107,7 +107,7 @@
     const same = (a, b) => a === b || (parseFloat(a) === parseFloat(b) && !isNaN(parseFloat(a)));
     const row = (label, val, fn) => { const b = mk('button', 'tm-b'); b.type = 'button'; b.append(mk('span', '', label)); if (val) b.append(mk('span', 'val', val)); b.onclick = () => fn(b); return b; };
     function openSub(name, build) { lastIn.ayarlar = focusIdx(); sub = { name, build }; draw(); enter(true); }
-    function options(name, list, isOn, pick) { openSub(name, () => { head(name); pane.append(box('tm-grid two', list.map(([v, l]) => card(l, '', () => { pick(v); sub = null; draw(); enter(); }, isOn(v))))); }); }
+    function options(name, list, isOn, pick) { openSub(name, () => { head(name); pane.append(box('tm-grid two', list.map(([v, l, small]) => card(l, small ? small() : '', () => { pick(v); sub = null; draw(); enter(); }, isOn(v))))); }); }
     const KEYS = [['▲ ▼', 'Önceki ya da sonraki haber'], ['OK', 'Haberi aç'], ['OK, iki kez', 'Yapay zeka özeti'], ['OK, basılı tut', 'Akan metni 2 kat hızlandır'], ['►', 'Menü'], ['◄', 'Ayarlar'], ['◄◄ ya da ►►', 'Radyo istasyonunu değiştir'], ['▲ ▲, ilk haberde', 'Haberleri yenile'], ['Geri', 'Açık ekranı kapat']];
     function settingsPane() {
         if (sub) return sub.build();
@@ -175,6 +175,18 @@
         if (dir === 'up' && focusIdx() <= 0) pane.scrollTop = 0;
     };
     window.tvMenuBack = function () { if (!sub || menu.style.display === 'none') return false; sub = null; draw(); enter(); return true; };
+
+    // Yapay zeka anahtarı yoksa hızlı özeti bir kez önerir; 25 saniye içinde seçim yapılmazsa kapanır, akış sürer
+    function offerQuick(tries) {
+        if (get('tvQuickOffer', null) || get('tvCardContentMode', 'ai') !== 'ai' || window.TV.hasKey()) return;
+        if (document.hidden || window.TV.overlay() || window.TV.aiOpen() || !filteredArticles.length) { if (tries < 20) setTimeout(() => offerQuick(tries + 1), 6000); return; }
+        try { localStorage.setItem('tvQuickOffer', '1'); } catch (e) {}
+        const done = m => { clearTimeout(t); sub = null; window.TV.close(); if (m) setTimeout(() => tvSetCardContentMode(m), 250); };
+        const t = setTimeout(() => { if (sub && sub.name === 'Hızlı özet' && window.TV.overlay() === menu) done(); }, 25000);
+        tvMenuOpen('ayarlar');
+        openSub('Hızlı özet', () => { head('Hızlı özeti açalım mı?', 'Yapay zeka anahtarı eklenmemiş. Hızlı özet, haberin en önemli cümlelerini anahtarsız ve kotasız seçer.'); pane.append(box('tm-grid two', [card('Hızlı özeti aç', 'Önerilen', () => done('hizli')), card('Şimdi değil', 'Sonra Ayarlar, Kartta akan metin', () => done())])); });
+    }
+    setTimeout(() => offerQuick(0), 12000);
 
     window.TV.resetBar(); hint(); window.tvTopUpdate();
     if (!get('tv2Init', null)) { try { localStorage.setItem('tv2Init', '1'); } catch (e) {} setTimeout(() => showToastGlobal('Yeni TV görünümü: menü için sağ oka bas', 6000), 4000); }

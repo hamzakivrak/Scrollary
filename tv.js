@@ -1786,6 +1786,8 @@
     }
 
     // ---------- Ayarlar Menüsüne "📻 Arka Plan Radyo" ve "📺 TV Başlık, Akan Metin & Otomasyon" Enjeksiyonu ----------
+    const isQuickMode = () => localStorage.getItem('tvCardContentMode') === 'hizli';      // yapay zekasız kısa özet
+    const sumCache = () => isQuickMode() ? CARD_QUICK_CACHE : CARD_AI_CACHE;
     function isSummaryScrollMode() {
         const m = localStorage.getItem('tvCardContentMode') || 'ai';
         return m !== 'full';
@@ -1798,7 +1800,7 @@
                 showToastGlobal(
                     modeVal === 'full'
                         ? '📄 Kart üzerinde Haberin Tüm Metni (2 kez, uzunsa 1 kez) akacak'
-                        : '✨ Kart üzerinde 3-5 Cümlelik 5N1K Özeti (2 kez) akacak',
+                        : modeVal === 'hizli' ? 'Hızlı özet açık: yapay zeka ve anahtar kullanılmaz' : '✨ Kart üzerinde 3-5 Cümlelik 5N1K Özeti (2 kez) akacak',
                     1500
                 );
             }
@@ -1875,6 +1877,7 @@
         try {
             ['readerCacheV1', 'readerCacheV3', 'gnResolveV1', 'pubFeeds', 'tvCardAiCacheV1', 'tvSeenReadLinks', 'readArticles'].forEach(k => localStorage.removeItem(k));
             CARD_AI_CACHE.clear();
+            CARD_QUICK_CACHE.clear();
             AI_SUMMARY_CACHE.clear();
             seenReadLinks.clear();
             if (typeof READER_CACHE !== 'undefined') READER_CACHE.clear();
@@ -1887,7 +1890,7 @@
         setupAddSourceEnhancements();
         const modalBody = document.querySelector('#settingsModal .modal-body');
         if (!modalBody || document.getElementById('tvSettingsDetail')) return;
-        const curContentMode = isSummaryScrollMode() ? 'ai' : 'full';
+        const curContentMode = !isSummaryScrollMode() ? 'full' : isQuickMode() ? 'hizli' : 'ai';
         const curDir = localStorage.getItem('tvTickerDir') || 'vertical';
         const curSpeed = localStorage.getItem('tvTickerSpeed') || '1.0';
         const curTitleScale = localStorage.getItem('tvTitleScale') || '1.0';
@@ -1932,6 +1935,7 @@
                 <label class="tap-label" for="tvCardContentModeSelect">Kart Üzerinde Kaydırılacak Metin Türü</label>
                 <select id="tvCardContentModeSelect" class="tap-select" onchange="window.tvSetCardContentMode(this.value)">
                     <option value="ai">✨ 3-5 Cümlelik 5N1K Özeti Aksın (2 Kez Akıp Sonrakine Geçer)</option>
+                    <option value="hizli">⚡ Hızlı Özet: Yapay Zekasız, Anahtar Gerekmez${hasAIKey() ? '' : ' (Önerilen)'}</option>
                     <option value="full">📄 Haberin Tüm Metni Aksın (2 Kez Akıp Sonrakine Geçer)</option>
                 </select>
                 <p style="color: var(--text-muted); font-size: 0.78rem; margin: 4px 0 10px 0;">Hangisini seçerseniz seçin metin çekilene kadar başlığın altında bilgi ibaresi belirir, çekildiği anda başlığı tekrar etmeden 2 kez kaydırılır ve otomatik olarak sonraki habere geçilir.</p>
@@ -2440,11 +2444,21 @@
     }
 
     // ---------- KART ÜZERİ 3-5 CÜMLELİK 5N1K KRİTİK ÖZETLEYİCİ (BAŞLIK TEKRARSIZ + SIRALI API ANAHTARI) ----------
-    const CARD_AI_CACHE = new Map();
+    const CARD_AI_CACHE = new Map(), CARD_QUICK_CACHE = new Map();
     const inflightCardAi = new Map();
 
     async function getCardMiniAISummaryData(art) {
         if (!art || !art.link) return null;
+        if (isQuickMode()) {
+            const hit = CARD_QUICK_CACHE.get(art.link); if (hit) return hit;
+            const f = await fetchArticleParasForPeek(art);
+            const sents = window.localDigest ? localDigest(f.ok ? f.paras : [], art, 4) : [];
+            const use = sents.length ? sents : buildSmartExtractiveSummary(f.paras, art, 4);
+            if (!use.length) return null;
+            const entry = { sents: use, keyInfo: 'Hızlı özet', isAi: false };
+            if (f.ok) { if (CARD_QUICK_CACHE.size > 60) CARD_QUICK_CACHE.delete(CARD_QUICK_CACHE.keys().next().value); CARD_QUICK_CACHE.set(art.link, entry); }
+            return entry;
+        }
 
         if (CARD_AI_CACHE.has(art.link)) {
             const cached = CARD_AI_CACHE.get(art.link);
@@ -2555,7 +2569,7 @@
                 if (nextArt && !nextArt.image && !CARD_PHOTO_CACHE.has(link)) {
                     findHeadlineRelatedPhoto(nextArt).catch(() => {});
                 }
-                if (summaryMode && CARD_AI_CACHE.has(link)) continue;
+                if (summaryMode && sumCache().has(link)) continue;
                 if (!summaryMode && typeof READER_CACHE !== 'undefined' && READER_CACHE.has(link)) continue;
 
                 if (nextArt) {
@@ -2652,7 +2666,7 @@
         badge.textContent = summaryMode ? '✨ Haber özeti çekiliyor...' : '⏳ Haber metni çekiliyor...';
         cardEl.appendChild(badge);
 
-        if (summaryMode && CARD_AI_CACHE.has(art.link)) {
+        if (summaryMode && !isQuickMode() && CARD_AI_CACHE.has(art.link)) {
             const c = CARD_AI_CACHE.get(art.link);
             if (c && !c.isAi && c.sents.length < 3 && typeof READER_CACHE !== 'undefined' && READER_CACHE.has(art.link)) {
                 CARD_AI_CACHE.delete(art.link);
@@ -2746,12 +2760,12 @@
             }
         }
 
-        const cachedAi = summaryMode && CARD_AI_CACHE.get(art.link);
+        const cachedAi = summaryMode && sumCache().get(art.link);
         if (cachedAi && cachedAi.sents && cachedAi.sents.length) {
             mountAndStartScrolling(
                 cachedAi.sents,
                 'ai',
-                `✨ ${cachedAi.keyInfo} (${cachedAi.sents.length} cümle • 2 kez akar)`
+                `${isQuickMode() ? '' : '✨ '}${cachedAi.keyInfo} (${cachedAi.sents.length} cümle • 2 kez akar)`
             );
             prefetchUpcomingCardInBackground(myToken);
             return;
@@ -2792,7 +2806,7 @@
                         mountAndStartScrolling(
                             aiData.sents,
                             'ai',
-                            `✨ ${aiData.keyInfo} (${aiData.sents.length} cümle • 2 kez akar)`
+                            `${isQuickMode() ? '' : '✨ '}${aiData.keyInfo} (${aiData.sents.length} cümle • 2 kez akar)`
                         );
                         prefetchUpcomingCardInBackground(myToken);
                         return;
@@ -3883,6 +3897,7 @@
     }
     // tvarayuz.js (yeni TV görünümü) bu işlevleri kullanır; haber akışı, radyo ve kumanda mantığı burada kalır
     window.TV = {
+        hasKey: hasAIKey,
         stations: RADIO_STATIONS, station: getCurrentRadioStation, radioPlaying: isRadioPlaying, playRadio: startOrSwitchRadio,
         BAR, resetBar: () => { barKind = ''; sync(); }, setFocus, curFocus, move, sync, scheduleSync, visible,
         stopTicker: stopCardTicker, guard: ensureHistoryGuard, close: () => closeTopmostOverlay(false), overlay: overlayRoot, aiOpen, openPanel,
