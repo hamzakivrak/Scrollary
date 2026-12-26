@@ -2035,10 +2035,34 @@
         return fastTitleKey(h ? h.textContent : '');
     }
 
+    // Sıradaki habere yer aç: yeni gelen grubun tamamı okunmuş olup listeden silinebilir, o zaman bir sonraki gruba bakılır.
+    // Hiç okunmamış haber kalmadıysa okundu listesi sıfırlanır, gizlenenler geri gelir; ekranda kalan bir iki haber sonsuza dek dönüp durmaz.
+    function refillCards() {
+        const after = () => { const n = cards(); return n.length - 1 - curIndex(); };
+        const pull = () => {
+            for (let k = 0; k < 40 && after() < 1; k++) {
+                const was = displayedCount;
+                loadMore();
+                if (displayedCount === was) break;
+                lastDedupCount = -1;
+                deduplicateDomCardsLight();
+            }
+        };
+        try {
+            pull();
+            if (after() < 1 && cards().length < filteredArticles.length) {
+                seenReadLinks.clear();
+                displayedCount = 0;
+                pull();
+            }
+        } catch (e) { console.warn('[TV liste yenileme]', e); }
+    }
+
     function advanceToNextCard() {
         if (document.hidden || overlayRoot() || aiOpen()) return;
+        if (!cards().length) return;
+        if (curIndex() >= cards().length - 1) refillCards();
         const l = cards();
-        if (!l.length) return;
         const start = curIndex();
         const curEl = l[start];
         const curL = curEl ? (curEl.dataset.link || '') : '';
@@ -2065,7 +2089,7 @@
 
     function runAutoAdvance() {
         const tok = tickerToken;
-        advanceToNextCard();
+        try { advanceToNextCard(); } catch (e) { console.warn('[TV otomatik geçiş]', e); }
         // Kart/ticker değişmediyse (geçiş sessizce başarısız) 1.5 sn sonra akışı yeniden başlat
         setTimeout(() => {
             if (tickerToken !== tok) return;
@@ -2085,15 +2109,16 @@
         }, delayMs);
     }
 
-    // Bekçi: zamanlayıcı herhangi bir sebeple geçişi yapamadan kaybolursa haber takılı kalmasın
+    // Bekçi: zamanlayıcı herhangi bir sebeple kaybolur ya da hiç kurulmazsa haber takılı kalmasın
+    let idleSince = 0;
     setInterval(() => {
-        if (!autoAdvanceDueAt) return;
-        if (document.hidden || overlayRoot() || aiOpen()) return;
-        if (localStorage.getItem('tvAutoAdvance') === '0') { autoAdvanceDueAt = 0; return; }
-        if (Date.now() > autoAdvanceDueAt + 6000) {
-            autoAdvanceDueAt = 0;
-            runAutoAdvance();
-        }
+        if (document.hidden || overlayRoot() || aiOpen() || localStorage.getItem('tvAutoAdvance') === '0' || !cards().length) { idleSince = 0; return; }
+        const now = Date.now();
+        if (autoAdvanceDueAt) {
+            idleSince = 0;
+            if (now > autoAdvanceDueAt + 4000) { autoAdvanceDueAt = 0; runAutoAdvance(); }
+        } else if (!idleSince) idleSince = now;
+        else if (now - idleSince > 9000) { idleSince = 0; runAutoAdvance(); }
     }, 3000);
 
     function stopCardTicker() {
@@ -2705,6 +2730,15 @@
             setTimeout(() => { if (myToken === tickerToken && badge.parentNode) badge.style.opacity = '0'; }, 3500);
 
             if (autoAdvanceEnabled) {
+                // Asıl ölçü metnin gerçekten iki kez akmasıdır (OK ile hızlandırılınca daha erken biter); süre yalnızca yedektir
+                let laps = 0;
+                trackEl.addEventListener('animationiteration', e => {
+                    if (e.target !== trackEl || ++laps < 2 || myToken !== tickerToken) return;
+                    if (document.hidden || overlayRoot() || aiOpen() || localStorage.getItem('tvAutoAdvance') === '0') return;
+                    clearTimeout(autoAdvanceTimer);
+                    autoAdvanceDueAt = 0;
+                    runAutoAdvance();
+                });
                 const advanceDelayMs = Math.round(singlePassSec * 2 * 1000) + 400;
                 armAutoAdvance(advanceDelayMs, myToken);
             }
@@ -2765,6 +2799,11 @@
                     badge.className = 'tv-fetch-badge warn';
                     badge.textContent = '⚠️ Özet alınamadı';
                     prefetchUpcomingCardInBackground(myToken);
+                    if (autoAdvanceEnabled) armAutoAdvance(8000, myToken);
+                }).catch(() => {
+                    if (myToken !== tickerToken) return;
+                    waitingBox.innerHTML = `<span>⚠️ Bu haberin özeti alınamadı</span>`;
+                    if (autoAdvanceEnabled) armAutoAdvance(8000, myToken);
                 });
             } else {
                 fetchArticleParasForPeek(art).then(res => {
@@ -2789,12 +2828,14 @@
                     badge.className = 'tv-fetch-badge warn';
                     badge.textContent = '⚠️ Metin çekilemedi';
                     prefetchUpcomingCardInBackground(myToken);
+                    if (autoAdvanceEnabled) armAutoAdvance(8000, myToken);
                 }).catch(() => {
                     if (myToken !== tickerToken) return;
                     waitingBox.innerHTML = `<span>⚠️ Haber metni kaynağından çekilemedi</span>`;
                     badge.className = 'tv-fetch-badge warn';
                     badge.textContent = '⚠️ Metin çekilemedi';
                     prefetchUpcomingCardInBackground(myToken);
+                    if (autoAdvanceEnabled) armAutoAdvance(8000, myToken);
                 });
             }
         }, 450);
