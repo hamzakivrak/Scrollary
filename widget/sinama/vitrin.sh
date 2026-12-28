@@ -4,7 +4,7 @@ mkdir -p goruntu; exec > >(tee goruntu/adimlar.txt) 2>&1
 P=com.scrollary.app.deneme; O=goruntu; mkdir -p $O
 adb install -r -g "$1"
 adb shell cmd locale set-app-locales $P --user 0 --locales tr-TR
-adb shell settings put system time_12_24 24
+adb shell settings put system time_12_24 24; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell setprop persist.sys.timezone Europe/Istanbul; adb shell cmd alarm set-timezone Europe/Istanbul || true
 adb shell appwidget grantbind --package $P --user 0
 ac() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 >/dev/null; sleep ${3:-3}; }
