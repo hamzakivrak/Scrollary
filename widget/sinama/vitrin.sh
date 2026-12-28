@@ -20,7 +20,7 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
-ac 330 167 30; cek 01_kompakt
+ac 330 167 40; cek 01_kompakt
 sleep 6; cek 02_kompakt_sonraki
 dok bicim; cek 03_kompakt_bicim
 dok ulke; cek 04_kompakt_ulkeler
@@ -44,7 +44,7 @@ ac 328 260 4; cek 20_orta
 ac 165 330 4; cek 21_dar
 ac 250 110 4; cek 22_en_kucuk
 ac 392 560 4; cek 23_cok_buyuk
-dok l 0 25; cek 24_haber_scrollaryde
+dok l 0 25; adb shell uiautomator dump /sdcard/u.xml >/dev/null; cek 24_haber_scrollaryde
 adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; cek 30_ayar
 adb shell input swipe 500 1900 500 700 300; sleep 2; cek 31_ayar_alt
 dok "＋ Fiyat" 0 5; adb shell input text AVAX; sleep 3; cek 32_fiyat_ara

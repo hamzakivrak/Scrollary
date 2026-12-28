@@ -104,7 +104,7 @@ final class Cizim {
                 r.addView(R.id.ust, sekme());
                 kalan -= 39;
                 if (l.isEmpty()) r.addView(R.id.dolgu, bos());
-                else if (kalan >= 165 && l.size() >= 5) {   // öne çıkan haberler kendiliğinden değişir, altında kaydırılan liste durur
+                else if (kalan >= 165 && l.size() >= 2) {   // öne çıkan haberler kendiliğinden değişir, altında kaydırılan liste durur
                     r.addView(R.id.ust, manset(l.subList(0, ust(l)), R.layout.p_manset, false));
                     listeKur(r);
                     liste = true;
@@ -211,8 +211,8 @@ final class Cizim {
         return r;
     }
     /** Büyük düzende ilk haberler üstte sırayla değişir, kalanlar listede durur: aynı haber iki yerde görünmez. */
-    private static int ust(List<Haber> l) { return l.size() >= 9 ? 6 : l.size() >= 5 ? 3 : l.size(); }
-    static List<Haber> kalan(List<Haber> l) { return l.size() >= 5 ? l.subList(ust(l), l.size()) : l; }
+    private static int ust(List<Haber> l) { return l.size() >= 9 ? 6 : l.size() >= 6 ? 3 : 1; }
+    static List<Haber> kalan(List<Haber> l) { return l.size() >= 2 ? l.subList(ust(l), l.size()) : l; }
     private RemoteViews manset(List<Haber> l, int duzen, boolean ozet) {
         RemoteViews r = p(duzen);
         r.removeAllViews(R.id.cevir);

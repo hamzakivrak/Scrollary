@@ -66,31 +66,46 @@ final class Veri {
     static Set<String> kapali(Context c) { return new HashSet<>(Ayar.liste(c, "kapali", "")); }
 
     /** Seçili ülkenin bütün kaynaklarını çeker; ulaşılamayan kaynağın eski haberleri kalır. */
-    static boolean haberCek(final Context c, final String ulke, long sureMs) {
+    static boolean haberCek(Context c, String ulke, long sureMs) { return haberCek(c, ulke, sureMs, null); }
+    /** sureMs dolunca eldekilerle liste kurulur; yavaş kaynaklar beklemeye devam eder, gelince listeye eklenir ve "sonra" çağrılır. */
+    static boolean haberCek(final Context c, final String ulke, long sureMs, final Runnable sonra) {
         final long simdi = System.currentTimeMillis();
         Set<String> kapali = kapali(c);
-        List<Future<List<Haber>>> is = new ArrayList<>();
+        final List<Future<List<Haber>>> is = new ArrayList<>();
         final List<String> ad = new ArrayList<>();
         for (final Kaynak k : kaynaklar(c, ulke)) {
             if (kapali.contains(k.ad)) continue;
             ad.add(k.ad);
-            is.add(HAVUZ.submit(new Callable<List<Haber>>() { public List<Haber> call() throws Exception { return Akis.oku(Net.text(k.url, 2500000, 6000), k.ad, k.url, simdi); } }));
+            is.add(HAVUZ.submit(new Callable<List<Haber>>() { public List<Haber> call() throws Exception { return Akis.oku(Net.text(k.url, 1500000, 9000), k.ad, k.url, simdi); } }));
         }
+        final List<Integer> gec = new ArrayList<>();
+        boolean oldu = isle(c, ulke, is, ad, simdi, simdi + sureMs, gec);
+        if (!gec.isEmpty() && sonra != null) {
+            List<Future<List<Haber>>> is2 = new ArrayList<>();
+            List<String> ad2 = new ArrayList<>();
+            for (int i : gec) { is2.add(is.get(i)); ad2.add(ad.get(i)); }
+            if (isle(c, ulke, is2, ad2, simdi, simdi + sureMs + 14000, new ArrayList<Integer>())) { oldu = true; sonra.run(); }
+        }
+        return oldu;
+    }
+    private static synchronized boolean isle(Context c, String ulke, List<Future<List<Haber>>> is, List<String> ad, long simdi, long son, List<Integer> gec) {
+        Set<String> kapali = kapali(c);
         JSONObject kayit = Ayar.json(c, "ilk_" + ulke + ".json"), yeniKayit = new JSONObject();
         List<Haber> hepsi = new ArrayList<>();
         Set<String> gelen = new HashSet<>(), var = new HashSet<>();
         StringBuilder durum = new StringBuilder();
         for (int i = 0; i < is.size(); i++) {
             try {
-                List<Haber> l = is.get(i).get(Math.max(1, simdi + sureMs - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
+                List<Haber> l = is.get(i).get(Math.max(1, son - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
                 durum.append(ad.get(i)).append(' ').append(l.size()).append("; ");
                 if (l.isEmpty()) continue;
                 degerlendir(l, ad.get(i), kayit, simdi);
                 gelen.add(ad.get(i));
                 for (Haber h : l) if (var.add(temiz(h.adres))) hepsi.add(h);
-            } catch (Exception e) { is.get(i).cancel(true); Throwable s = e.getCause() == null ? e : e.getCause(); durum.append(ad.get(i)).append(" YOK ").append(s.getClass().getSimpleName()).append(' ').append(String.valueOf(s.getMessage()).replaceAll("[|<>\"]", " ")).append("; "); }
+            } catch (java.util.concurrent.TimeoutException e) { gec.add(i); durum.append(ad.get(i)).append(" GEÇ; ");
+            } catch (Exception e) { Throwable s = e.getCause() == null ? e : e.getCause(); durum.append(ad.get(i)).append(" YOK ").append(s.getClass().getSimpleName()).append(' ').append(String.valueOf(s.getMessage()).replaceAll("[|<>\"]", " ")).append("; "); }
         }
-        Ayar.koy(c, "durum_" + ulke, durum.toString());
+        Ayar.koy(c, "durum_" + ulke, (gec.isEmpty() ? Ayar.al(c, "durum_" + ulke, "") + " // " : "") + durum);
         if (gelen.isEmpty()) return false;
         // Akıştan düşen haberler Gündem için 3 gün saklanır
         for (Haber h : haberler(c, ulke)) if (simdi - h.zaman < 72 * 3600000L && !kapali.contains(h.kaynak) && var.add(temiz(h.adres))) hepsi.add(h);

@@ -53,7 +53,7 @@ public class PanelWidget extends AppWidgetProvider {
                 boolean taze = System.currentTimeMillis() - Ayar.an(a, "haber_" + deger) < 10 * BIR_DK;
                 if (!taze) Ayar.an(a, "donuyor", System.currentTimeMillis() + 9000);
                 Cizim.ciz(a, m, id);
-                if (!taze) arkada(a, () -> { Veri.haberCek(a, deger, 7500); Ayar.an(a, "donuyor", 0); Cizim.hepsi(a); Veri.fotoCek(a, deger, Ayar.bicim(a, id)); Cizim.hepsi(a); });
+                if (!taze) arkada(a, () -> { Veri.haberCek(a, deger, 7000, () -> { Cizim.hepsi(a); Veri.fotoCek(a, deger, Ayar.bicim(a, id)); Cizim.hepsi(a); }); Ayar.an(a, "donuyor", 0); Cizim.hepsi(a); Veri.fotoCek(a, deger, Ayar.bicim(a, id)); Cizim.hepsi(a); });
                 break;
             case "hava": case "sehir": {
                 if (ne.equals("hava") && Ayar.pencere(a, id).equals("hava")) { Ayar.kapat(a, id); Cizim.ciz(a, m, id); break; }
@@ -106,7 +106,7 @@ public class PanelWidget extends AppWidgetProvider {
             List<Future<?>> l = new ArrayList<>();
             l.add(Veri.yap((Callable<Object>) () -> { Veri.fiyatCek(a); Cizim.hepsi(a); return null; }));
             if (zorla || simdi - Veri.hava(a, Veri.OTO).optLong("an") > 25 * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.havaCek(a, Veri.OTO); Cizim.hepsi(a); return null; }));
-            for (final String u : ulkeler(a)) if (zorla || simdi - Ayar.an(a, "haber_" + u) > 12 * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.haberCek(a, u, sure - 1000); return null; }));
+            for (final String u : ulkeler(a)) if (zorla || simdi - Ayar.an(a, "haber_" + u) > 12 * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.haberCek(a, u, Math.min(7000, sure - 1000), () -> { Cizim.hepsi(a); for (int id : kimlikler(a)) if (u.equals(Ayar.ulke(a, id))) Veri.fotoCek(a, u, Ayar.bicim(a, id)); Cizim.hepsi(a); }); return null; }));
             for (Future<?> f : l) try { f.get(Math.max(1, simdi + sure - System.currentTimeMillis()), TimeUnit.MILLISECONDS); } catch (Exception e) { android.util.Log.w("PanelWidget", "yenileme", e); }
             Ayar.an(a, "yenilendi", simdi);
             Ayar.an(a, "donuyor", 0);

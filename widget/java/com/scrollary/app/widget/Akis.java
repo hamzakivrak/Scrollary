@@ -20,6 +20,7 @@ final class Akis {
         IMG = Pattern.compile("<img[^>]+src=[\"']([^\"']+)", F), ETIKET = Pattern.compile("<[^>]+>"), ONLUK = Pattern.compile("&#(\\d{1,7});"), ONALTI = Pattern.compile("&#x([0-9a-f]{1,6});", Pattern.CASE_INSENSITIVE);
     private static final Pattern ISO = Pattern.compile("(\\d{4})-(\\d\\d)-(\\d\\d)(?:[T ](\\d\\d):(\\d\\d)(?::(\\d\\d))?(?:\\.\\d+)?\\s*(Z|[+-]\\d\\d:?\\d\\d)?)?"),
         RFC = Pattern.compile("(\\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\\d{2,4})\\s+(\\d\\d?):(\\d\\d)(?::(\\d\\d))?\\s*([+-]\\d{2}:?\\d{2}|[A-Z]{1,4})?");
+    private static final Pattern ADLI = Pattern.compile("&([A-Za-z]{2,7});");
     private static final Map<String, String> AD = new HashMap<>();
     static {
         String[] a = { "quot", "\"", "apos", "'", "lt", "<", "gt", ">", "nbsp", " ", "rsquo", "’", "lsquo", "‘", "rdquo", "”", "ldquo", "“", "ndash", "–", "mdash", "—", "hellip", "…", "uuml", "ü", "Uuml", "Ü", "ouml", "ö", "Ouml", "Ö",
@@ -39,7 +40,7 @@ final class Akis {
             while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(harf(Integer.parseInt(m.group(1), 16))));
             m.appendTail(b);
             s = b.toString();
-            m = Pattern.compile("&([A-Za-z]{2,7});").matcher(s);
+            m = ADLI.matcher(s);
             b = new StringBuffer();
             while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(AD.containsKey(m.group(1)) ? AD.get(m.group(1)) : m.group()));
             m.appendTail(b);
@@ -108,13 +109,14 @@ final class Akis {
             String ham = "";
             Matcher o = OZET.matcher(x);
             if (o.find()) ham = o.group(2);
+            if (ham.length() > 2500) ham = ham.substring(0, 2500);
             String d = duz(ham);
             h.ozet = d.length() > 300 ? d.substring(0, 300) + "…" : d;
             String f = "";
             Matcher md = MEDYA.matcher(x);
             while (md.find()) { String t = md.group(); if (t.contains("audio") || t.contains("video") || t.contains(".mp")) continue; f = md.group(1); break; }
             if (f.isEmpty()) f = bul(RESIM, x, 1);
-            if (f.isEmpty()) f = bul(IMG, coz(x), 1);
+            if (f.isEmpty()) { int k = x.indexOf("<img"); if (k < 0) k = x.indexOf("&lt;img"); if (k >= 0) f = bul(IMG, coz(x.substring(k, Math.min(x.length(), k + 900))), 1); }
             f = coz(f.trim());
             if (f.startsWith("//")) f = "https:" + f; else if (f.startsWith("/")) f = kok + f;
             h.foto = f.startsWith("http") && f.length() < 700 ? f.replaceFirst("^http:", "https:") : "";
