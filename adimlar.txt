@@ -1,0 +1,23 @@
+Performing Streamed Install
+Success
+Failed to set property 'persist.sys.timezone' to 'Europe/Istanbul'.
+See dmesg for error reason.
+dokunuldu l_yazi 483 1170
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu Özet 533 1994
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_cok 936 473
+dokunuldu oku_ev 1035 473
+dokunuldu f 892 702
+dokunuldu pen_ev 1019 486
+dokunuldu m 653 1350
+dokunuldu oku_ev 889 1383
+dokunuldu f 804 1222
+dokunuldu pen_ev 886 1096
+dokunuldu l_yazi 482 1570
