@@ -30,6 +30,9 @@ final class Suzgec {
     private static final Pattern EK = Pattern.compile("\\s[-–|]\\s[^-–|]{2,40}$"), HARF_DISI = Pattern.compile("[^\\p{L}\\p{M}\\p{N}\\s]+"), TR_HARF = Pattern.compile("[ğüşöçıİĞÜŞÖÇ]");
     private static final Pattern LATIN = Pattern.compile("^\\p{IsLatin}+$"), SAYI = Pattern.compile("^\\d{2,}$"), YIL = Pattern.compile("^(19|20)\\d\\d$");
 
+    /** Haber olmayan arama motoru içerikleri: çekiliş sonucu, burç, "deprem mi oldu", kesinti saati, maç hangi kanalda... */
+    private static final Pattern DOLGU = Pattern.compile("deprem mi oldu|nerede deprem oldu|son depremler|şans topu|milli piyango|sayısal loto|süper loto|on numara|çekiliş sonuç|burç yorum|günlük burç|burçlar|astroloji|elektrikler ne zaman|elektrik kesintisi|su kesintisi|namaz vakt|ezan vakti|imsak|iftar saat|nöbetçi eczane|hangi kanalda|saat kaçta|yayın akışı|şifresiz|canlı izle|muhtemel 11|okullar tatil mi|yarım gün mü|tatil mi|bugün ne kadar|kaç tl oldu|bulmaca");
+    static boolean dolgu(String baslik) { return DOLGU.matcher(baslik.toLowerCase(TR)).find(); }
     static String duz(String s) {
         s = TR_HARF.matcher(s).find() ? s.toLowerCase(TR) : s.toLowerCase(Locale.ROOT);
         return HARF_DISI.matcher(EK.matcher(s).replaceFirst("")).replaceAll(" ").trim();

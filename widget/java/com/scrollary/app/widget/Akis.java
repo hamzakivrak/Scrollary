@@ -121,7 +121,9 @@ final class Akis {
             if (f.startsWith("//")) f = "https:" + f; else if (f.startsWith("/")) f = kok + f;
             h.foto = f.startsWith("http") && f.length() < 700 ? f.replaceFirst("^http:", "https:") : "";
             long t = tarih(duz(bul(TARIH, x, 1)));
-            h.zaman = t <= 0 || t > simdi + 3600000 ? simdi : Math.min(t, simdi);
+            h.tarihsiz = t <= 0 || t > simdi + 3600000;   // saati bilinmeyen haber "yeni" sayılmaz, listenin gerisine düşer
+            h.zaman = h.tarihsiz ? simdi - 12 * 3600000L : Math.min(t, simdi);
+            if (Suzgec.dolgu(h.baslik)) continue;
             out.add(h);
         }
         return out;

@@ -247,7 +247,7 @@ final class Cizim {
             r.addView(R.id.cevir, m);
         }
     }
-    static String alt(Haber x) { return (x.kaynakSayisi > 1 ? x.kaynakSayisi + " kaynak · " : "") + x.kaynak + " · " + Bicim.sure(System.currentTimeMillis() - x.zaman); }
+    static String alt(Haber x) { return (x.kaynakSayisi > 1 ? x.kaynakSayisi + " kaynak · " : "") + x.kaynak + (x.tarihsiz ? "" : " · " + Bicim.sure(System.currentTimeMillis() - x.zaman)); }
 
     /** Listedeki satır: başlık, ardından küçük yazıyla kaynak ve süre; satırlar birbirine yakın durur. */
     static RemoteViews satir(Context c, Haber x) {

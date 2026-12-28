@@ -14,7 +14,8 @@ dok() { # dok kaynak-adı [sıra]
   python3 - "$1" "${2:-0}" <<'P' > yer.txt
 import re,sys
 t=open('u.xml',encoding='utf-8').read()
-n=[x for x in re.findall(r'<node[^>]*>',t) if f':id/{sys.argv[1]}"' in x or re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
+d=re.findall(r'<node[^>]*>',t)
+n=[x for x in d if f':id/{sys.argv[1]}"' in x] or [x for x in d if len(sys.argv[1])>3 and re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
 if len(n)>int(sys.argv[2]):
     a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n[int(sys.argv[2])]).groups()))
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
@@ -44,7 +45,8 @@ ac 328 260 4; cek 20_orta
 ac 165 330 4; cek 21_dar
 ac 250 110 4; cek 22_en_kucuk
 ac 392 560 4; cek 23_cok_buyuk
-dok l 0 25; adb shell uiautomator dump /sdcard/u.xml >/dev/null; cek 24_haber_scrollaryde
+dok l_yazi 1 28; cek 24_haber_scrollaryde
+ac 330 167 4; dok m 0 28; cek 25_kompakt_haber
 adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; cek 30_ayar
 adb shell input swipe 500 1900 500 700 300; sleep 2; cek 31_ayar_alt
 dok "＋ Fiyat" 0 5; adb shell input text AVAX; sleep 3; cek 32_fiyat_ara
