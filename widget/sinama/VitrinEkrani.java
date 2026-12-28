@@ -39,6 +39,16 @@ public class VitrinEkrani extends Activity {
         v.setPadding(0, 0, 0, 0);
         k.addView(v, new FrameLayout.LayoutParams(Math.round(w * d), Math.round(h * d), Gravity.CENTER));
         setContentView(k);
+        final float kuc = getIntent().getFloatExtra("kucult", 1);   // yazıları kendince küçülten ana ekran taklidi
+        if (kuc != 1) k.getViewTreeObserver().addOnGlobalLayoutListener(() -> kucult(k, kuc));
+    }
+    private final java.util.WeakHashMap<android.widget.TextView, Float> son = new java.util.WeakHashMap<>();
+    private void kucult(android.view.View v, float o) {
+        if (v instanceof android.widget.TextView) {
+            android.widget.TextView t = (android.widget.TextView) v;
+            Float s = son.get(t);
+            if (s == null || Math.abs(s - t.getTextSize()) > 0.5f) { t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.getTextSize() / o); son.put(t, t.getTextSize()); }
+        } else if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) kucult(((android.view.ViewGroup) v).getChildAt(i), o);
     }
     private void sina() {
         new Thread(() -> {

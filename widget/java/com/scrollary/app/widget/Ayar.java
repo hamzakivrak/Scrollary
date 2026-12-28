@@ -59,6 +59,14 @@ final class Ayar {
     /** Yazı boyutları, sp. Eski Küçük/Normal/Büyük seçimi başlangıç değeri olur. */
     static final int OKU_AZ = 10, OKU_COK = 30, LISTE_AZ = 10, LISTE_COK = 20;
     private static int eskiYazi(Context c) { return Math.max(0, Math.min(2, p(c).getInt("yazi", 1))); }
+    /** Eski sürümde ana ekran yazıyı telefonun yazı ölçeği kadar küçültüyordu; seçilen boyut bir kez, ekranda görünene çevrilir. */
+    static void boyGecis(Context c) {
+        if (p(c).getBoolean("boy_kesin", false)) return;
+        float o = c.getResources().getConfiguration().fontScale;
+        android.content.SharedPreferences.Editor e = p(c).edit().putBoolean("boy_kesin", true);
+        if (o > 1.02f && (p(c).contains("boy_oku") || p(c).contains("boy_liste"))) e.putInt("boy_oku", Math.round(okuBoy(c) / o)).putInt("boy_liste", Math.round(listeBoy(c) / o));
+        e.commit();
+    }
     static int okuBoy(Context c) { return Math.max(OKU_AZ, Math.min(OKU_COK, p(c).getInt("boy_oku", new int[] { 12, 14, 16 }[eskiYazi(c)]))); }
     static int listeBoy(Context c) { return Math.max(LISTE_AZ, Math.min(LISTE_COK, p(c).getInt("boy_liste", new int[] { 12, 14, 15 }[eskiYazi(c)]))); }
     /** Habere dokununca: 0 = tam metin, 1 = özet, 2 = doğrudan Scrollary */

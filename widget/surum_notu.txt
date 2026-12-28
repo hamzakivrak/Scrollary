@@ -1,1 +1,1 @@
-Grafik: mum çizimi, 15 dk-1 ay periyotları, oklarla ya da dokunarak gezilen çubuk. Öne çıkan haberlerde ◀ ▶ okları; başlık boyutu onu da büyütür.
+Haberde fotoğrafın yanındaki boşluk düzeltildi: yazı boyutu artık telefonun yazı ölçeğinden etkilenmiyor.

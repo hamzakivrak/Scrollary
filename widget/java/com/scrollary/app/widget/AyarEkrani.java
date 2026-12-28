@@ -102,11 +102,14 @@ public class AyarEkrani extends Activity {
             public void onStopTrackingTouch(SeekBar x) { ciz(); }
         });
         k.addView(s, new LinearLayout.LayoutParams(-1, dp(44)));
+        Ayar.boyGecis(this);
         final TextView ornek = yazi("Açılan haberin metni bu büyüklükte görünür.", Ayar.okuBoy(this), YAZI, false);
         k.addView(boyut("Haber metni", "boy_oku", Ayar.okuBoy(this), Ayar.OKU_AZ, Ayar.OKU_COK, ornek), ust(dp(8)));
+        ornek.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Ayar.okuBoy(this));
         k.addView(ornek, ust(dp(8)));
         final TextView ornek2 = yazi("Listedeki başlıklar böyle görünür", Ayar.listeBoy(this), YAZI, true);
         k.addView(boyut("Haber başlıkları", "boy_liste", Ayar.listeBoy(this), Ayar.LISTE_AZ, Ayar.LISTE_COK, ornek2), ust(dp(16)));
+        ornek2.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Ayar.listeBoy(this));
         k.addView(ornek2, ust(dp(8)));
 
         k = kart(ic, "Haberler");
@@ -251,7 +254,7 @@ public class AyarEkrani extends Activity {
             Ayar.koy(this, anahtar, y);
             sayi.setText("" + y);
             sayi.setContentDescription(ad + " boyutu " + y + ", değiştirmek için dokun");
-            ornek.setTextSize(y);
+            ornek.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, y);
             ciz();
         };
         TextView e = dugme("−", CIZGI, v -> koy.sec(Integer.parseInt(sayi.getText().toString()) - 1)), a = dugme("+", CIZGI, v -> koy.sec(Integer.parseInt(sayi.getText().toString()) + 1));

@@ -11,9 +11,8 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
+import android.text.style.AbsoluteSizeSpan;
 import android.text.style.StyleSpan;
-import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -32,7 +31,7 @@ final class Gazete {
     private static final class Satir { CharSequence yazi; int ust = 4, alt = 4; boolean foto; }
 
     private final Context c;
-    private final float boy;      // gövde yazısı, sp
+    private final float boy;      // gövde yazısı, dp
     private final int en;         // yazının tam genişliği, dp
     private final List<Satir> satirlar = new ArrayList<>();
     private Bitmap foto;
@@ -65,7 +64,7 @@ final class Gazete {
         SpannableStringBuilder b = new SpannableStringBuilder();
         int[] bas = new int[ys.length];
         for (int i = 0; i < ys.length; i++) {
-            if (i > 0) { int a = b.length(); b.append("\n\n"); b.setSpan(new RelativeSizeSpan(0.5f), a + 1, a + 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }   // paragraf arası: yarım satır
+            if (i > 0) { int a = b.length(); b.append("\n\n"); b.setSpan(new AbsoluteSizeSpan(px(boy)), a, a + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); b.setSpan(new AbsoluteSizeSpan(px(boy * 0.5f)), a + 1, a + 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }   // paragraf arası: yarım satır
             bas[i] = b.length();
             b.append(ys[i]);
         }
@@ -92,19 +91,20 @@ final class Gazete {
     private Satir ekle(CharSequence y, int ust) { Satir s = new Satir(); s.yazi = y; s.ust = ust; satirlar.add(s); return s; }
     private CharSequence yaz(Parca p) {
         SpannableStringBuilder b = new SpannableStringBuilder(p.yazi.trim());
+        b.setSpan(new AbsoluteSizeSpan(px(p.tur == BASLIK ? boy + 1.5f : boy)), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);   // bazı ana ekranlar yazıyı kendince ölçekler; metnin içindeki kesin ölçüye dokunamaz
         if (p.tur == GOVDE) return b;
         b.setSpan(new ForegroundColorSpan(p.tur == SOLUK ? 0xB3FFFFFF : Ayar.renkOf(c, Ayar.renk(c))[1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (p.tur == BASLIK) {
             b.setSpan(new StyleSpan(Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            b.setSpan(new RelativeSizeSpan((boy + 1.5f) / boy), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return b;
     }
+    private int px(float b) { return Math.round(b * yog()); }
     private float yog() { return c.getResources().getDisplayMetrics().density; }
     private TextPaint firca() {
         TextPaint p = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
         p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, boy, c.getResources().getDisplayMetrics()));
+        p.setTextSize(px(boy));
         return p;
     }
     /** l_metin.xml'deki yazıyla aynı ayarlar: satırlar ekranda da aynı yerde bölünür. */
@@ -120,7 +120,6 @@ final class Gazete {
         Satir s = satirlar.get(i);
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_metin);
         r.setTextViewText(R.id.l_yazi, s.yazi);
-        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, boy);
         float d = yog();
         r.setViewPadding(R.id.l, Math.round(8 * d), Math.round(s.ust * d), Math.round(8 * d), Math.round(s.alt * d));
         boolean f = s.foto && foto != null;

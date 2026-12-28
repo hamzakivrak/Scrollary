@@ -13,7 +13,7 @@ import android.provider.AlarmClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
+import android.text.style.AbsoluteSizeSpan;
 import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.View;
@@ -54,6 +54,7 @@ final class Cizim {
     }
     static void ciz(Context c, AppWidgetManager m, int id) {
         try {
+            Ayar.boyGecis(c);
             int[] by = boyut(c, m, id);
             m.updateAppWidget(id, yap(c, id, by[0], by[1]));
             m.notifyAppWidgetViewDataChanged(id, Ayar.pencere(c, id).equals("haber") ? R.id.metin : R.id.liste);
@@ -274,7 +275,7 @@ final class Cizim {
     private void doldur(RemoteViews r, List<Haber> l, int duzen, int en, boolean ozet, int satir, int kalan) {
         r.setInt(R.id.cevir, "setFlipInterval", Ayar.sure(c) * 1000);
         int secili = Ayar.listeBoy(c), n = Math.min(en, l.size());
-        float boy = secili - 14, olcek = c.getResources().getConfiguration().fontScale;
+        float boy = secili - 14;
         boolean elle = System.currentTimeMillis() - Ayar.an(c, "mansetan" + id) < 120000 && n > 1;   // okla gezilirken seçilen haberden başlar ve daha yavaş akar
         int bas = elle ? (int) (Ayar.an(c, "manset" + id) % n) : 0;
         if (elle) r.setInt(R.id.cevir, "setFlipInterval", 20000);
@@ -282,21 +283,21 @@ final class Cizim {
             int i = (bas + s) % n;
             Haber x = l.get(i);
             RemoteViews m = p(duzen);
-            m.setTextViewText(R.id.m_baslik, x.gor());
+            float yb = (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && satir == 2 ? 13 : 14) + boy;
             m.setInt(R.id.m_baslik, "setMaxLines", satir + (duzen == R.layout.m_dar ? 3 : 0));
-            m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && satir == 2 ? 13 : 14) + boy);
             if (duzen == R.layout.m_kucuk && satir == 2 && x.gor().length() * (13 + boy) * 0.55f > 2 * (w - 158)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
                 m.setInt(R.id.m_baslik, "setMaxLines", 3);
-                m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                yb = Math.min(yb, 12.5f);
                 m.setViewVisibility(R.id.m_alt, View.GONE);
             }
             if (duzen == R.layout.m_kucuk && secili > 14) {   // seçilen boyut aynen kullanılır, sığdığı kadar satır
-                float yer = kalan - 15, sat = secili * olcek * 1.17f;
+                float yer = kalan - 15, sat = secili * 1.17f;
                 int kac = (int) Math.max(1, Math.min(4, (yer + 1) / sat));
-                m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, secili);
+                yb = secili;
                 m.setInt(R.id.m_baslik, "setMaxLines", kac);
                 m.setViewVisibility(R.id.m_alt, kac * sat + 15 <= yer ? View.VISIBLE : View.GONE);
-            } else if (duzen == R.layout.m_dar && secili > 14) m.setInt(R.id.m_baslik, "setMaxLines", (int) Math.max(1, (kalan - 40 - (kalan >= 130 ? 32 : 0)) / (secili * olcek * 1.17f)));
+            } else if (duzen == R.layout.m_dar && secili > 14) m.setInt(R.id.m_baslik, "setMaxLines", (int) Math.max(1, (kalan - 40 - (kalan >= 130 ? 32 : 0)) / (secili * 1.17f)));
+            m.setTextViewText(R.id.m_baslik, boylu(c, x.gor(), yb));
             boolean ok = n > 1 && (duzen != R.layout.m_dar || kalan >= 130);
             m.setViewVisibility(R.id.m_ok, ok ? View.VISIBLE : View.GONE);
             if (ok) { m.setOnClickPendingIntent(R.id.m_geri, is("manset", "" + (i + n - 1) % n)); m.setOnClickPendingIntent(R.id.m_ileri, is("manset", "" + (i + 1) % n)); }
@@ -322,11 +323,12 @@ final class Cizim {
         b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (x.tepki || x.kaynakSayisi >= 5) b.setSpan(new ForegroundColorSpan(Ayar.renkOf(c, Ayar.renk(c))[1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int n = b.length();
+        float d = c.getResources().getDisplayMetrics().density;
         b.append("  ").append(alt(x));
-        b.setSpan(new RelativeSizeSpan(0.82f), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setSpan(new AbsoluteSizeSpan(Math.round(Ayar.listeBoy(c) * d)), 0, n, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setSpan(new AbsoluteSizeSpan(Math.round(Ayar.listeBoy(c) * 0.82f * d)), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setSpan(new ForegroundColorSpan(0xCCFFFFFF), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         r.setTextViewText(R.id.l_yazi, b);
-        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, Ayar.listeBoy(c));
         Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
         r.setViewVisibility(R.id.l_foto, f == null ? View.GONE : View.VISIBLE);
         if (f != null) r.setImageViewBitmap(R.id.l_foto, Bitmap.createScaledBitmap(f, 112, 112, true));
@@ -426,6 +428,12 @@ final class Cizim {
             }
         }
         r.addView(R.id.dolgu, p);
+    }
+    /** Yazı boyutu metnin içine kesin ölçüyle yazılır: telefonun yazı ölçeği ya da ana ekran uygulaması değiştiremez. */
+    static CharSequence boylu(Context c, CharSequence s, float dp) {
+        SpannableStringBuilder b = s instanceof SpannableStringBuilder ? (SpannableStringBuilder) s : new SpannableStringBuilder(s);
+        b.setSpan(new AbsoluteSizeSpan(Math.round(dp * c.getResources().getDisplayMetrics().density)), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
     }
     private RemoteViews dugme(String yazi, boolean secili, PendingIntent is) {
         RemoteViews d = p(secili ? R.layout.d_secili : R.layout.d_dugme);
@@ -542,7 +550,6 @@ final class Cizim {
                 p.setTextViewText(R.id.pen_deger, "");
                 p.setTextViewText(R.id.pen_ek, imlec(s, im, ar, gos, false));
                 p.setInt(R.id.pen_ek, "setMaxLines", 2);
-                p.setTextViewTextSize(R.id.pen_ek, TypedValue.COMPLEX_UNIT_SP, 11.5f);
                 p.setTextColor(R.id.pen_ek, BEYAZ);
             } else {
                 p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
@@ -585,7 +592,7 @@ final class Cizim {
             boolean ok = iw >= 270;
             if (ok) e.addView(R.id.sira, ok(deger, -1));
             String[][] ad = { { "RSI", "RSI" }, { "MACD", dar ? "Mcd" : "MACD" }, { "ORT", iw < 330 ? "Ort" : "Ort.20" }, { "BOL", dar ? "Bol" : "Boll." }, { "MUM", "Mum" } };
-            for (String[] a : ad) e.addView(R.id.sira, kucuk(dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0]))));
+            for (String[] a : ad) e.addView(R.id.sira, kucuk(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
             if (ok) e.addView(R.id.sira, ok(deger, 1));
             p.addView(R.id.pen_alt, e);
             if (ferah) { p.addView(R.id.pen_alt, sureler(kod, ar, false, iw, "Süre")); p.addView(R.id.pen_alt, sureler(kod, ar, true, iw, "Periyot")); }
@@ -601,7 +608,7 @@ final class Cizim {
                 s.addView(R.id.sira, ok(deger, 1));
                 s.addView(R.id.sira, dugme("Kapat", false, is("imlec", deger + "|0")));
             } else s = sureler(kod, ar, per && !dar, iw, dar ? "" : null);
-            s.addView(R.id.sira, kucuk(dugme(gor.equals("FIYAT") ? "Çizgi" : gor.equals("MUM") ? "Mum" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#"))));
+            s.addView(R.id.sira, kucuk(gor.equals("FIYAT") ? "Çizgi" : gor.equals("MUM") ? "Mum" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#")));
             p.addView(R.id.pen_alt, s);
         }
     }
@@ -620,12 +627,12 @@ final class Cizim {
         String[] ad = per ? (kisa ? Veri.PERIYOT_KISA : Veri.PERIYOT) : kisa ? Veri.ARALIK_KISA : Veri.ARALIK;
         for (int i = 0; i < ad.length; i++) {
             int k = per ? Borsa.PERIYOT + i : i;
-            RemoteViews d = dugme(ad[i], k == ar, is("grafik", kod + ";" + k));
-            s.addView(R.id.sira, kisa ? kucuk(d) : d);
+            PendingIntent t = is("grafik", kod + ";" + k);
+            s.addView(R.id.sira, kisa ? kucuk(ad[i], k == ar, t) : dugme(ad[i], k == ar, t));
         }
         return s;
     }
-    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); d.setInt(R.id.d, "setMaxLines", 1); d.setViewPadding(R.id.d, 1, 0, 1, 0); return d; }
+    private RemoteViews kucuk(String yazi, boolean secili, PendingIntent is) { RemoteViews d = dugme(yazi, secili, is); d.setTextViewText(R.id.d, boylu(c, yazi, 11)); d.setInt(R.id.d, "setMaxLines", 1); d.setViewPadding(R.id.d, 1, 0, 1, 0); return d; }
     private RemoteViews ok(String deger, int yon) {
         RemoteViews d = dugme(yon < 0 ? "◀" : "▶", false, is("ok", deger + "|" + yon));
         d.setContentDescription(R.id.d, yon < 0 ? "Çubuğu sola kaydır" : "Çubuğu sağa kaydır");
@@ -646,7 +653,7 @@ final class Cizim {
         parca(b, uzun ? "  Maks " : "  Y ", Bicim.sayi(s.h[k]), BEYAZ);
         parca(b, uzun ? "  Min " : "  D ", Bicim.sayi(s.l[k]), BEYAZ);
         parca(b, uzun ? "  Kap " : "  K ", Bicim.sayi(s.v[k]), BEYAZ);
-        if (!uzun) return b;
+        if (!uzun) return boylu(c, b, 11.5f);
         b.append("\n");
         if (gos.contains("MACD") && !Double.isNaN(s.macd[1][k])) parca(b, "MACD ", ince(s.macd[0][k]) + "/" + ince(s.macd[1][k]), BEYAZ);
         if (gos.contains("ORT") && !Double.isNaN(s.ort[k])) parca(b, b.charAt(b.length() - 1) == '\n' ? "Ort " : "  Ort ", Bicim.sayi(s.ort[k]), BEYAZ);

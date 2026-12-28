@@ -53,12 +53,11 @@ if [ "$2" = mum ]; then
   exit 0
 fi
 if [ "$2" = gazete ]; then
-  ay() { adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; }
-  ac 328 440 60; dok l_yazi 1 14; cek 80_14; for i in 1 2 3 4; do dok oku_cok 0 1; done; sleep 2; cek 81_18; for i in 1 2 3 4 5 6; do dok oku_cok 0 1; done; sleep 2; cek 82_24
-  for i in 1 2 3 4 5 6 7; do dok oku_cok 0 1; done; sleep 2; cek 83_30; dok oku_az 0 2; cek 84_29; dok oku_ev 0 2
-  ay; cek 85_ayar; adb shell input tap 795 1812; sleep 2; cek 85c_sayi; adb shell input keyevent 67 67 67; adb shell input text 19; sleep 1; cek 85d_yazildi; dok "Tamam" 0 2; adb shell input keyevent 111; sleep 1; cek 85e_ayar
-  adb shell input tap 932 1812; sleep 2; cek 85f_arti
-  ac 328 440 5; cek 82b_liste18; ac 330 167 5; cek 86_kompakt_ana; dok m 0 12; cek 87_kompakt29; dok oku_ev 0 3
+  adb shell settings put system font_scale 1.3; sleep 2
+  ak() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 --ef kucult 1.3 >/dev/null; sleep ${3:-3}; }
+  ak 431 632 60; cek 80_ana; dok l_yazi 0 14; cek 81_oku; for i in 1 2 3 4; do dok oku_cok 0 1; done; sleep 2; cek 82_oku18; dok "Özet" 0 5; cek 83_ozet; for i in 1 2 3 4 5; do dok oku_cok 0 1; done; sleep 2; cek 84_oku23; dok oku_ev 0 2; dok f 2 8; cek 85_grafik; dok pen_ev
+  ak 330 167 5; cek 70_kompakt; dok m 0 12; cek 71_kompakt_oku; dok oku_ev 0 2; dok f 2 5; cek 72_kompakt_grafik; dok pen_ev
+  adb shell settings put system font_scale 1.0; sleep 2; ac 328 440 5; cek 86_ana10; dok l_yazi 1 10; cek 87_oku10
   adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi
