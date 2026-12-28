@@ -43,6 +43,16 @@ jobs:
         working-directory: phoneproj
         run: gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=${{ github.run_number }} --no-daemon 2>&1 | tee ../derleme.txt; exit ${PIPESTATUS[0]}
       - run: cp phoneproj/app/build/outputs/apk/debug/app-debug.apk Scrollary-Deneme.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Scrollary-Deneme-apk, path: Scrollary-Deneme.apk }
+      - name: Deneme surumunu yayimla
+        if: contains(github.event.head_commit.message, '[apk]')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete widget-deneme --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create widget-deneme Scrollary-Deneme.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Scrollary Deneme APK, widget'lı (${{ github.run_number }})" \
+            --notes "Ana ekran widget'ının deneme sürümü. Kurulu Scrollary'nin yanına ayrı uygulama olarak kurulur, ona dokunmaz."
       - name: Sinama APK'si (vitrin ekraniyla)
         run: |
           cp widget/sinama/VitrinEkrani.java phoneproj/app/src/main/java/com/scrollary/app/widget/
@@ -55,6 +65,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Ekran goruntuleri
         continue-on-error: true
+        timeout-minutes: 13
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -62,7 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          script: bash widget/sinama/vitrin.sh sinama.apk
+          script: timeout 600 bash widget/sinama/vitrin.sh sinama.apk
       - name: Goruntuleri dala koy
         if: always()
         run: |
@@ -70,13 +81,3 @@ jobs:
           mkdir /tmp/g && cp -r goruntu/. /tmp/g && cd /tmp/g && git init -q -b widget-goruntu && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Widget ekran görüntüleri ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" widget-goruntu
-      - uses: actions/upload-artifact@v4
-        with: { name: Scrollary-Deneme-apk, path: Scrollary-Deneme.apk }
-      - name: Deneme surumunu yayimla
-        if: contains(github.event.head_commit.message, '[apk]')
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release delete widget-deneme --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-          gh release create widget-deneme Scrollary-Deneme.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Scrollary Deneme APK, widget'lı (${{ github.run_number }})" \
-            --notes "Ana ekran widget'ının deneme sürümü. Kurulu Scrollary'nin yanına ayrı uygulama olarak kurulur, ona dokunmaz."
