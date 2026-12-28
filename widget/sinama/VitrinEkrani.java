@@ -44,7 +44,7 @@ public class VitrinEkrani extends Activity {
         new Thread(() -> {
             for (String k : new String[] { "AVAXUSDT", "AVAXTRY", "PAXGUSDT", "USDTTRY" }) for (java.util.Map.Entry<String, Borsa.Is<double[]>> e : Borsa.fiyatYollari(k).entrySet())
                 try { double[] v = e.getValue().yap(); android.util.Log.i("SINA", "fiyat " + k + " " + e.getKey() + " " + v[0] + " %" + v[1]); } catch (Exception x) { android.util.Log.i("SINA", "fiyat " + k + " " + e.getKey() + " HATA " + x); }
-            for (String k : new String[] { "AVAXUSDT", "ONS", "USD", "GRAM", "GUMUS", "EUR", "GBP", "CHF", "SAR", "XU100" }) for (int a = 0; a < 4; a++) for (java.util.Map.Entry<String, Borsa.Is<org.json.JSONObject>> e : Borsa.grafikYollari(k, a).entrySet())
+            for (String k : new String[] { "AVAXUSDT", "ONS", "USD", "GRAM", "GUMUS", "EUR", "GBP", "CHF", "SAR", "XU100" }) for (int a = 0; a < 11; a++) for (java.util.Map.Entry<String, Borsa.Is<org.json.JSONObject>> e : Borsa.grafikYollari(k, a).entrySet())
                 try { org.json.JSONArray v = e.getValue().yap().getJSONArray("v"); android.util.Log.i("SINA", "grafik " + k + " " + a + " " + e.getKey() + " n=" + v.length() + " " + v.getDouble(0) + " > " + v.getDouble(v.length() - 1)); } catch (Exception x) { android.util.Log.i("SINA", "grafik " + k + " " + a + " " + e.getKey() + " HATA " + x); }
             android.util.Log.i("SINA", "BITTI");
         }).start();

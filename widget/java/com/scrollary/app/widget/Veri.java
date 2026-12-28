@@ -442,7 +442,9 @@ final class Veri {
     private static void yazF(JSONObject q, String kod, double[] v, long an) throws Exception { q.put(kod, new JSONObject().put("v", v[0]).put("d", v[1]).put("an", an)); }
 
     // ------------------------------------------------------------------ GRAFİK
-    static final String[] ARALIK = { "24 sa", "7 gün", "30 gün", "1 yıl", "5 yıl" }, ARALIK_KISA = { "24s", "7g", "30g", "1y", "5y" };
+    static final String[] ARALIK = { "24 sa", "7 gün", "30 gün", "1 yıl", "5 yıl" }, ARALIK_KISA = { "24s", "7g", "30g", "1y", "5y" },
+        PERIYOT = { "15 dk", "1 sa", "4 sa", "1 gün", "1 hf", "1 ay" }, PERIYOT_KISA = { "15dk", "1sa", "4sa", "1gn", "1hf", "1ay" };
+    static String grafikAd(int ar) { return ar < ARALIK.length ? "son " + ARALIK[ar] : ("her mum " + new String[] { "15 dakika", "1 saat", "4 saat", "1 gün", "1 hafta", "1 ay" }[ar - ARALIK.length]); }
     static boolean grafikVar(String kod) { return !kod.equals("CEYREK"); }
     /** {z:[ms], v:[değer], k:kaynak} */
     static JSONObject grafikCek(Context c, String kod, int aralik) throws Exception {

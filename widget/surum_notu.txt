@@ -1,1 +1,1 @@
-Haber metni ve başlık boyutu rakamla ayarlanır; büyük boyutta haber açıkken A− / A+ düğmeleri.
+Grafik: mum çizimi, 15 dk-1 ay periyotları, oklarla ya da dokunarak gezilen çubuk. Öne çıkan haberlerde ◀ ▶ okları; başlık boyutu onu da büyütür.

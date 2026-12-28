@@ -15,7 +15,7 @@ dok() { # dok kaynak-adı [sıra]
 import re,sys
 t=open('u.xml',encoding='utf-8').read()
 d=re.findall(r'<node[^>]*>',t)
-n=[x for x in d if f':id/{sys.argv[1]}"' in x] or [x for x in d if len(sys.argv[1])>2 and re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
+n=[x for x in d if f':id/{sys.argv[1]}"' in x] or [x for x in d if (len(sys.argv[1])>2 or not sys.argv[1].isascii()) and re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
 if len(n)>int(sys.argv[2]):
     a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n[int(sys.argv[2])]).groups()))
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
@@ -43,6 +43,22 @@ P
   X="--es zeka http://10.0.2.2:8099/ --es anahtar gsk_KOTAKOTAKOTAKOTAKOTA0000,gsk_SINAMASINAMASINAMA0000"; az 328 440 5; dok l_yazi 1 12; dok "Özet" 0 8; cek 99_ozet_zeka; dok "Tam metin" 0 4; cek 99b_tam; dok oku_ev
   adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; adb shell input swipe 500 1900 500 900 300; sleep 1; cek 99c_ayar
   kill $SAHTE; adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
+  exit 0
+fi
+if [ "$2" = mum ]; then
+  ac 328 440 50; cek 80_ana; dok m_ileri 0 2; cek 81_ileri; dok m_ileri 0 1; dok m_geri 0 2; cek 82_geri
+  dok f 2 8; cek 83_grafik; dok "Mum" 0 3; cek 84_mum; dok "15 dk" 0 7; cek 85_15dk; dok "◀" 0 2; cek 86_ok1
+  for i in 1 2 3 4 5 6; do adb shell input tap 210 1493; sleep 0.25; done; sleep 2; cek 87_ok_hizli; adb shell input tap 400 1100; sleep 2; cek 88_dokun
+  dok "1 ay" 0 7; cek 89_1ay; dok "4 sa" 0 7; dok pen_ev; dok f 1 8; dok "4 sa" 0 7; cek 90_dolar4sa; dok "1 hf" 0 7; dok "MACD" 0 2; dok "Boll" 0 2; dok "◀" 0 2; cek 91_dolar_hf; dok im_kapat 0 1; dok pen_ev
+  ac 330 167 5; cek 70_kompakt; dok m_ileri 0 2; cek 71_kompakt_ileri; dok f 2 5; cek 72_k_grafik; dok "Çizgi" 0 2; cek 73_k_mum; dok "⇄" 0 2; cek 74_k_periyot; dok "1sa" 0 7; adb shell input tap 500 1180; sleep 2; cek 75_k_imlec; dok "◀" 0 2; cek 76_k_ok; dok "Çubuğu" 0 2; dok pen_ev
+  adb shell run-as $P cat shared_prefs/panel_widget.xml > ay.xml; python3 - <<'Q'
+t=open('ay.xml',encoding='utf-8').read().replace('</map>','<int name="boy_liste" value="19" /></map>')
+open('ay.xml','w',encoding='utf-8').write(t)
+Q
+  adb shell am force-stop $P; adb push ay.xml /data/local/tmp/ay.xml >/dev/null; adb shell "cat /data/local/tmp/ay.xml | run-as $P sh -c 'cat > shared_prefs/panel_widget.xml'"
+  ac 330 167 5; cek 77_kompakt19; ac 328 440 5; cek 92_buyuk19; ac 165 440 4; cek 93_dar19
+  adb logcat -c; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null; for i in $(seq 40); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 4; done; adb logcat -d -s SINA | grep -v " fiyat " > $O/sina.txt
+  adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi
 if [ "$2" = gazete ]; then

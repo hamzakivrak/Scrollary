@@ -256,7 +256,7 @@ final class Cizim {
         r.setOnClickPendingIntent(R.id.ulke, is("ulkeler", ""));
         r.removeAllViews(R.id.cevir);
         if (l.isEmpty()) { RemoteViews m = p(R.layout.m_kucuk); m.setTextViewText(R.id.m_baslik, bosYazi()); m.setTextViewText(R.id.m_alt, ""); r.addView(R.id.cevir, m); return r; }
-        doldur(r, l, R.layout.m_kucuk, 15, false, kalan >= 74 ? 3 : 2);
+        doldur(r, l, R.layout.m_kucuk, 15, false, kalan >= 74 ? 3 : 2, kalan);
         return r;
     }
     /** Büyük düzende ilk haberler üstte sırayla değişir, kalanlar listede durur: aynı haber iki yerde görünmez. */
@@ -265,24 +265,38 @@ final class Cizim {
     private RemoteViews manset(List<Haber> l, int duzen, boolean ozet) {
         RemoteViews r = p(duzen);
         r.removeAllViews(R.id.cevir);
-        doldur(r, l, R.layout.m_buyuk, 12, ozet, 3);
+        doldur(r, l, R.layout.m_buyuk, 12, ozet, 3, 0);
         return r;
     }
-    private void doldur(RemoteViews r, List<Haber> l, int duzen, int en, boolean ozet, int satir) {
+    private void doldur(RemoteViews r, List<Haber> l, int duzen, int en, boolean ozet, int satir, int kalan) {
         r.setInt(R.id.cevir, "setFlipInterval", Ayar.sure(c) * 1000);
-        float boy = Math.max(-2, Math.min(1.5f, Ayar.listeBoy(c) - 14));   // öne çıkan haberin yeri sabit: yazısı sınırlı büyür
-        int n = Math.min(en, l.size());
-        for (int i = 0; i < n; i++) {
+        int secili = Ayar.listeBoy(c), n = Math.min(en, l.size());
+        float boy = secili - 14, olcek = c.getResources().getConfiguration().fontScale;
+        boolean elle = System.currentTimeMillis() - Ayar.an(c, "mansetan" + id) < 120000 && n > 1;   // okla gezilirken seçilen haberden başlar ve daha yavaş akar
+        int bas = elle ? (int) (Ayar.an(c, "manset" + id) % n) : 0;
+        if (elle) r.setInt(R.id.cevir, "setFlipInterval", 20000);
+        for (int s = 0; s < n; s++) {
+            int i = (bas + s) % n;
             Haber x = l.get(i);
             RemoteViews m = p(duzen);
             m.setTextViewText(R.id.m_baslik, x.gor());
             m.setInt(R.id.m_baslik, "setMaxLines", satir + (duzen == R.layout.m_dar ? 3 : 0));
             m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && satir == 2 ? 13 : 14) + boy);
-            if (duzen == R.layout.m_kucuk && satir == 2 && x.gor().length() * (13 + boy) * 0.55f > 2 * (w - 126)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
+            if (duzen == R.layout.m_kucuk && satir == 2 && x.gor().length() * (13 + boy) * 0.55f > 2 * (w - 158)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
                 m.setInt(R.id.m_baslik, "setMaxLines", 3);
                 m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, 12.5f);
                 m.setViewVisibility(R.id.m_alt, View.GONE);
             }
+            if (duzen == R.layout.m_kucuk && secili > 14) {   // seçilen boyut aynen kullanılır, sığdığı kadar satır
+                float yer = kalan - 15, sat = secili * olcek * 1.17f;
+                int kac = (int) Math.max(1, Math.min(4, (yer + 1) / sat));
+                m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, secili);
+                m.setInt(R.id.m_baslik, "setMaxLines", kac);
+                m.setViewVisibility(R.id.m_alt, kac * sat + 15 <= yer ? View.VISIBLE : View.GONE);
+            } else if (duzen == R.layout.m_dar && secili > 14) m.setInt(R.id.m_baslik, "setMaxLines", (int) Math.max(1, (kalan - 40 - (kalan >= 130 ? 32 : 0)) / (secili * olcek * 1.17f)));
+            boolean ok = n > 1 && (duzen != R.layout.m_dar || kalan >= 130);
+            m.setViewVisibility(R.id.m_ok, ok ? View.VISIBLE : View.GONE);
+            if (ok) { m.setOnClickPendingIntent(R.id.m_geri, is("manset", "" + (i + n - 1) % n)); m.setOnClickPendingIntent(R.id.m_ileri, is("manset", "" + (i + 1) % n)); }
             if (x.tepki || x.kaynakSayisi >= 5) m.setTextColor(R.id.m_baslik, vurgu);
             m.setTextViewText(R.id.m_alt, alt(x) + (duzen == R.layout.m_dar ? "" : "  ·  " + (i + 1) + "/" + n));
             if (duzen == R.layout.m_buyuk) {
@@ -357,7 +371,7 @@ final class Cizim {
         if (l.isEmpty()) { r.addView(R.id.dolgu, bos()); return; }
         RemoteViews m = p(R.layout.p_manset_dolu);
         m.removeAllViews(R.id.cevir);
-        doldur(m, l, R.layout.m_dar, 12, false, Math.max(0, Math.min(5, (kalan - 40) / 18 - 3)));
+        doldur(m, l, R.layout.m_dar, 12, false, Math.max(0, Math.min(5, (kalan - 40) / 18 - 3)), kalan);
         r.addView(R.id.dolgu, m);
     }
 
@@ -466,58 +480,169 @@ final class Cizim {
             n++;
         }
     }
+    /** Vadeli ve borsa verisi güncel fiyatla aynı düzeye getirilir. */
+    static Resim.Seri seri(Context c, String kod, JSONObject g) {
+        JSONObject f = Ayar.json(c, "fiyat.json").optJSONObject(kod);
+        JSONArray v = g.optJSONArray("v");
+        double oran = f == null || v == null || v.length() == 0 ? 1 : f.optDouble("v") / v.optDouble(v.length() - 1);
+        if (Veri.tl(kod) != null && Math.abs(oran - 1) > 0.0005 && Math.abs(oran - 1) < 0.08) try { Borsa.kat(g, oran); } catch (Exception ignored) { }
+        return new Resim.Seri(g);
+    }
+    static boolean grafikTaze(JSONObject g, long ms) { return g.optInt("s") == 2 && System.currentTimeMillis() - g.optLong("an") < ms; }
     private void grafik(RemoteViews p, String deger, int iw, int ih) {
         String[] x = deger.split(";");
         String kod = x[0];
         int ar = x.length > 1 ? Integer.parseInt(x[1]) : 0;
         JSONObject g = Veri.grafik(c, kod, ar);
         p.setTextViewText(R.id.pen_ad, w >= 300 ? Veri.ad(kod) : Veri.kisa(kod));
-        boolean genis = ih >= 200;   // büyük boyut: fiyatın altında gösterge panelleri; alçak boyut: aynı yerde sırayla
+        boolean genis = ih >= 200, ferah = ih >= 250 && iw >= 270, dar = iw < 270;   // büyük boyut: göstergeler fiyatın altında; alçak boyut: aynı yerde sırayla
         List<String> gos = Ayar.liste(c, "gosterge", "RSI|ORT");
         String gor = Ayar.al(c, "gosterge_alcak", "FIYAT");
-        JSONArray v = g.optJSONArray("v");
-        if (v != null && System.currentTimeMillis() - g.optLong("an") < 6 * 3600000L) {
-            JSONObject fy = Ayar.json(c, "fiyat.json").optJSONObject(kod);
-            double oran = fy == null ? 1 : fy.optDouble("v") / v.optDouble(v.length() - 1);
-            if (Veri.tl(kod) != null && Math.abs(oran - 1) > 0.0005 && Math.abs(oran - 1) < 0.08) try {   // vadeli/borsa verisi güncel fiyatla aynı düzeye getirilir
-                JSONArray y = new JSONArray();
-                for (int i = 0; i < v.length(); i++) y.put(v.getDouble(i) * oran);
-                g.put("v", v = y);
-            } catch (Exception ignored) { }
-            double son = v.optDouble(v.length() - 1), fark = (son / v.optDouble(Math.max(0, Math.min(g.optInt("b"), v.length() - 2))) - 1) * 100;
+        boolean veri = grafikTaze(g, 6 * 3600000L), cubuk = false;
+        int satirlar = !genis ? 1 : ferah ? 3 : ih >= 250 ? 3 : 2;
+        if (veri) {
+            Resim.Seri s = seri(c, kod, g);
+            int n = s.v.length;
+            long t = Ayar.an(c, "imlec" + id);
+            int im = t > 0 ? s.bul(t) : -1;
+            cubuk = im >= 0;
+            double son = s.v[n - 1], fark = (son / s.v[s.ilk] - 1) * 100;
             JSONObject o = Ayar.json(c, "fiyat.json").optJSONObject(kod);
-            p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
-            double rsi = Resim.rsi(g);
-            p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark) + (genis || Double.isNaN(rsi) ? "" : "  RSI " + Math.round(rsi)));
-            p.setTextColor(R.id.pen_ek, fark < 0 ? KIRMIZI : YESIL);
-            int rh = ih - (genis ? 70 : 35);
-            boolean not = rh >= 170 && !g.optString("k").isEmpty();
-            if (not) {
+            int rh = ih - 35 * satirlar;
+            if (cubuk && !genis) {   // alçak boyut: üst satır çubuğun değerlerini gösterir
+                p.setTextViewText(R.id.pen_ad, "");
+                p.setTextViewText(R.id.pen_deger, "");
+                p.setTextViewText(R.id.pen_ek, imlec(s, im, ar, kod, gos, false));
+                p.setInt(R.id.pen_ek, "setMaxLines", 2);
+                p.setTextViewTextSize(R.id.pen_ek, TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                p.setTextColor(R.id.pen_ek, BEYAZ);
+            } else {
+                p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
+                p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark) + (genis || Double.isNaN(s.rsi[n - 1]) ? "" : "  RSI " + Math.round(s.rsi[n - 1])));
+                p.setTextColor(R.id.pen_ek, fark < 0 ? KIRMIZI : YESIL);
+            }
+            if (cubuk && genis) {
+                RemoteViews e = p(R.layout.p_imlec);
+                e.setTextViewText(R.id.im_yazi, imlec(s, im, ar, kod, gos, true));
+                e.setOnClickPendingIntent(R.id.im_kapat, is("imlec", deger + "|0"));
+                p.addView(R.id.pen_icerik, e);
+                rh -= 54;
+            } else if (genis && rh >= 170 && !g.optString("k").isEmpty()) {
                 RemoteViews e = p(R.layout.p_ek);
                 e.setTextViewText(R.id.ek, "Grafik: " + g.optString("k") + ", güncel fiyata göre ölçekli");
                 p.addView(R.id.pen_icerik, e);
                 rh -= 22;
             }
             RemoteViews r = p(R.layout.p_resim);
-            r.setImageViewBitmap(R.id.resim, Resim.grafik(g, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu, genis ? gos : java.util.Collections.singletonList(gor), genis || gor.equals("FIYAT")));
-            r.setContentDescription(R.id.resim, Veri.ad(kod) + " grafiği, " + Veri.ARALIK[ar]);
+            java.util.Collection<String> ne = genis ? gos : java.util.Collections.singletonList(gor);
+            boolean fiyat = genis || gor.equals("FIYAT") || gor.equals("MUM"), mum = fiyat && ne.contains("MUM");
+            r.setImageViewBitmap(R.id.resim, Resim.grafik(s, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu, ne, fiyat, im));
+            r.setContentDescription(R.id.resim, Veri.ad(kod) + " grafiği, " + Veri.grafikAd(ar));
+            r.removeAllViews(R.id.bolgeler);   // dokunulan yere çubuk gelir
+            int bol = Math.min(30, n - s.ilk);
+            for (int i = 0; i < bol; i++) {
+                RemoteViews b = p(R.layout.d_bolge);
+                b.setOnClickPendingIntent(R.id.bolge, is("imlec", deger + "|" + s.z[Resim.nokta(s, iw, mum, iw * (i + 0.5f) / bol)]));
+                r.addView(R.id.bolgeler, b);
+            }
             p.addView(R.id.pen_icerik, r);
         } else {
             RemoteViews b = p(R.layout.p_bos);
             b.setTextViewText(R.id.bos_yazi, System.currentTimeMillis() < Ayar.an(c, "donuyor") ? "Grafik geliyor…" : "Grafiğe ulaşılamadı. Aralığa yeniden dokun.");
             p.addView(R.id.pen_icerik, b);
         }
+        boolean per = Ayar.al(c, "periyot", false);
+        if (genis) {
+            RemoteViews e = sira(null, iw);
+            boolean ok = iw >= 270;
+            if (ok) e.addView(R.id.sira, ok(deger, -1));
+            String[][] ad = { { "RSI", "RSI" }, { "MACD", dar ? "Mcd" : "MACD" }, { "ORT", dar ? "Ort" : "Ort.20" }, { "BOL", dar ? "Bol" : "Boll." }, { "MUM", "Mum" } };
+            for (String[] a : ad) e.addView(R.id.sira, dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
+            if (ok) e.addView(R.id.sira, ok(deger, 1));
+            p.addView(R.id.pen_alt, e);
+            if (ferah) { p.addView(R.id.pen_alt, sureler(kod, ar, false, iw, "Süre")); p.addView(R.id.pen_alt, sureler(kod, ar, true, iw, "Periyot")); }
+            else {
+                p.addView(R.id.pen_alt, sureler(kod, ar, per, iw, null));
+                if (satirlar == 3) { RemoteViews k = sira(null, iw); k.addView(R.id.sira, ok(deger, -1)); k.addView(R.id.sira, ok(deger, 1)); p.addView(R.id.pen_alt, k); }
+            }
+        } else {
+            RemoteViews s;
+            if (cubuk) {
+                s = sira(null, iw);
+                s.addView(R.id.sira, ok(deger, -1));
+                s.addView(R.id.sira, ok(deger, 1));
+                s.addView(R.id.sira, dugme("Çubuğu kapat", false, is("imlec", deger + "|0")));
+            } else s = sureler(kod, ar, per && !dar, iw, dar ? "" : null);
+            s.addView(R.id.sira, kucuk(dugme(gor.equals("FIYAT") ? "Çizgi" : gor.equals("MUM") ? "Mum" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#"))));
+            p.addView(R.id.pen_alt, s);
+        }
+    }
+    private RemoteViews sira(String etiket, int iw) {
         RemoteViews s = p(R.layout.p_aralik);
         s.removeAllViews(R.id.sira);
-        String[] ara = iw < (genis ? 260 : 340) ? Veri.ARALIK_KISA : Veri.ARALIK;
-        for (int i = 0; i < ara.length; i++) s.addView(R.id.sira, dugme(ara[i], i == ar, is("grafik", kod + ";" + i)));
-        if (genis) {
-            RemoteViews e = p(R.layout.p_aralik);
-            e.removeAllViews(R.id.sira);
-            String[][] ad = { { "RSI", "RSI" }, { "MACD", "MACD" }, { "ORT", iw < 260 ? "Ort" : "Ort. 20" }, { "BOL", iw < 260 ? "Bol" : "Bollinger" } };
-            for (String[] a : ad) e.addView(R.id.sira, dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
-            p.addView(R.id.pen_alt, e);
-        } else s.addView(R.id.sira, dugme(gor.equals("FIYAT") ? "Fiyat" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#")));
-        p.addView(R.id.pen_alt, s);
+        if (etiket != null && !etiket.isEmpty() && iw >= 290) { RemoteViews e = p(R.layout.d_etiket); e.setTextViewText(R.id.etiket, etiket); s.addView(R.id.sira, e); }
+        return s;
+    }
+    /** etiket null ise satırın başında süre ile periyot arasında geçiş düğmesi olur. */
+    private RemoteViews sureler(String kod, int ar, boolean per, int iw, String etiket) {
+        RemoteViews s = sira(etiket, iw);
+        boolean sikisik = etiket == null;
+        if (sikisik) { RemoteViews d = dugme("⇄", false, is("satir", kod + ";" + ar)); d.setContentDescription(R.id.d, per ? "Süre seçeneklerini göster" : "Periyot seçeneklerini göster"); s.addView(R.id.sira, d); }
+        boolean kisa = sikisik || iw < 290;
+        String[] ad = per ? (kisa ? Veri.PERIYOT_KISA : Veri.PERIYOT) : kisa ? Veri.ARALIK_KISA : Veri.ARALIK;
+        for (int i = 0; i < ad.length; i++) {
+            int k = per ? Borsa.PERIYOT + i : i;
+            RemoteViews d = dugme(ad[i], k == ar, is("grafik", kod + ";" + k));
+            s.addView(R.id.sira, kisa ? kucuk(d) : d);
+        }
+        return s;
+    }
+    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); return d; }
+    private RemoteViews ok(String deger, int yon) {
+        RemoteViews d = dugme(yon < 0 ? "◀" : "▶", false, is("ok", deger + "|" + yon));
+        d.setContentDescription(R.id.d, yon < 0 ? "Çubuğu sola kaydır" : "Çubuğu sağa kaydır");
+        return d;
+    }
+    /** Çubuğun durduğu mumun tarihi ve değerleri. */
+    private CharSequence imlec(Resim.Seri s, int k, int ar, String kod, List<String> gos, boolean uzun) {
+        java.util.Locale tr = new java.util.Locale("tr");
+        boolean gunluk = ar == 2 || ar == 8, hafta = ar == 3 || ar == 4 || ar == 9, ay = ar == 10;
+        String tarih = new java.text.SimpleDateFormat(ay ? "MMMM yyyy" : hafta ? "d MMM yyyy" : gunluk ? "d MMM yyyy EEEE" : uzun ? "d MMM yyyy EEE HH:mm" : "d MMM HH:mm", tr).format(new java.util.Date(s.z[k])) + (hafta ? " haftası" : "");
+        double fark = k > 0 ? (s.v[k] / s.v[k - 1] - 1) * 100 : 0;
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        parca(b, "", tarih, vurgu);
+        parca(b, "   ", (fark < 0 ? "−" : "+") + "%" + String.format(tr, "%.2f", Math.abs(fark)), fark < 0 ? KIRMIZI : YESIL);
+        if (!uzun) rsiParca(b, s, k);
+        b.append("\n");
+        parca(b, uzun ? "Açılış " : "A ", Bicim.sayi(s.o[k]), BEYAZ);
+        parca(b, uzun ? "  Maks " : "  Y ", Bicim.sayi(s.h[k]), BEYAZ);
+        parca(b, uzun ? "  Min " : "  D ", Bicim.sayi(s.l[k]), BEYAZ);
+        parca(b, uzun ? "  Kapanış " : "  K ", Bicim.sayi(s.v[k]), BEYAZ);
+        if (!uzun) return b;
+        b.append("\n");
+        rsiParca(b, s, k);
+        if (gos.contains("MACD") && !Double.isNaN(s.macd[1][k])) parca(b, "   MACD ", ince(s.macd[0][k]) + " / " + ince(s.macd[1][k]), BEYAZ);
+        if (gos.contains("ORT") && !Double.isNaN(s.ort[k])) parca(b, "   Ort ", Bicim.sayi(s.ort[k]), BEYAZ);
+        if (gos.contains("BOL") && !Double.isNaN(s.bol[0][k])) parca(b, "   Boll ", Bicim.sayi(s.bol[1][k]) + "-" + Bicim.sayi(s.bol[0][k]), BEYAZ);
+        return b;
+    }
+    private void rsiParca(SpannableStringBuilder b, Resim.Seri s, int k) {
+        if (Double.isNaN(s.rsi[k])) return;
+        parca(b, b.length() > 0 && b.charAt(b.length() - 1) != '\n' ? "   RSI " : "RSI ", String.format(new java.util.Locale("tr"), "%.1f", s.rsi[k]), s.rsi[k] >= 70 ? KIRMIZI : s.rsi[k] <= 30 ? YESIL : BEYAZ);
+    }
+    /** Üç anlamlı basamak: MACD gibi çok küçük olabilen değerler için. */
+    private static String ince(double d) {
+        if (d == 0) return "0";
+        int on = (int) Math.max(0, Math.min(8, 2 - Math.floor(Math.log10(Math.abs(d)))));
+        return String.format(new java.util.Locale("tr"), "%." + on + "f", d).replace('-', '−');
+    }
+    private static void parca(SpannableStringBuilder b, String ad, String deger, int renk) {
+        int i = b.length();
+        b.append(ad);
+        if (!ad.isEmpty()) b.setSpan(new ForegroundColorSpan(0xCCFFFFFF), i, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        i = b.length();
+        b.append(deger);
+        b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), i, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setSpan(new ForegroundColorSpan(renk), i, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 }

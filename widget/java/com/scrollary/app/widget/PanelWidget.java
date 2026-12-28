@@ -47,12 +47,12 @@ public class PanelWidget extends AppWidgetProvider {
         switch (ne) {
             case "ana": Ayar.kapat(a, id); Cizim.ciz(a, m, id); break;
             case "yenile": arkada(a, () -> yenile(a, true, 8500)); break;
-            case "bicim": Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
+            case "bicim": Ayar.an(a, "mansetan" + id, 0); Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
             case "ulkeler": case "sehirler": ac(a, id, ne, "", BIR_DK); Cizim.ciz(a, m, id); break;
             case "gosterge": {   // "KOD;aralık|AD"; AD "#" ise alçak boyutta sıradaki görünüm
                 int ay = deger.lastIndexOf('|');
                 String ad = deger.substring(ay + 1);
-                if (ad.equals("#")) { String s = Ayar.al(a, "gosterge_alcak", "FIYAT"); Ayar.koy(a, "gosterge_alcak", s.equals("FIYAT") ? "RSI" : s.equals("RSI") ? "MACD" : "FIYAT"); }
+                if (ad.equals("#")) { String s = Ayar.al(a, "gosterge_alcak", "FIYAT"); Ayar.koy(a, "gosterge_alcak", s.equals("FIYAT") ? "MUM" : s.equals("MUM") ? "RSI" : s.equals("RSI") ? "MACD" : "FIYAT"); }
                 else {
                     List<String> l = Ayar.liste(a, "gosterge", "RSI|ORT");
                     if (!l.remove(ad)) l.add(ad);
@@ -65,6 +65,40 @@ public class PanelWidget extends AppWidgetProvider {
                 Cizim.ciz(a, m, id);
                 break;
             }
+            case "satir":   // alçak boyut: süre ile periyot düğmeleri arasında geçiş
+                Ayar.koy(a, "periyot", !Ayar.al(a, "periyot", false));
+                ac(a, id, "grafik", deger, 2 * BIR_DK);
+                Cizim.ciz(a, m, id);
+                break;
+            case "imlec": {   // "KOD;aralık|zaman", 0 kapatır
+                int ay = deger.lastIndexOf('|');
+                Ayar.an(a, "imlec" + id, Long.parseLong(deger.substring(ay + 1)));
+                ac(a, id, "grafik", deger.substring(0, ay), 3 * BIR_DK);
+                Cizim.ciz(a, m, id);
+                break;
+            }
+            case "ok": {   // art arda hızlı basılınca adım büyür: 1, 2, 4, 8 mum
+                int ay = deger.lastIndexOf('|'), yon = Integer.parseInt(deger.substring(ay + 1));
+                String[] k = deger.substring(0, ay).split(";");
+                JSONObject g = Veri.grafik(a, k[0], Integer.parseInt(k[1]));
+                if (g.optJSONArray("z") != null && g.optJSONArray("z").length() > 1) {
+                    long simdi = System.currentTimeMillis();
+                    int kac = simdi - Ayar.an(a, "okan" + id) < 900 && Ayar.an(a, "okyon" + id) == yon ? (int) Ayar.an(a, "oksay" + id) + 1 : 0;
+                    Ayar.an(a, "okan" + id, simdi); Ayar.an(a, "okyon" + id, yon); Ayar.an(a, "oksay" + id, kac);
+                    Resim.Seri s = new Resim.Seri(g);
+                    long t = Ayar.an(a, "imlec" + id);
+                    int yer = (t > 0 ? s.bul(t) : s.v.length - (yon < 0 ? 1 : 2)) + yon * (kac < 3 ? 1 : kac < 6 ? 2 : kac < 9 ? 4 : 8);
+                    Ayar.an(a, "imlec" + id, s.z[Math.max(s.ilk, Math.min(s.v.length - 1, yer))]);
+                }
+                ac(a, id, "grafik", deger.substring(0, ay), 3 * BIR_DK);
+                Cizim.ciz(a, m, id);
+                break;
+            }
+            case "manset":   // öne çıkan haberlerde okla gezinme
+                Ayar.an(a, "manset" + id, Long.parseLong(deger));
+                Ayar.an(a, "mansetan" + id, System.currentTimeMillis());
+                Cizim.ciz(a, m, id);
+                break;
             case "boy":   // okurken A− / A+
                 Ayar.koy(a, "boy_oku", Math.max(Ayar.OKU_AZ, Math.min(Ayar.OKU_COK, Ayar.okuBoy(a) + (deger.equals("+") ? 1 : -1))));
                 Cizim.ciz(a, m, id);
@@ -116,11 +150,12 @@ public class PanelWidget extends AppWidgetProvider {
                 break;
             }
             case "grafik": {
+                if (!Ayar.pencere(a, id).equals("grafik") || !Ayar.deger(a, id).equals(deger)) Ayar.an(a, "imlec" + id, 0);
                 ac(a, id, "grafik", deger, 2 * BIR_DK);
                 final String[] x = deger.split(";");
                 final int ar = Integer.parseInt(x[1]);
                 JSONObject eg = Veri.grafik(a, x[0], ar);
-                boolean yeni = eg.has("b") && System.currentTimeMillis() - eg.optLong("an") < 3 * BIR_DK;
+                boolean yeni = Cizim.grafikTaze(eg, 3 * BIR_DK);
                 if (!yeni) Ayar.an(a, "donuyor", System.currentTimeMillis() + 9000);
                 Cizim.ciz(a, m, id);
                 if (!yeni) arkada(a, () -> { try { Veri.grafikCek(a, x[0], ar); } finally { Ayar.an(a, "donuyor", 0); Cizim.ciz(a, m, id); } });
