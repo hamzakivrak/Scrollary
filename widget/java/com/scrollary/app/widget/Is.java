@@ -35,6 +35,7 @@ public class Is extends JobService {
             return false;
         }
         if (PanelWidget.kimlikler(a).length == 0) { durdur(a); return false; }
+        if (Ayar.gece(a)) return false;   // gece yenilenmez
         Veri.yap((Callable<Object>) () -> { try { PanelWidget.yenile(a, false, 25000); } finally { jobFinished(p, false); } return null; });
         return true;
     }

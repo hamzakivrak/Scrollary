@@ -145,6 +145,26 @@ public class AyarEkrani extends Activity {
         sehirleriCiz();
         k.addView(dugme("＋ Şehir ya da ilçe ekle", CIZGI, v -> sehirEkle()), ust(dp(8)));
 
+        k = kart(ic, "Veri kullanımı");
+        Switch vt = new Switch(this);
+        vt.setText("Veri tasarrufu");
+        vt.setTextColor(YAZI);
+        vt.setTextSize(15);
+        vt.setChecked(Ayar.tasarruf(this));
+        vt.setMinHeight(dp(48));
+        vt.setOnCheckedChangeListener((x, v) -> Ayar.koy(this, "tasarruf", v));
+        k.addView(vt);
+        k.addView(yazi("Mobil veride haberler saatte bir yenilenir, fotoğraflar yalnızca Wi-Fi'da iner, gece 00.00-07.00 arası yenileme durur. Yenile düğmesi her zaman çalışır.", 13, SOLUK, false));
+        k.addView(yazi("Bugün inen: " + mb("veri_top") + " (mobil veride " + mb("veri_mob") + ")\nDün inen: " + mb("veri_dun") + " (mobil veride " + mb("veri_dun_mob") + ")", 14, YAZI, false), ust(dp(10)));
+
+        k = kart(ic, "Güncelleme");
+        k.addView(yazi("Kurulu sürüm: " + Uzak.kurulu(this) + ". Yeni sürüm çıkınca widget'ta tarihin yerinde \"Güncelleme var\" yazar.", 13, SOLUK, false));
+        k.addView(dugme("Güncellemeyi denetle", CIZGI, v -> {
+            final android.content.Context a = getApplicationContext();
+            Toast.makeText(this, "Bakılıyor…", Toast.LENGTH_SHORT).show();
+            Veri.yap((Callable<Object>) () -> { Uzak.cek(a, true); Ayar.an(a, "guncelleme_sonra", 0); Cizim.hepsi(a); h.post(() -> { if (!isDestroyed()) startActivity(new Intent(this, Guncelle.class)); }); return null; });
+        }), ust(dp(8)));
+
         k = kart(ic, "Düzenli yenilenmesi için");
         k.addView(yazi("Bazı telefonlar pil tasarrufu için widget'ı durdurur. Haberler eskiyorsa Scrollary'nin pil ayarını \"Kısıtlama yok\" yap.", 13, SOLUK, false));
         k.addView(dugme("Uygulama ayarlarını aç", CIZGI, v -> { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { } }), ust(dp(8)));
@@ -172,6 +192,7 @@ public class AyarEkrani extends Activity {
     }
 
     // ---------------------------------------------------------------- görünüm yardımcıları
+    private String mb(String k) { return String.format(new Locale("tr"), "%.1f MB", ("veri_dun".equals(k) || "veri_dun_mob".equals(k) || new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(new java.util.Date()).equals(Ayar.al(this, "veri_gun", "")) ? Ayar.an(this, k) : 0) / 1048576.0); }
     private int dp(float v) { return Math.round(v * d); }
     private LinearLayout dikey() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
     private LinearLayout yatay() { LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
@@ -215,17 +236,17 @@ public class AyarEkrani extends Activity {
     }
     private void renkleriCiz() {
         renkler.removeAllViews();
-        for (int i = 0; i < Ayar.RENK.length; i++) {
+        for (int i = 0; i < Ayar.renkSayisi(this); i++) {
             final int k = i;
             TextView t = new TextView(this);
-            GradientDrawable g = zemin(Ayar.RENK[i][0], 30);
+            GradientDrawable g = zemin(Ayar.renkOf(this, i)[0], 30);
             g.setStroke(dp(i == Ayar.renk(this) ? 3 : 1), i == Ayar.renk(this) ? Color.WHITE : 0x55FFFFFF);
             t.setBackground(g);
             t.setText("●");
             t.setTextSize(11);
-            t.setTextColor(Ayar.RENK[i][1]);
+            t.setTextColor(Ayar.renkOf(this, i)[1]);
             t.setGravity(Gravity.CENTER);
-            t.setContentDescription(Ayar.RENK_AD[i]);
+            t.setContentDescription(Ayar.renkAd(this, i));
             t.setOnClickListener(v -> { Ayar.koy(this, "renk", k); renkleriCiz(); ciz(); });
             LinearLayout yer = yatay();
             yer.setGravity(Gravity.CENTER);

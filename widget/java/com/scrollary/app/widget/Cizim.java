@@ -43,7 +43,7 @@ final class Cizim {
 
     private Cizim(Context c, int id, int w, int h) {
         this.c = c; this.id = id; this.w = w; this.h = h;
-        vurgu = Ayar.RENK[Ayar.renk(c)][1];
+        vurgu = Ayar.renkOf(c, Ayar.renk(c))[1];
         yog = c.getResources().getDisplayMetrics().density;
         pk = c.getPackageName();
     }
@@ -84,7 +84,7 @@ final class Cizim {
 
     private RemoteViews kok() {
         RemoteViews r = p(R.layout.w_ana);
-        int zemin = Ayar.RENK[Ayar.renk(c)][0];
+        int zemin = Ayar.renkOf(c, Ayar.renk(c))[0];
         r.setInt(R.id.zemin, "setColorFilter", zemin);
         r.setInt(R.id.zemin, "setImageAlpha", Math.round(255 * (100 - Ayar.saydam(c)) / 100f));
         r.removeAllViews(R.id.ust);
@@ -123,6 +123,10 @@ final class Cizim {
         String tr = w >= 345 || l == R.layout.p_bas_buyuk && w >= 335 ? "d MMMM EEEE" : w < 290 && l != R.layout.p_dar ? "d MMM EEE" : "d MMM EEEE";
         r.setCharSequence(R.id.tarih, "setFormat12Hour", tr);
         r.setCharSequence(R.id.tarih, "setFormat24Hour", tr);
+        boolean gun = Uzak.goster(c);   // yeni sürüm varsa tarihin yerinde yazar
+        r.setViewVisibility(R.id.guncelle, gun ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.tarih, gun ? View.GONE : View.VISIBLE);
+        if (gun) { r.setTextColor(R.id.guncelle, vurgu); r.setOnClickPendingIntent(R.id.guncelle, ekran(new Intent(c, Guncelle.class), "guncelle")); }
         if (l != R.layout.p_dar) {
             r.setViewVisibility(R.id.yenile_kutu, w < 290 ? View.GONE : View.VISIBLE);
             r.setOnClickPendingIntent(R.id.yenile, is("yenile", ""));
@@ -254,7 +258,7 @@ final class Cizim {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_haber);
         SpannableStringBuilder b = new SpannableStringBuilder(x.gor());
         b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (x.tepki || x.kaynakSayisi >= 5) b.setSpan(new ForegroundColorSpan(Ayar.RENK[Ayar.renk(c)][1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (x.tepki || x.kaynakSayisi >= 5) b.setSpan(new ForegroundColorSpan(Ayar.renkOf(c, Ayar.renk(c))[1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int n = b.length();
         b.append("  ").append(alt(x));
         b.setSpan(new RelativeSizeSpan(0.82f), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

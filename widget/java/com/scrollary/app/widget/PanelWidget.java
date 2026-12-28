@@ -30,7 +30,7 @@ public class PanelWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         Is.kur(c);
         for (int id : ids) Cizim.ciz(c, m, id);
-        if (System.currentTimeMillis() - Ayar.an(c, "yenilendi") > 14 * BIR_DK) arkada(c, () -> yenile(c.getApplicationContext(), false, 8500));
+        if (System.currentTimeMillis() - Ayar.an(c, "yenilendi") > 14 * BIR_DK && !Ayar.gece(c)) arkada(c, () -> yenile(c.getApplicationContext(), false, 8500));
     }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { Cizim.ciz(c, m, id); }
     @Override public void onDeleted(Context c, int[] ids) { for (int id : ids) Ayar.sil(c, id); }
@@ -93,16 +93,16 @@ public class PanelWidget extends AppWidgetProvider {
     }
 
     interface Gorev { void yap() throws Exception; }
-    private void arkada(Context c, final Gorev g) {
+    private void arkada(final Context c, final Gorev g) {
         final BroadcastReceiver.PendingResult s = goAsync();
-        final Future<?> f = Veri.yap((Callable<Object>) () -> { try { g.yap(); } catch (Throwable t) { android.util.Log.w("PanelWidget", "arka plan", t); } return null; });
+        final Future<?> f = Veri.yap((Callable<Object>) () -> { try { g.yap(); Ayar.veriSay(c.getApplicationContext()); } catch (Throwable t) { android.util.Log.w("PanelWidget", "arka plan", t); } return null; });
         Veri.yap((Callable<Object>) () -> { try { f.get(9200, TimeUnit.MILLISECONDS); } catch (Exception ignored) { } finally { if (s != null) s.finish(); } return null; });
     }
 
     static Set<String> ulkeler(Context c) { Set<String> u = new LinkedHashSet<>(); for (int id : kimlikler(c)) u.add(Ayar.ulke(c, id)); return u; }
 
     /** Fiyat, hava ve haberi birlikte yeniler; hangisi gelirse hemen çizer. */
-    static void yenile(final Context a, boolean zorla, final long sure) {
+    static void yenile(final Context a, final boolean zorla, final long sure) {
         if (suruyor) return;
         suruyor = true;
         try {
@@ -110,15 +110,18 @@ public class PanelWidget extends AppWidgetProvider {
             Ayar.an(a, "donuyor", simdi + sure + 500);
             Cizim.hepsi(a);
             List<Future<?>> l = new ArrayList<>();
+            boolean az = Ayar.tasarruf(a) && Ayar.mobil(a);
+            int hdk = Uzak.sayi(a, az ? "haber_mobil_dk" : "haber_wifi_dk", az ? 60 : 15, 15, 360) - 4;
+            l.add(Veri.yap((Callable<Object>) () -> { Uzak.cek(a, zorla && System.currentTimeMillis() - Ayar.an(a, "uzak_an") > 5 * BIR_DK); return null; }));
             l.add(Veri.yap((Callable<Object>) () -> { Veri.fiyatCek(a); Cizim.hepsi(a); return null; }));
-            if (zorla || simdi - Veri.hava(a, Veri.OTO).optLong("an") > 25 * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.havaCek(a, Veri.OTO); Cizim.hepsi(a); return null; }));
-            for (final String u : ulkeler(a)) if (zorla || simdi - Ayar.an(a, "haber_" + u) > 12 * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.haberCek(a, u, Math.min(7000, sure - 1000), () -> { Cizim.hepsi(a); for (int id : kimlikler(a)) if (u.equals(Ayar.ulke(a, id))) Veri.fotoCek(a, u, Ayar.bicim(a, id)); Cizim.hepsi(a); }); return null; }));
+            if (zorla || simdi - Veri.hava(a, Veri.OTO).optLong("an") > (az ? 55 : 25) * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.havaCek(a, Veri.OTO); Cizim.hepsi(a); return null; }));
+            for (final String u : ulkeler(a)) if (zorla || simdi - Ayar.an(a, "haber_" + u) > hdk * BIR_DK) l.add(Veri.yap((Callable<Object>) () -> { Veri.haberCek(a, u, Math.min(7000, sure - 1000), () -> { Cizim.hepsi(a); for (int id : kimlikler(a)) if (u.equals(Ayar.ulke(a, id))) Veri.fotoCek(a, u, Ayar.bicim(a, id)); Cizim.hepsi(a); }); return null; }));
             for (Future<?> f : l) try { f.get(Math.max(1, simdi + sure - System.currentTimeMillis()), TimeUnit.MILLISECONDS); } catch (Exception e) { android.util.Log.w("PanelWidget", "yenileme", e); }
             Ayar.an(a, "yenilendi", simdi);
             Ayar.an(a, "donuyor", 0);
             Cizim.hepsi(a);
             for (int id : kimlikler(a)) Veri.fotoCek(a, Ayar.ulke(a, id), Ayar.bicim(a, id));
             Cizim.hepsi(a);
-        } finally { Ayar.an(a, "donuyor", 0); suruyor = false; }
+        } finally { Ayar.an(a, "donuyor", 0); suruyor = false; Ayar.veriSay(a); }
     }
 }

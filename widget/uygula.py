@@ -29,11 +29,23 @@ for ulke, liste in json.loads((depo / 'widget/ek_kaynaklar.json').read_text(enco
 (ana / 'assets').mkdir(exist_ok=True)
 (ana / 'assets/widget_kaynaklar.json').write_text(json.dumps(db, ensure_ascii=False), encoding='utf-8')
 
+import os
+depo_ad = os.environ.get('GITHUB_REPOSITORY', 'hamzakivrak/Scrollary')
+dal = 'widget' if deneme else 'main'
+etiket = 'widget-deneme' if deneme else 'phone-latest'
+dosya = 'Scrollary-Deneme.apk' if deneme else 'Scrollary-Telefon.apk'
+(ana / 'assets/widget_adres.json').write_text(json.dumps({
+    'uzak': f'https://raw.githubusercontent.com/{depo_ad}/{dal}/widget/uzak.json',
+    'surum': f'https://github.com/{depo_ad}/releases/download/{etiket}/surum.json',
+    'apk': f'https://github.com/{depo_ad}/releases/download/{etiket}/{dosya}'}), encoding='utf-8')
+
 degistir(ana / 'AndroidManifest.xml',
     ('    <uses-permission android:name="android.permission.INTERNET" />', '''    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />'''),
     ('    </application>', '''
         <receiver android:name=".widget.PanelWidget" android:exported="false" android:label="@string/w_ad">
@@ -42,6 +54,8 @@ degistir(ana / 'AndroidManifest.xml',
         </receiver>
         <service android:name=".widget.ListeServis" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service android:name=".widget.Is" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity android:name=".widget.Guncelle" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
         <activity android:name=".widget.AyarEkrani" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:label="Widget ayarları"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>

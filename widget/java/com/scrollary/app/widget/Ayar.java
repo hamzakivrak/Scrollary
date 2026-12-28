@@ -21,9 +21,38 @@ final class Ayar {
     static final int[] SURE = { 5, 8, 12, 20 };
     static final String[] BICIM = { "son", "gundem", "tum" };
 
+    /** Uzaktan ayarda renk listesi varsa o, yoksa hazır renkler. */
+    static int renkSayisi(Context c) { org.json.JSONArray a = Uzak.renkler(c); return a == null ? RENK.length : a.length(); }
+    static int[] renkOf(Context c, int i) {
+        org.json.JSONArray a = Uzak.renkler(c);
+        try { if (a != null) return new int[] { android.graphics.Color.parseColor(a.getJSONArray(i).getString(0)), android.graphics.Color.parseColor(a.getJSONArray(i).getString(1)) }; } catch (Exception ignored) { }
+        return RENK[Math.min(i, RENK.length - 1)];
+    }
+    static String renkAd(Context c, int i) { org.json.JSONArray a = Uzak.renkler(c); return a != null && a.optJSONArray(i) != null ? a.optJSONArray(i).optString(2) : RENK_AD[Math.min(i, RENK_AD.length - 1)]; }
+
+    // ---- veri tasarrufu ve sayacı ----
+    static boolean tasarruf(Context c) { return p(c).getBoolean("tasarruf", true); }
+    static boolean mobil(Context c) {
+        try { return ((android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered(); } catch (Exception e) { return false; }
+    }
+    static boolean gece(Context c) {
+        int s = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        return tasarruf(c) && s >= Uzak.sayi(c, "gece_bas", 0, 0, 23) && s < Uzak.sayi(c, "gece_bit", 7, 0, 23);
+    }
+    private static String gun() { return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()); }
+    static synchronized void veriSay(Context c) {
+        long n = Net.INEN.getAndSet(0);
+        if (n <= 0) return;
+        SharedPreferences s = p(c);
+        boolean ayni = gun().equals(s.getString("veri_gun", ""));
+        SharedPreferences.Editor e = s.edit();
+        if (!ayni) e.putString("veri_gun", gun()).putLong("veri_dun", s.getLong("veri_top", 0)).putLong("veri_dun_mob", s.getLong("veri_mob", 0));
+        e.putLong("veri_top", (ayni ? s.getLong("veri_top", 0) : 0) + n).putLong("veri_mob", (ayni ? s.getLong("veri_mob", 0) : 0) + (mobil(c) ? n : 0)).apply();
+    }
+
     private static SharedPreferences p(Context c) { return c.getSharedPreferences("panel_widget", Context.MODE_PRIVATE); }
 
-    static int renk(Context c) { return Math.max(0, Math.min(RENK.length - 1, p(c).getInt("renk", 0))); }
+    static int renk(Context c) { return Math.max(0, Math.min(renkSayisi(c) - 1, p(c).getInt("renk", 0))); }
     /** 0 = dolu, 100 = tamamen saydam */
     static int saydam(Context c) { return p(c).getInt("saydam", 45); }
     static int sure(Context c) { return p(c).getInt("sure", 5); }

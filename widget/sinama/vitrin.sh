@@ -21,6 +21,20 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+if [ "$2" = guncelle ]; then   # eski sürüm (kod 1) kurulu: güncelleme görünmeli, indirilip kurulmalı
+  sur() { adb shell dumpsys package $P | grep -m1 versionCode; }
+  ac 330 167 45; sur; cek 70_guncelleme_var
+  adb shell run-as $P cat shared_prefs/panel_widget.xml > $O/ayar1.txt
+  dok yenile_kutu 0 20; adb shell run-as $P cat shared_prefs/panel_widget.xml > $O/ayar2.txt
+  ac 328 440 4; cek 71_buyuk
+  adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; for i in 1 2 3; do adb shell input swipe 500 1900 500 500 250; sleep 1; done; cek 72_ayar_veri
+  ac 330 167 3; dok guncelle 0 3; cek 73_pencere
+  dok "Güncelle" 1 10; cek 74_indi
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -20
+  dok "Update" 0 12 || true; dok "Güncelle" 0 2; cek 75_sonra; sleep 5; sur
+  adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget|PackageInstaller" | tail -60 > $O/kayit.txt
+  exit 0
+fi
 if [ "$2" = kaynak ]; then   # Binance kapalıyken fiyat ve grafik; yabancı haber çevirisi
   sleep 30; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null
   for i in $(seq 1 24); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 5; done

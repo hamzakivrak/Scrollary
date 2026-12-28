@@ -51,6 +51,8 @@ final class Veri {
             for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
             ekle(out, var, new JSONObject(new String(b, 0, n, "UTF-8")).optJSONArray(ulke), null, false);
         } catch (Exception ignored) { }
+        ekle(out, var, Uzak.kaynakEk(c, ulke), null, false);   // APK değişmeden eklenenler
+        for (int i = out.size() - 1; i >= 0; i--) if (Uzak.kaynakSil(c, out.get(i).ad)) out.remove(i);
         ekle(out, var, Ayar.dizi(c, "ozel.json"), ulke, true);   // Scrollary'de kullanıcının eklediği kaynaklar
         return out;
     }
@@ -73,10 +75,12 @@ final class Veri {
         Set<String> kapali = kapali(c);
         final List<Future<List<Haber>>> is = new ArrayList<>();
         final List<String> ad = new ArrayList<>();
+        final Set<String> dolu = new HashSet<>();   // haberleri saklı kaynaklar: site "değişmedi" diyebilir
+        for (Haber h : haberler(c, ulke)) dolu.add(h.kaynak);
         for (final Kaynak k : kaynaklar(c, ulke)) {
             if (kapali.contains(k.ad)) continue;
             ad.add(k.ad);
-            is.add(HAVUZ.submit(new Callable<List<Haber>>() { public List<Haber> call() throws Exception { return Akis.oku(Net.text(k.url, 1500000, 9000), k.ad, k.url, simdi); } }));
+            is.add(HAVUZ.submit(new Callable<List<Haber>>() { public List<Haber> call() throws Exception { return Akis.oku(Net.degistiyse(c, k.url, 1500000, 9000, dolu.contains(k.ad)), k.ad, k.url, simdi); } }));
         }
         final List<Integer> gec = new ArrayList<>();
         boolean oldu = isle(c, ulke, is, ad, simdi, simdi + sureMs, gec);
@@ -102,8 +106,11 @@ final class Veri {
                 if (l.isEmpty()) continue;
                 degerlendir(l, ad.get(i), kayit, simdi);
                 gelen.add(ad.get(i));
-                for (Haber h : l) if (var.add(temiz(h.adres))) hepsi.add(h);
+                for (Haber h : l) if (!Uzak.ele(c, h.baslik) && var.add(temiz(h.adres))) hepsi.add(h);
             } catch (java.util.concurrent.TimeoutException e) { gec.add(i); durum.append(ad.get(i)).append(" GEÇ; ");
+            } catch (java.util.concurrent.ExecutionException e) {
+                if (e.getCause() instanceof Net.Degismedi) { gelen.add(ad.get(i)); durum.append(ad.get(i)).append(" aynı; "); }
+                else durum.append(ad.get(i)).append(" YOK ").append(String.valueOf(e.getCause()).replaceAll("[|<>\"]", " ")).append("; ");
             } catch (Exception e) { Throwable s = e.getCause() == null ? e : e.getCause(); durum.append(ad.get(i)).append(" YOK ").append(s.getClass().getSimpleName()).append(' ').append(String.valueOf(s.getMessage()).replaceAll("[|<>\"]", " ")).append("; "); }
         }
         Ayar.koy(c, "durum_" + ulke, (gec.isEmpty() ? Ayar.al(c, "durum_" + ulke, "") + " // " : "") + durum);
@@ -182,7 +189,7 @@ final class Veri {
     }
     /** Ekrandaki biçim önce olmak üzere öne çıkan haberlerin küçük fotoğrafları. */
     static void fotoCek(Context c, String ulke, String once) {
-        if (!Ayar.foto(c)) return;
+        if (!Ayar.foto(c) || (Ayar.tasarruf(c) && Ayar.mobil(c))) return;   // tasarrufta fotoğraflar yalnızca Wi-Fi'da iner
         List<Haber> l = new ArrayList<>(ilkler(liste(c, once, ulke), 30));
         for (String b : Ayar.BICIM) if (!b.equals(once)) l.addAll(ilkler(liste(c, b, ulke), 12));
         fotolar(c, l);

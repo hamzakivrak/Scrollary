@@ -6,7 +6,7 @@ name: Widget deneme APK
 on:
   push:
     branches: [widget]
-    paths: ['widget/**', '.github/workflows/widget-deneme.yml']
+    paths: ['widget/**', '!widget/uzak.json', '.github/workflows/widget-deneme.yml']
 
 permissions:
   contents: write
@@ -29,6 +29,21 @@ jobs:
           path: ~/.android/debug.keystore
           key: scrollary-widget-deneme-keystore-v1
           restore-keys: scrollary-phone-debug-keystore-v1
+      # Kendini guncelleyebilmek icin imza hep ayni kalmali: anahtar, yalnizca depo sahibinin gorebildigi taslak bir surumde saklanir.
+      - name: Imza anahtari
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p ~/.android
+          A=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[]|select(.draft and .tag_name=="imza-anahtari")|.assets[]|select(.name=="deneme.keystore")|.id' | head -1)
+          if [ -n "$A" ]; then
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$A" > ~/.android/debug.keystore; echo "anahtar taslaktan alindi"
+          else
+            test -s ~/.android/debug.keystore || { echo "Imza anahtari bulunamadi"; exit 1; }
+            cp ~/.android/debug.keystore deneme.keystore
+            gh release create imza-anahtari deneme.keystore --repo "$GITHUB_REPOSITORY" --draft --title "SİLME: Scrollary Deneme imza anahtarı" --notes "Uygulamanın kendini güncelleyebilmesi için gerekli. Taslak olduğu için yalnızca sen görürsün. Yayımlama, silme."
+            rm deneme.keystore; echo "anahtar taslaga kondu"
+          fi
+          keytool -list -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -i sha || true
       - name: Projeyi uret, widget'i ekle
         env: { INPUT_URL: '' }
         run: |
@@ -49,16 +64,22 @@ jobs:
         if: contains(github.event.head_commit.message, '[apk]')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release delete widget-deneme --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-          gh release create widget-deneme Scrollary-Deneme.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Scrollary Deneme APK, widget'lı (${{ github.run_number }})" \
-            --notes "Ana ekran widget'ının deneme sürümü. Kurulu Scrollary'nin yanına ayrı uygulama olarak kurulur, ona dokunmaz."
+          python3 - <<'P'
+          import hashlib, json, os
+          v = open('Scrollary-Deneme.apk', 'rb').read()
+          json.dump({'kod': int(os.environ['GITHUB_RUN_NUMBER']), 'boyut': len(v), 'sha256': hashlib.sha256(v).hexdigest(), 'not': open('widget/surum_notu.txt', encoding='utf-8').read().strip()}, open('surum.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          P
+          T="Scrollary Deneme APK, widget'lı ($GITHUB_RUN_NUMBER)"
+          gh release view widget-deneme --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create widget-deneme --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$T" --notes "Ana ekran widget'ının deneme sürümü. Kurulu Scrollary'nin yanına ayrı uygulama olarak kurulur, ona dokunmaz."
+          gh release upload widget-deneme Scrollary-Deneme.apk --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload widget-deneme surum.json --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit widget-deneme --title "$T" --repo "$GITHUB_REPOSITORY"
       - name: Sinama APK'si (vitrin ekraniyla)
         run: |
           cp widget/sinama/VitrinEkrani.java phoneproj/app/src/main/java/com/scrollary/app/widget/
           sed -i 's#</application>#<activity android:name=".widget.VitrinEkrani" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/></application>#' phoneproj/app/src/main/AndroidManifest.xml
           sed -i 's/android:hardwareAccelerated="true"/android:hardwareAccelerated="false"/' phoneproj/app/src/main/AndroidManifest.xml   # sanal telefonun ekran karti WebView'da cokuyor
-          cd phoneproj && gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=${{ github.run_number }} --no-daemon -q
+          cd phoneproj && gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=1 --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../sinama.apk
       - name: Sanal telefon hizlandirma
         run: |
@@ -74,7 +95,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          script: timeout 600 bash widget/sinama/vitrin.sh sinama.apk ${{ contains(github.event.head_commit.message, '[haber]') && 'haber' || contains(github.event.head_commit.message, '[kaynak]') && 'kaynak' || '' }}
+          script: timeout 600 bash widget/sinama/vitrin.sh sinama.apk ${{ contains(github.event.head_commit.message, '[haber]') && 'haber' || contains(github.event.head_commit.message, '[kaynak]') && 'kaynak' || contains(github.event.head_commit.message, '[guncelle]') && 'guncelle' || '' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
       - name: Goruntuleri dala koy
         if: always()
