@@ -55,8 +55,9 @@ final class Gazete {
             fw = Math.max(Math.round(en * 0.3f), Math.min(fw, en - 10 - (int) Math.ceil(uzun / yog()) - 1));
         }
         fh = Math.round(fw * (yanda ? 0.82f : 0.56f));
-        foto = Veri.kapak(ham, fw, fh, Math.min(2.5f, yog()));
-        if (!yanda) { Satir s = ekle(ys[0], 4); s.foto = true; for (int i = 1; i < ys.length; i++) ekle(ys[i], 4); return; }
+        if (!yanda) {
+            foto = Veri.kapak(ham, fw, fh, Math.min(2.5f, yog()));
+            Satir s = ekle(ys[0], 4); s.foto = true; for (int i = 1; i < ys.length; i++) ekle(ys[i], 4); return; }
 
         SpannableStringBuilder b = new SpannableStringBuilder();
         int[] bas = new int[ys.length];
@@ -66,6 +67,11 @@ final class Gazete {
             b.append(ys[i]);
         }
         Layout y = olc(b, Math.round((en - fw - 10) * yog()));
+        if (!alcak && ys.length > 1) {   // başlık uzunsa fotoğraf biraz uzar: yanında haberin ilk satırları da dursun
+            int hedef = Math.min(y.getLineCount() - 1, y.getLineForOffset(bas[1]) + 2);
+            fh = Math.max(fh, Math.min(Math.round(fw * 1.08f), Math.round(y.getLineBottom(hedef) / yog()) - 3));
+        }
+        foto = Veri.kapak(ham, fw, fh, Math.min(2.5f, yog()));
         int n = 0, sinir = Math.round((fh + 3) * yog());
         while (n < y.getLineCount() && y.getLineTop(n) < sinir) n++;
         int kes = n < y.getLineCount() ? y.getLineStart(n) : b.length(), k = ys.length;
@@ -75,7 +81,7 @@ final class Gazete {
         Satir s = ekle(b.subSequence(0, son), 4);
         s.foto = true;
         int bit = bas[k - 1] + ys[k - 1].length();
-        if (kes < bit) { s.alt = 1; ekle(b.subSequence(kes, bit), 0).alt = 4; }   // aynı paragrafın devamı: araya boşluk girmez
+        if (kes < bit) { s.alt = 2; ekle(b.subSequence(kes, bit), 0).alt = 4; }   // aynı paragrafın devamı: araya boşluk girmez
         for (int i = k; i < ys.length; i++) ekle(ys[i], 4);
     }
 
