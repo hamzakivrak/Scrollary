@@ -96,6 +96,7 @@ final class Ozet {
     }
     /** Uzun paragrafı okunur parçalara böler; reklam ve abonelik satırlarını atar. */
     private static void ekle(List<String> l, String s) {
+        s = s.replaceAll("\\s*\\([^()]{0,20}https?://[^)]*\\)", "").replaceAll("https?://\\S+", "").trim();   // metindeki link kalıntıları
         int top = 0;
         for (String x : l) top += x.length();
         if (s.length() < 3 || top > 14000 || l.contains(s) || (s.length() < 260 && COP.matcher(s).find())) return;

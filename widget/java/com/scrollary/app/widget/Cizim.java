@@ -96,7 +96,7 @@ final class Cizim {
         boolean alcak = h < 215;   // alçak boyutta üst satır yok: bütün yer metnin, ev düğmesi altta
         if (!alcak) r.addView(R.id.ust, u);
         Intent i = new Intent(c, ListeServis.class).putExtra("id", id).putExtra("oku", true).putExtra("alcak", alcak);
-        i.setData(Uri.parse("panel://" + id + "/oku/" + alcak));
+        i.setData(Uri.parse("panel://" + id + "/oku/" + alcak + "/" + Uri.encode(x.adres)));   // her haber baştan açılsın
         r.setRemoteAdapter(R.id.metin, i);
         r.setPendingIntentTemplate(R.id.metin, yayinSablon(c, id));
         RemoteViews s = p(R.layout.p_aralik);
