@@ -47,6 +47,14 @@ public final class Kopru {
         });
     }
 
+    /** Kullanıcının bu uygulamadaki Scrollary'ye eklediği yapay zeka anahtarları widget özetinde de kullanılır; telefondan çıkmaz. */
+    private static void anahtarAl(final Activity a, WebView web) {
+        if (web == null || Ayar.al(a, "anahtar_alma", false)) return;
+        web.evaluateJavascript("(function(){try{return (localStorage.getItem('groqApiKeys')||'')+' '+(localStorage.getItem('geminiApiKeys')||'')}catch(e){return ''}})()", v -> {
+            try { Zeka.ekle(a.getApplicationContext(), (String) new JSONTokener(v).nextValue()); } catch (Exception ignored) { }
+        });
+    }
+
     private static void kaynakAl(final Activity a, WebView web, final int kez) {
         final WeakReference<WebView> w = new WeakReference<>(web);
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
@@ -62,6 +70,7 @@ public final class Kopru {
                             if (o != null && o.optString("url").startsWith("http")) out.put(new JSONObject().put("name", o.optString("name")).put("url", o.optString("url")).put("lang", o.optString("lang")));
                         }
                         Ayar.yaz(a.getApplicationContext(), "ozel.json", out.toString());
+                        anahtarAl(a, w.get());
                     } catch (Exception ignored) { }
                 });
             } catch (Exception ignored) { }

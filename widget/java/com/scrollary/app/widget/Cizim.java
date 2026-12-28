@@ -101,8 +101,10 @@ final class Cizim {
         r.setPendingIntentTemplate(R.id.metin, yayinSablon(c, id));
         RemoteViews s = p(R.layout.p_aralik);
         s.removeAllViews(R.id.sira);
-        s.addView(R.id.sira, dugme(w < 230 ? "Sonra" : "Sonraki haber", true, is("sonraki", x.adres)));
-        s.addView(R.id.sira, dugme(w < 230 ? "Aç" : "Scrollary'de aç", false, haberAc(x)));
+        s.addView(R.id.sira, dugme(w < 230 ? "Sonra" : "Sonraki", true, is("sonraki", x.adres)));
+        boolean oz = Ayar.ozet(c, id);
+        s.addView(R.id.sira, dugme(oz ? (w < 230 ? "Metin" : "Tam metin") : "Özet", false, is("metin", oz ? "tam" : "ozet")));
+        if (w >= 230) s.addView(R.id.sira, dugme("Scrollary", false, haberAc(x)));
         if (alcak) { RemoteViews e = p(R.layout.d_ev); e.setOnClickPendingIntent(R.id.oku_ev, is("ana", "")); s.addView(R.id.sira, e); }
         r.addView(R.id.alt, s);
     }
@@ -475,6 +477,9 @@ final class Cizim {
         int ar = x.length > 1 ? Integer.parseInt(x[1]) : 0;
         JSONObject g = Veri.grafik(c, kod, ar);
         p.setTextViewText(R.id.pen_ad, w >= 300 ? Veri.ad(kod) : Veri.kisa(kod));
+        boolean genis = ih >= 200;   // büyük boyut: fiyatın altında gösterge panelleri; alçak boyut: aynı yerde sırayla
+        List<String> gos = Ayar.liste(c, "gosterge", "RSI|ORT");
+        String gor = Ayar.al(c, "gosterge_alcak", "FIYAT");
         JSONArray v = g.optJSONArray("v");
         if (v != null && System.currentTimeMillis() - g.optLong("an") < 6 * 3600000L) {
             JSONObject fy = Ayar.json(c, "fiyat.json").optJSONObject(kod);
@@ -484,13 +489,14 @@ final class Cizim {
                 for (int i = 0; i < v.length(); i++) y.put(v.getDouble(i) * oran);
                 g.put("v", v = y);
             } catch (Exception ignored) { }
-            double son = v.optDouble(v.length() - 1), fark = (son / v.optDouble(0) - 1) * 100;
+            double son = v.optDouble(v.length() - 1), fark = (son / v.optDouble(Math.max(0, Math.min(g.optInt("b"), v.length() - 2))) - 1) * 100;
             JSONObject o = Ayar.json(c, "fiyat.json").optJSONObject(kod);
             p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
-            p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark));
+            double rsi = Resim.rsi(g);
+            p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark) + (genis || Double.isNaN(rsi) ? "" : "  RSI " + Math.round(rsi)));
             p.setTextColor(R.id.pen_ek, fark < 0 ? KIRMIZI : YESIL);
-            int rh = ih - 35;
-            boolean not = rh >= 150 && !g.optString("k").isEmpty();
+            int rh = ih - (genis ? 70 : 35);
+            boolean not = rh >= 170 && !g.optString("k").isEmpty();
             if (not) {
                 RemoteViews e = p(R.layout.p_ek);
                 e.setTextViewText(R.id.ek, "Grafik: " + g.optString("k") + ", güncel fiyata göre ölçekli");
@@ -498,7 +504,7 @@ final class Cizim {
                 rh -= 22;
             }
             RemoteViews r = p(R.layout.p_resim);
-            r.setImageViewBitmap(R.id.resim, Resim.grafik(g, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu));
+            r.setImageViewBitmap(R.id.resim, Resim.grafik(g, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu, genis ? gos : java.util.Collections.singletonList(gor), genis || gor.equals("FIYAT")));
             r.setContentDescription(R.id.resim, Veri.ad(kod) + " grafiği, " + Veri.ARALIK[ar]);
             p.addView(R.id.pen_icerik, r);
         } else {
@@ -509,6 +515,13 @@ final class Cizim {
         RemoteViews s = p(R.layout.p_aralik);
         s.removeAllViews(R.id.sira);
         for (int i = 0; i < 4; i++) s.addView(R.id.sira, dugme(Veri.ARALIK[i], i == ar, is("grafik", kod + ";" + i)));
+        if (genis) {
+            RemoteViews e = p(R.layout.p_aralik);
+            e.removeAllViews(R.id.sira);
+            String[][] ad = { { "RSI", "RSI" }, { "MACD", "MACD" }, { "ORT", "Ort. 20" }, { "BOL", "Bollinger" } };
+            for (String[] a : ad) e.addView(R.id.sira, dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
+            p.addView(R.id.pen_alt, e);
+        } else s.addView(R.id.sira, dugme(gor.equals("FIYAT") ? "Fiyat ⇄" : gor + " ⇄", !gor.equals("FIYAT"), is("gosterge", deger + "|#")));
         p.addView(R.id.pen_alt, s);
     }
 }

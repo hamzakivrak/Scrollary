@@ -36,7 +36,8 @@ public class ListeServis extends RemoteViewsService {
         private final int id;
         private final List<String> s = new ArrayList<>();
         private final boolean alcak;
-        private boolean bekle;
+        private boolean bekle, dip;
+        private String zekaDenendi = "";
         Metin(Context c, int id, boolean alcak) { this.c = c; this.id = id; this.alcak = alcak; }
         @Override public void onCreate() { }
         @Override public void onDataSetChanged() {
@@ -44,19 +45,36 @@ public class ListeServis extends RemoteViewsService {
             Haber h = Cizim.acikHaber(c, id);
             if (h == null) return;
             s.add(h.gor());
-            List<String> o = Ozet.tam(c, h.adres, Ayar.ulke(c, id));
+            String ulke = Ayar.ulke(c, id);
+            dip = false;
+            if (Ayar.ozet(c, id)) {
+                List<String> z = Ozet.zeka(c, h.adres, ulke), k = Ozet.sakli(c, h.adres);
+                boolean anahtar = !Zeka.anahtarlar(c).isEmpty();
+                bekle = false;
+                if (z != null) { for (String x : z) s.add("•  " + x); s.add("Yapay zeka özeti" + (alcak ? "  ·  " + Cizim.alt(h) : ", hata içerebilir")); }
+                else if (k == null || (anahtar && !zekaDenendi.equals(h.adres))) { zekaDenendi = h.adres; bekle = true; s.add("Özet hazırlanıyor…"); }
+                else {
+                    s.addAll(k);
+                    if (k.isEmpty()) s.add("Bu haberin özeti çıkarılamadı.");
+                    s.add(anahtar ? "Yapay zeka yanıt vermedi (" + Ozet.neden() + "). Haberin kendi cümleleri gösteriliyor." : "Haberin kendi cümlelerinden seçildi. Yapay zeka özeti için widget ayarlarından anahtar ekle.");
+                }
+                dip = true;
+                return;
+            }
+            zekaDenendi = "";
+            List<String> o = Ozet.tam(c, h.adres, ulke);
             bekle = o == null;
             boolean yok = o != null && o.isEmpty();   // site metnini vermiyor: kendi kısa tanıtımı gösterilir, nedeni yazılır
             if (yok) o = Ozet.sakli(c, h.adres);
             if (o != null && !o.isEmpty()) s.addAll(o);
             else if (h.gorOzet().length() > 20) s.add(h.gorOzet());
             if (bekle) s.add("Haberin tamamı geliyor…");
-            else if (yok) s.add("Bu site haberin tamamını vermiyor. \"Scrollary'de aç\" düğmesiyle bakabilirsin.");
+            else if (yok) s.add("Bu site haberin tamamını vermiyor. \"Scrollary\" düğmesiyle bakabilirsin.");
             if (alcak) s.add(Cizim.alt(h));   // üst satır olmadığı için kaynak metnin sonunda
         }
         @Override public void onDestroy() { }
         @Override public int getCount() { return s.size(); }
-        @Override public RemoteViews getViewAt(int i) { return i < s.size() ? Cizim.metinSatiri(c, s.get(i), i == 0, (bekle || alcak) && i == s.size() - 1, alcak) : null; }
+        @Override public RemoteViews getViewAt(int i) { return i < s.size() ? Cizim.metinSatiri(c, s.get(i), i == 0, (bekle || alcak || dip) && i == s.size() - 1, alcak) : null; }
         @Override public RemoteViews getLoadingView() { return new RemoteViews(c.getPackageName(), R.layout.l_metin); }
         @Override public int getViewTypeCount() { return 1; }
         @Override public long getItemId(int i) { return i; }

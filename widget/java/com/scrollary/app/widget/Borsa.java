@@ -66,7 +66,7 @@ final class Borsa {
         final String[] p = Veri.parite(kod);
         if (dolar(p[1])) {
             m.put("okx", () -> { JSONObject o = new JSONObject(al("https://www.okx.com/api/v5/market/ticker?instId=" + p[0] + "-USDT")).getJSONArray("data").getJSONObject(0); double v = o.getDouble("last"), a = o.getDouble("open24h"); return dogru(v, (v / a - 1) * 100); });
-            m.put("yahoo", () -> { JSONObject o = yahoo(p[0] + "-USD", 1); JSONArray v = o.getJSONArray("v"); double x = v.getDouble(v.length() - 1); return dogru(x, (x / v.getDouble(0) - 1) * 100); });
+            m.put("yahoo", () -> { JSONObject o = yahoo(p[0] + "-USD", 0); JSONArray v = o.getJSONArray("v"); double x = v.getDouble(v.length() - 1); return dogru(x, (x / v.getDouble(basla(o.getJSONArray("z"), GUN)) - 1) * 100); });
         }
         return m;
     }
@@ -76,7 +76,9 @@ final class Borsa {
     // ---------------------------------------------------------------- grafik: {z:[ms], v:[değer], k:kaynak}
     private static final long GUN = 86400000L;
     private static final long[] GERI = { GUN, 7 * GUN, 30 * GUN, 365 * GUN };
-    private static final String[] MUM = { "30m&limit=49", "4h&limit=43", "1d&limit=31", "1w&limit=53" }, YMUM = { "30m", "60m", "1d", "1wk" }, OMUM = { "30m&limit=49", "4H&limit=43", "1D&limit=31", "1W&limit=53" };
+    private static final String[] MUM = { "30m&limit=89", "4h&limit=83", "1d&limit=71", "1w&limit=93" }, YMUM = { "30m", "60m", "1d", "1wk" }, OMUM = { "30m&limit=89", "4H&limit=83", "1D&limit=71", "1W&limit=93" };
+    /** Göstergelerin ısınması için görünen aralıktan önce alınan süre (40 mum). */
+    private static final long[] ISIN = { 20 * 3600000L, 160 * 3600000L, 40 * GUN, 280 * GUN };
     private static final int[] TMUM = { 30, 240, 1440, 10080 };
 
     static LinkedHashMap<String, Is<JSONObject>> grafikYollari(final String kod, final int ar) {
@@ -104,7 +106,7 @@ final class Borsa {
         for (int i = 0; i < BINANCE.length; i++) { final String b = BINANCE[i]; m.put("binance" + i, () -> ad(mum(b, kod, ar), ad)); }
         m.put("btcturk", () -> {
             long s = System.currentTimeMillis() / 1000;
-            JSONObject o = new JSONObject(al("https://graph-api.btcturk.com/v1/klines/history?symbol=" + kod + "&resolution=" + TMUM[ar] + "&from=" + (s - GERI[ar] / 1000) + "&to=" + s));
+            JSONObject o = new JSONObject(al("https://graph-api.btcturk.com/v1/klines/history?symbol=" + kod + "&resolution=" + TMUM[ar] + "&from=" + (s - (GERI[ar] + ISIN[ar]) / 1000) + "&to=" + s));
             JSONArray t = o.getJSONArray("t"), k = o.getJSONArray("c"), z = new JSONArray(), v = new JSONArray();
             for (int i = 0; i < t.length(); i++) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); }
             return ad(dolu(z, v), ad);
@@ -124,16 +126,13 @@ final class Borsa {
         return dolu(z, v);
     }
     private static JSONObject yahoo(String s, int ar) throws Exception {
-        long simdi = System.currentTimeMillis() / 1000, geri = ar == 0 ? 4 * 86400 : GERI[ar] / 1000;   // 24 saat: hafta sonu kapalı piyasada son işlem gününe düşer
+        long simdi = System.currentTimeMillis() / 1000, geri = ar == 0 ? 6 * 86400 : (GERI[ar] + (ar == 1 ? 5 * GUN : ar == 2 ? 62 * GUN : ISIN[3])) / 1000;   // kapalı piyasa günleri için pay
         String yol = "/v8/finance/chart/" + java.net.URLEncoder.encode(s, "UTF-8") + "?period1=" + (simdi - geri) + "&period2=" + simdi + "&interval=" + YMUM[ar];
         String j;
         try { j = al("https://query1.finance.yahoo.com" + yol); } catch (Exception e) { j = al("https://query2.finance.yahoo.com" + yol); }
         JSONObject o = new JSONObject(j).getJSONObject("chart").getJSONArray("result").getJSONObject(0);
         JSONArray t = o.getJSONArray("timestamp"), k = o.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close"), z = new JSONArray(), v = new JSONArray();
-        long son = 0;
-        for (int i = t.length() - 1; i >= 0 && son == 0; i--) if (!k.isNull(i)) son = t.getLong(i);
-        for (int i = 0; i < t.length(); i++) if (!k.isNull(i) && k.getDouble(i) > 0 && (ar > 0 || t.getLong(i) >= son - 86400)) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); }
-        if (ar == 0 && v.length() < 8) { z = new JSONArray(); v = new JSONArray(); for (int i = 0; i < t.length(); i++) if (!k.isNull(i) && k.getDouble(i) > 0) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); } }
+        for (int i = 0; i < t.length(); i++) if (!k.isNull(i) && k.getDouble(i) > 0) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); }
         return dolu(z, v);
     }
     /** İki seriyi zamana göre eşleyip çarpar. */
@@ -142,7 +141,16 @@ final class Borsa {
         for (int i = 0, j = 0; i < z.length(); i++) { while (j + 1 < bz.length() && bz.getLong(j + 1) <= z.getLong(i)) j++; v.put(x.getDouble(i) * y.getDouble(j) * kat); }
         return dolu(z, v);
     }
-    static JSONObject grafik(Context c, String kod, int ar) throws Exception { return ilk(c, "grafik_" + kod, grafikYollari(kod, ar)); }
+    static JSONObject grafik(Context c, String kod, int ar) throws Exception {
+        JSONObject o = ilk(c, "grafik_" + kod, grafikYollari(kod, ar));
+        return o.put("b", basla(o.getJSONArray("z"), GERI[ar]));
+    }
+    /** Görünecek ilk nokta; öncesi yalnızca göstergelerin hesabına girer. Piyasa kapalıysa en az 48 nokta görünür. */
+    private static int basla(JSONArray z, long geri) {
+        int n = z.length(), b = 0;
+        while (b < n && z.optLong(b) < z.optLong(n - 1) - geri) b++;
+        return n - b < 8 ? Math.max(0, n - 48) : b;
+    }
 
     // ---------------------------------------------------------------- parite listesi, çok işlem görenden aza
     static List<String> pariteler(Context c) throws Exception {

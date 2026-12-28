@@ -52,6 +52,7 @@ final class Uzak {
     static boolean ele(Context c, String baslik) { al(c); Pattern p = dolgu; return p != null && p.matcher(baslik.toLowerCase(new java.util.Locale("tr"))).find(); }
     static JSONArray kaynakEk(Context c, String ulke) { JSONObject o = al(c).optJSONObject("kaynak_ekle"); return o == null ? null : o.optJSONArray(ulke); }
     static boolean kaynakSil(Context c, String ad) { JSONArray a = al(c).optJSONArray("kaynak_cikar"); for (int i = 0; a != null && i < a.length(); i++) if (ad.equals(a.optString(i))) return true; return false; }
+    static String yazi(Context c, String ad) { return al(c).optString(ad); }
     static int sayi(Context c, String ad, int yoksa, int az, int cok) { int v = al(c).optInt(ad, yoksa); return v < az || v > cok ? yoksa : v; }
     /** [[zemin, vurgu, ad], ...]; hazır renklerin yerine geçer. */
     static JSONArray renkler(Context c) { JSONArray a = al(c).optJSONArray("renkler"); return a != null && a.length() >= 4 && a.length() <= 9 ? a : null; }

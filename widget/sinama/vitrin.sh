@@ -21,6 +21,29 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+if [ "$2" = zeka ]; then   # göstergeler ve yapay zeka özeti (sahte sunucuyla: gerçek anahtar yok)
+  cat > sahte.py <<'P'
+import http.server,json
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(s):
+        d=json.loads(s.rfile.read(int(s.headers['Content-Length'])));a=s.headers.get('Authorization','')
+        open('goruntu/istek.txt','a').write(json.dumps({'model':d.get('model'),'anahtar':a[:12],'mesaj':[m['content'][:160] for m in d.get('messages',[])]},ensure_ascii=False)+'\n')
+        k=429 if 'KOTA' in a else 200
+        o=json.dumps({'choices':[{'message':{'content':'- Sahte sunucudan gelen birinci **önemli** madde burada.\n- İkinci madde de tam bir cümledir.\n3. Üçüncü madde sayı içerir: 2026.'}}]} if k==200 else {'error':{}}).encode()
+        s.send_response(k);s.send_header('Content-Type','application/json');s.end_headers();s.wfile.write(o)
+    def log_message(s,*a): pass
+http.server.HTTPServer(('0.0.0.0',8099),H).serve_forever()
+P
+  python3 sahte.py & SAHTE=$!
+  X=""; az() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 $X >/dev/null; sleep ${3:-3}; }
+  az 330 167 45; dok f 2 8; cek 90_kompakt_grafik; dok "Fiyat ⇄" 0 3; cek 91_kompakt_rsi; dok "RSI ⇄" 0 3; cek 92_kompakt_macd; dok "MACD ⇄" 0 2; dok pen_ev
+  az 328 440 5; dok f 2 8; cek 93_buyuk_rsi_ort; dok "MACD" 0 3; dok "Bollinger" 0 3; cek 94_buyuk_hepsi; dok "30 gün" 0 8; cek 95_30gun; dok pen_ev; dok f 1 8; dok "1 yıl" 0 8; cek 96_dolar_yil; dok "RSI" 0 2; dok "MACD" 0 2; dok "Ort. 20" 0 2; dok "Bollinger" 0 2; cek 97_sade; dok pen_ev
+  dok l_yazi 1 14; dok "Özet" 0 5; cek 98_ozet_anahtarsiz; dok oku_ev
+  X="--es zeka http://10.0.2.2:8099/ --es anahtar gsk_KOTAKOTAKOTAKOTAKOTA0000,gsk_SINAMASINAMASINAMA0000"; az 328 440 5; dok l_yazi 1 12; dok "Özet" 0 8; cek 99_ozet_zeka; dok "Tam metin" 0 4; cek 99b_tam; dok oku_ev
+  adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; adb shell input swipe 500 1900 500 900 300; sleep 1; cek 99c_ayar
+  kill $SAHTE; adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
+  exit 0
+fi
 if [ "$2" = ozet ]; then
   ac 330 167 45; dok m 0 12; cek 80_kompakt; for i in 1 2; do adb shell input swipe 540 1300 540 1130 300; sleep 1; done; cek 81_kompakt_kaydi; dok "Sonraki" 0 12; cek 82_sonraki
   dok oku_ev 0 3; ac 328 440 5; dok l_yazi 1 14; cek 83_tam; for i in 1 2 3; do adb shell input swipe 540 1500 540 900 300; sleep 1; done; cek 84_tam_kaydi

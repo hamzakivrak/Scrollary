@@ -15,6 +15,8 @@ public class VitrinEkrani extends Activity {
     private AppWidgetHost host;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Zeka.sinama = getIntent().getStringExtra("zeka");
+        if (getIntent().getStringExtra("anahtar") != null) { if (getIntent().getStringExtra("anahtar").equals("sil")) Zeka.koy(this, new java.util.ArrayList<>()); else Zeka.ekle(this, getIntent().getStringExtra("anahtar")); }
         Net.engel = getIntent().getStringExtra("engel");
         if (getIntent().getBooleanExtra("sina", false)) { sina(); return; }
         int w = getIntent().getIntExtra("w", 330), h = getIntent().getIntExtra("h", 167);

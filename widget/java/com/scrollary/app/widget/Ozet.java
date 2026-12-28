@@ -36,6 +36,20 @@ final class Ozet {
         for (String s : l) { String x = b.optString(Ceviri.anahtar(s)); if (x.isEmpty() && s.length() > 60) return null; o.add(x.isEmpty() ? s : x); }
         return o;
     }
+    // ---- yapay zeka özeti: kullanıcının Groq/Gemini anahtarıyla; anahtar yoksa ya da kota dolduysa haberin kendi cümleleri ----
+    private static String zk(Context c, String adres, String ulke) { return (Ceviri.acik(c, ulke) || "TR".equals(ulke) ? "tr " : "or ") + adres; }
+    static List<String> zeka(Context c, String adres, String ulke) { return sakli(c, "zeka.json", zk(c, adres, ulke)); }
+    private static volatile String neden = "";
+    static String neden() { return neden; }
+    static boolean zekaHazir(Context c, String adres, String ulke) { return zeka(c, adres, ulke) != null || (Zeka.anahtarlar(c).isEmpty() && sakli(c, adres) != null); }
+    static void zekaYap(Context c, Haber h, String ulke) {
+        if (zeka(c, h.adres, ulke) != null) return;
+        List<String> par = sakli(c, "metinler.json", h.adres);
+        String m = par == null || par.isEmpty() ? h.ozet : android.text.TextUtils.join("\n", par);
+        if (m.length() < 250) { neden = "metin çok kısa"; return; }
+        try { sakla(c, "zeka.json", zk(c, h.adres, ulke), Zeka.ozetle(c, h.baslik, m, Ceviri.acik(c, ulke) || "TR".equals(ulke)), 60); neden = ""; }
+        catch (Exception e) { neden = String.valueOf(e.getMessage()); android.util.Log.w("PanelWidget", "zeka: " + neden); }
+    }
     static void tamCevir(Context c, String adres, String ulke) {
         List<String> l = sakli(c, "metinler.json", adres);
         if (l != null && Ceviri.acik(c, ulke)) Ceviri.yap(c, ulke, l, 14000);

@@ -57,14 +57,18 @@ final class Ayar {
     static int saydam(Context c) { return p(c).getInt("saydam", 45); }
     static int sure(Context c) { return p(c).getInt("sure", 5); }
     static int yazi(Context c) { return p(c).getInt("yazi", 1); }
-    /** Habere dokununca: true = haberin metni widget üzerinde, false = doğrudan Scrollary */
-    static boolean ozetle(Context c) { return p(c).getBoolean("ozetle", true); }
+    /** Habere dokununca: 0 = tam metin, 1 = özet, 2 = doğrudan Scrollary */
+    static int dokununca(Context c) { return p(c).getInt("dokununca", p(c).getBoolean("ozetle", true) ? 0 : 2); }
+    static boolean ozetle(Context c) { return dokununca(c) != 2; }
+    /** Açık haberde özet mi, tam metin mi görünüyor */
+    static boolean ozet(Context c, int id) { return p(c).getBoolean("ozet" + id, false); }
 
     static boolean foto(Context c) { return p(c).getBoolean("foto", true); }
     static void koy(Context c, String k, int v) { p(c).edit().putInt(k, v).apply(); }
     static void koy(Context c, String k, boolean v) { p(c).edit().putBoolean(k, v).apply(); }
     static void koy(Context c, String k, String v) { p(c).edit().putString(k, v).apply(); }
     static String al(Context c, String k, String d) { return p(c).getString(k, d); }
+    static boolean al(Context c, String k, boolean d) { return p(c).getBoolean(k, d); }
     static long an(Context c, String k) { return p(c).getLong(k, 0); }
     static void an(Context c, String k, long v) { p(c).edit().putLong(k, v).apply(); }
 

@@ -49,7 +49,30 @@ public class PanelWidget extends AppWidgetProvider {
             case "yenile": arkada(a, () -> yenile(a, true, 8500)); break;
             case "bicim": Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
             case "ulkeler": case "sehirler": ac(a, id, ne, "", BIR_DK); Cizim.ciz(a, m, id); break;
+            case "gosterge": {   // "KOD;aralık|AD"; AD "#" ise alçak boyutta sıradaki görünüm
+                int ay = deger.lastIndexOf('|');
+                String ad = deger.substring(ay + 1);
+                if (ad.equals("#")) { String s = Ayar.al(a, "gosterge_alcak", "FIYAT"); Ayar.koy(a, "gosterge_alcak", s.equals("FIYAT") ? "RSI" : s.equals("RSI") ? "MACD" : "FIYAT"); }
+                else {
+                    List<String> l = Ayar.liste(a, "gosterge", "RSI|ORT");
+                    if (!l.remove(ad)) l.add(ad);
+                    if (l.isEmpty()) l.add("YOK");
+                    else l.remove("YOK");
+                    if (l.isEmpty()) l.add("YOK");
+                    Ayar.liste(a, "gosterge", l);
+                }
+                ac(a, id, "grafik", deger.substring(0, ay), 2 * BIR_DK);
+                Cizim.ciz(a, m, id);
+                break;
+            }
+            case "metin": {
+                Ayar.koy(a, "ozet" + id, deger.equals("ozet"));
+                Haber h = Cizim.acikHaber(a, id);
+                if (h != null) oku(a, m, id, h);
+                break;
+            }
             case "haber": case "sonraki": {
+                if (ne.equals("haber")) Ayar.koy(a, "ozet" + id, Ayar.dokununca(a) == 1);
                 Haber x = null;
                 try { if (ne.equals("haber")) x = Haber.oku(new JSONObject(deger)); } catch (Exception ignored) { }
                 if (ne.equals("sonraki")) {
@@ -89,10 +112,11 @@ public class PanelWidget extends AppWidgetProvider {
                 break;
             }
             case "grafik": {
-                ac(a, id, "grafik", deger, BIR_DK);
+                ac(a, id, "grafik", deger, 2 * BIR_DK);
                 final String[] x = deger.split(";");
                 final int ar = Integer.parseInt(x[1]);
-                boolean yeni = System.currentTimeMillis() - Veri.grafik(a, x[0], ar).optLong("an") < 3 * BIR_DK;
+                JSONObject eg = Veri.grafik(a, x[0], ar);
+                boolean yeni = eg.has("b") && System.currentTimeMillis() - eg.optLong("an") < 3 * BIR_DK;
                 if (!yeni) Ayar.an(a, "donuyor", System.currentTimeMillis() + 9000);
                 Cizim.ciz(a, m, id);
                 if (!yeni) arkada(a, () -> { try { Veri.grafikCek(a, x[0], ar); } finally { Ayar.an(a, "donuyor", 0); Cizim.ciz(a, m, id); } });
@@ -109,10 +133,11 @@ public class PanelWidget extends AppWidgetProvider {
         Cizim.ciz(a, m, id);
         List<String> o = Ozet.sakli(a, h.adres);
         final boolean yok = o == null || Ozet.sakli(a, "metinler.json", h.adres) == null;
-        if (!yok && Ozet.tam(a, h.adres, ulke) != null) return;
+        final boolean oz = Ayar.ozet(a, id);
+        if (!yok && (oz ? Ozet.zekaHazir(a, h.adres, ulke) : Ozet.tam(a, h.adres, ulke) != null)) return;
         arkada(a, () -> {
             if (yok) Ozet.hazirla(a, h, ulke);
-            Ozet.tamCevir(a, h.adres, ulke);
+            if (oz) Ozet.zekaYap(a, h, ulke); else Ozet.tamCevir(a, h.adres, ulke);
             if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin);
         });
     }

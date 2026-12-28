@@ -119,7 +119,7 @@ public class AyarEkrani extends Activity {
         f.setOnCheckedChangeListener((x, v) -> { Ayar.koy(this, "foto", v); haberDegisti |= v; ciz(); });
         k.addView(f, ust(dp(8)));
         k.addView(yazi("Habere dokununca", 14, SOLUK, false), ust(dp(6)));
-        k.addView(secenek(new String[] { "Widget'ta oku", "Scrollary'de aç" }, Ayar.ozetle(this) ? 0 : 1, i -> Ayar.koy(this, "ozetle", i == 0)), ust(dp(8)));
+        k.addView(secenek(new String[] { "Tam metin", "Özet", "Scrollary" }, Ayar.dokununca(this), i -> Ayar.koy(this, "dokununca", i)), ust(dp(8)));
         k.addView(yazi("Yabancı ülkelerin haberleri", 14, SOLUK, false), ust(dp(6)));
         k.addView(secenek(new String[] { "Türkçe", "Orijinal dilinde" }, "orijinal".equals(Ayar.al(this, "haberdili", "turkce")) ? 1 : 0, i -> {
             final android.content.Context a = getApplicationContext();
@@ -128,6 +128,19 @@ public class AyarEkrani extends Activity {
         }), ust(dp(8)));
         k.addView(dugme("Kaynakları seç", CIZGI, v -> kaynakSec()), ust(dp(6)));
         k.addView(yazi("Haber biçimi (Son dk, Gündem, Tümü) ve ülke doğrudan widget üzerinden değişir. Scrollary'de eklediğin kaynaklar da buraya gelir.", 13, SOLUK, false), ust(dp(10)));
+
+        k = kart(ic, "Yapay zeka özeti");
+        final TextView zd = yazi("", 14, YAZI, false);
+        final Runnable zy = () -> {
+            int g = 0, m = 0;
+            for (String s : Zeka.anahtarlar(this)) if (s.startsWith("gsk_")) g++; else m++;
+            zd.setText(g + m == 0 ? "Anahtar yok: özet, haberin kendi cümlelerinden seçiliyor." : "Kayıtlı: " + g + " Groq, " + m + " Gemini anahtarı");
+        };
+        zy.run();
+        k.addView(zd);
+        k.addView(dugme("Anahtar ekle (kopyaladığını yapıştır)", CIZGI, v -> anahtarEkle(zy)), ust(dp(8)));
+        k.addView(dugme("Anahtarları sil", CIZGI, v -> { Zeka.koy(this, new ArrayList<>()); Ayar.koy(this, "anahtar_alma", true); zy.run(); }), ust(dp(8)));
+        k.addView(yazi("Bu uygulamanın içindeki Scrollary'ye eklediğin anahtarlar kendiliğinden gelir. Anahtarlar yalnızca bu telefonda durur, yedeklere girmez. Özet istediğinde haberin metni Groq'a ya da Gemini'ye gönderilir.", 13, SOLUK, false), ust(dp(10)));
 
         k = kart(ic, "Fiyatlar");
         fiyatKutu = dikey();
@@ -287,6 +300,22 @@ public class AyarEkrani extends Activity {
         t.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
         t.setOnClickListener(is);
         return t;
+    }
+
+    private void anahtarEkle(final Runnable bitince) {
+        final EditText e = new EditText(this);
+        e.setHint("gsk_… ya da AIza…");
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setMaxLines(5);
+        FrameLayout f = new FrameLayout(this);
+        f.setPadding(dp(20), dp(6), dp(20), 0);
+        f.addView(e);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Groq ya da Gemini anahtarı").setView(f).setPositiveButton("Kaydet", (x, i) -> {
+            int n = Zeka.ekle(this, e.getText().toString());
+            if (n > 0) Ayar.koy(this, "anahtar_alma", false);
+            Toast.makeText(this, n > 0 ? n + " anahtar kaydedildi" : Zeka.ayikla(e.getText().toString()).isEmpty() ? "Anahtar bulunamadı. gsk_ ya da AIza ile başlamalı." : "Bu anahtar zaten kayıtlı", Toast.LENGTH_LONG).show();
+            bitince.run();
+        }).setNegativeButton("Vazgeç", null).show();
     }
 
     // ---------------------------------------------------------------- fiyatlar

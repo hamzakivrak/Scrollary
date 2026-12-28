@@ -1,1 +1,1 @@
-Habere dokununca haberin tamamı widget'ın üzerinde açılır.
+Grafiklerde RSI, MACD, 20'lik ortalama ve Bollinger. Habere dokununca yapay zeka özeti seçilebiliyor (kendi Groq ya da Gemini anahtarınla).
