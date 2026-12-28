@@ -49,7 +49,8 @@ if [ "$2" = gazete ]; then
   ay() { adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; }
   ac 328 440 60; dok l_yazi 1 14; cek 80_14; for i in 1 2 3 4; do dok oku_cok 0 1; done; sleep 2; cek 81_18; for i in 1 2 3 4 5 6; do dok oku_cok 0 1; done; sleep 2; cek 82_24
   for i in 1 2 3 4 5 6 7; do dok oku_cok 0 1; done; sleep 2; cek 83_30; dok oku_az 0 2; cek 84_29; dok oku_ev 0 2
-  ay; cek 85_ayar; adb shell input swipe 500 1800 500 1100 400; sleep 1; cek 85b_ayar; adb shell input tap 795 1150; sleep 2; cek 85c_sayi; adb shell input keyevent 67 67 67; adb shell input text 20; sleep 1; dok "Tamam" 0 2; cek 85d_ayar
+  ay; cek 85_ayar; adb shell input tap 795 1812; sleep 2; cek 85c_sayi; adb shell input keyevent 67 67 67; adb shell input text 19; sleep 1; cek 85d_yazildi; dok "Tamam" 0 2; adb shell input keyevent 111; sleep 1; cek 85e_ayar
+  adb shell input tap 932 1812; sleep 2; cek 85f_arti
   ac 328 440 5; cek 82b_liste18; ac 330 167 5; cek 86_kompakt_ana; dok m 0 12; cek 87_kompakt29; dok oku_ev 0 3
   adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
