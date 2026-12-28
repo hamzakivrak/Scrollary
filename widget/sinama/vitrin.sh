@@ -15,7 +15,7 @@ dok() { # dok kaynak-adı [sıra]
 import re,sys
 t=open('u.xml',encoding='utf-8').read()
 d=re.findall(r'<node[^>]*>',t)
-n=[x for x in d if f':id/{sys.argv[1]}"' in x] or [x for x in d if len(sys.argv[1])>3 and re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
+n=[x for x in d if f':id/{sys.argv[1]}"' in x] or [x for x in d if len(sys.argv[1])>2 and re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
 if len(n)>int(sys.argv[2]):
     a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n[int(sys.argv[2])]).groups()))
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
@@ -36,9 +36,10 @@ http.server.HTTPServer(('0.0.0.0',8099),H).serve_forever()
 P
   python3 sahte.py & SAHTE=$!
   X=""; az() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 $X >/dev/null; sleep ${3:-3}; }
-  az 330 167 45; dok f 2 8; cek 90_kompakt_grafik; dok "Fiyat ⇄" 0 3; cek 91_kompakt_rsi; dok "RSI ⇄" 0 3; cek 92_kompakt_macd; dok "MACD ⇄" 0 2; dok pen_ev
+  az 330 167 45; dok f 2 8; cek 90_kompakt_grafik; dok "Fiyat ⇄" 0 3; cek 91_kompakt_rsi; dok "RSI ⇄" 0 3; cek 92_kompakt_macd; dok "MACD" 0 2; dok pen_ev
   az 328 440 5; dok f 2 8; cek 93_buyuk_rsi_ort; dok "MACD" 0 3; dok "Bollinger" 0 3; cek 94_buyuk_hepsi; dok "30 gün" 0 8; cek 95_30gun; dok pen_ev; dok f 1 8; dok "1 yıl" 0 8; cek 96_dolar_yil; dok "RSI" 0 2; dok "MACD" 0 2; dok "Ort. 20" 0 2; dok "Bollinger" 0 2; cek 97_sade; dok pen_ev
   dok l_yazi 1 14; dok "Özet" 0 5; cek 98_ozet_anahtarsiz; dok oku_ev
+  az 200 440 5; dok f 2 8; cek 98b_dar_grafik; dok pen_ev
   X="--es zeka http://10.0.2.2:8099/ --es anahtar gsk_KOTAKOTAKOTAKOTAKOTA0000,gsk_SINAMASINAMASINAMA0000"; az 328 440 5; dok l_yazi 1 12; dok "Özet" 0 8; cek 99_ozet_zeka; dok "Tam metin" 0 4; cek 99b_tam; dok oku_ev
   adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; adb shell input swipe 500 1900 500 900 300; sleep 1; cek 99c_ayar
   kill $SAHTE; adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
