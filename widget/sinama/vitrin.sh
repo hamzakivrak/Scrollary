@@ -22,7 +22,7 @@ if len(n)>int(sys.argv[2]):
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
 if [ "$2" = kaynak ]; then   # Binance kapalıyken fiyat ve grafik; yabancı haber çevirisi
-  adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null
+  sleep 30; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null
   for i in $(seq 1 24); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 5; done
   adb logcat -d -s SINA | sed 's/.*SINA *: //' > $O/sina.txt
   E="--es engel binance"

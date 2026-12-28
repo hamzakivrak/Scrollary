@@ -425,6 +425,13 @@ final class Cizim {
         p.setTextViewText(R.id.pen_ad, w >= 300 ? Veri.ad(kod) : Veri.kisa(kod));
         JSONArray v = g.optJSONArray("v");
         if (v != null && System.currentTimeMillis() - g.optLong("an") < 6 * 3600000L) {
+            JSONObject fy = Ayar.json(c, "fiyat.json").optJSONObject(kod);
+            double oran = fy == null ? 1 : fy.optDouble("v") / v.optDouble(v.length() - 1);
+            if (Veri.tl(kod) != null && Math.abs(oran - 1) > 0.0005 && Math.abs(oran - 1) < 0.08) try {   // vadeli/borsa verisi güncel fiyatla aynı düzeye getirilir
+                JSONArray y = new JSONArray();
+                for (int i = 0; i < v.length(); i++) y.put(v.getDouble(i) * oran);
+                g.put("v", v = y);
+            } catch (Exception ignored) { }
             double son = v.optDouble(v.length() - 1), fark = (son / v.optDouble(0) - 1) * 100;
             JSONObject o = Ayar.json(c, "fiyat.json").optJSONObject(kod);
             p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
@@ -434,7 +441,7 @@ final class Cizim {
             boolean not = rh >= 150 && !g.optString("k").isEmpty();
             if (not) {
                 RemoteViews e = p(R.layout.p_ek);
-                e.setTextViewText(R.id.ek, "Grafik: " + g.optString("k") + "  ·  Fiyat: serbest piyasa");
+                e.setTextViewText(R.id.ek, "Grafik: " + g.optString("k") + ", güncel fiyata göre ölçekli");
                 p.addView(R.id.pen_icerik, e);
                 rh -= 22;
             }

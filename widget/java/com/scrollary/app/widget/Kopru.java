@@ -29,7 +29,7 @@ public final class Kopru {
         i.removeExtra(HABER);
         try {
             Haber n = Haber.oku(new JSONObject(h));
-            JSONObject o = new JSONObject().put("title", n.baslik).put("description", n.ozet).put("link", n.adres).put("image", n.foto).put("source", n.kaynak).put("timestamp", n.zaman).put("content", "").put("categories", new JSONArray()).put("wCevir", !n.cevBaslik.isEmpty());
+            JSONObject o = new JSONObject().put("title", n.baslik).put("description", n.ozet).put("link", n.adres).put("image", n.foto).put("source", n.kaynak).put("timestamp", n.zaman).put("content", "").put("categories", new JSONArray()).put("wCevir", !n.cevBaslik.isEmpty()).put("wBaslik", n.cevBaslik);
             ac(web, o.toString(), 0);
         } catch (Exception ignored) { }
     }
@@ -40,7 +40,8 @@ public final class Kopru {
         String js = "(function(o){try{if(document.readyState!=='complete'||typeof window.openModal!=='function'||typeof openModalSafe!=='function')return 'bekle';"
             + "if(!window.__wAsil&&typeof window.langMode==='function'){window.__wAsil=window.langMode;window.langMode=function(){var m=document.getElementById('newsModal');"
             + "if(window.__wAn&&Date.now()-window.__wAn>4000&&!(m&&m.style.display==='flex'))window.__wAn=0;return window.__wAn?'read':window.__wAsil();};}"
-            + "window.__wAn=o.wCevir?Date.now():0;o.date=new Date(o.timestamp);window.openModal(o);return 'tamam';}catch(e){return 'hata';}})(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")";
+            + "window.__wAn=o.wCevir?Date.now():0;o.date=new Date(o.timestamp);window.openModal(o);"
+            + "if(o.wCevir)[300,1500,4000].forEach(function(s){setTimeout(function(){var b=document.getElementById('modalTitle');if(b&&window.__wAn&&(b.dataset.w===o.link||b.textContent.trim()===o.title.trim())){b.dataset.w=o.link;b.textContent=o.wBaslik;}},s);});return 'tamam';}catch(e){return 'hata';}})(" + json.replace("\u2028", " ").replace("\u2029", " ") + ")";
         web.evaluateJavascript(js, v -> {
             if (v != null && v.contains("bekle") && kez < 80) new Handler(Looper.getMainLooper()).postDelayed(() -> { if (w.get() != null) try { ac(w.get(), json, kez + 1); } catch (Exception ignored) { } }, 500);
         });

@@ -89,7 +89,8 @@ final class Borsa {
                 break;
             case "GUMUS": m.put("yahoo", () -> ad(yahoo("SI=F", ar), "gümüş vadeli (COMEX)")); break;
             case "USD": m.put("yahoo", () -> ad(yahoo("TRY=X", ar), "")); coin(m, "USDTTRY", ar, "USDT/TRY"); break;
-            case "EUR": case "GBP": case "CHF": case "SAR": m.put("yahoo", () -> ad(yahoo(kod + "TRY=X", ar), "")); break;
+            case "SAR": m.put("yahoo", () -> { JSONObject o = yahoo("TRY=X", ar); JSONArray v = o.getJSONArray("v"), y = new JSONArray(); for (int i = 0; i < v.length(); i++) y.put(v.getDouble(i) / 3.75); return ad(o.put("v", y), "dolar/TL (riyal dolara sabit)"); }); break;
+            case "EUR": case "GBP": case "CHF": m.put("yahoo", () -> ad(yahoo(kod + "TRY=X", ar), "")); break;
             case "XU100": m.put("yahoo", () -> ad(yahoo("XU100.IS", ar), "")); break;
             case "CEYREK": break;
             default:
@@ -132,6 +133,7 @@ final class Borsa {
         long son = 0;
         for (int i = t.length() - 1; i >= 0 && son == 0; i--) if (!k.isNull(i)) son = t.getLong(i);
         for (int i = 0; i < t.length(); i++) if (!k.isNull(i) && k.getDouble(i) > 0 && (ar > 0 || t.getLong(i) >= son - 86400)) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); }
+        if (ar == 0 && v.length() < 8) { z = new JSONArray(); v = new JSONArray(); for (int i = 0; i < t.length(); i++) if (!k.isNull(i) && k.getDouble(i) > 0) { z.put(t.getLong(i) * 1000); v.put(k.getDouble(i)); } }
         return dolu(z, v);
     }
     /** İki seriyi zamana göre eşleyip çarpar. */
