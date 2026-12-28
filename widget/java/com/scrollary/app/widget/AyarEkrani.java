@@ -132,9 +132,9 @@ public class AyarEkrani extends Activity {
         k = kart(ic, "Yapay zeka özeti");
         final TextView zd = yazi("", 14, YAZI, false);
         final Runnable zy = () -> {
-            int g = 0, m = 0;
-            for (String s : Zeka.anahtarlar(this)) if (s.startsWith("gsk_")) g++; else m++;
-            zd.setText(g + m == 0 ? "Anahtar yok: özet, haberin kendi cümlelerinden seçiliyor." : "Kayıtlı: " + g + " Groq, " + m + " Gemini anahtarı");
+            int groq = 0, gemini = 0;
+            for (String zk : Zeka.anahtarlar(this)) if (zk.startsWith("gsk_")) groq++; else gemini++;
+            zd.setText(groq + gemini == 0 ? "Anahtar yok: özet, haberin kendi cümlelerinden seçiliyor." : "Kayıtlı: " + groq + " Groq, " + gemini + " Gemini anahtarı");
         };
         zy.run();
         k.addView(zd);
