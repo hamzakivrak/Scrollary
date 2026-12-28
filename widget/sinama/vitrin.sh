@@ -46,18 +46,11 @@ P
   exit 0
 fi
 if [ "$2" = mum ]; then
-  ac 328 440 50; cek 80_ana; dok m_ileri 0 2; cek 81_ileri; dok m_ileri 0 1; dok m_geri 0 2; cek 82_geri
-  dok f 2 8; cek 83_grafik; dok "Mum" 0 3; cek 84_mum; dok "15 dk" 0 7; cek 85_15dk; dok "◀" 0 2; cek 86_ok1
-  for i in 1 2 3 4 5 6; do adb shell input tap 210 1493; sleep 0.25; done; sleep 2; cek 87_ok_hizli; adb shell input tap 400 1100; sleep 2; cek 88_dokun
-  dok "1 ay" 0 7; cek 89_1ay; dok "4 sa" 0 7; dok pen_ev; dok f 1 8; dok "4 sa" 0 7; cek 90_dolar4sa; dok "1 hf" 0 7; dok "MACD" 0 2; dok "Boll" 0 2; dok "◀" 0 2; cek 91_dolar_hf; dok im_kapat 0 1; dok pen_ev
-  ac 330 167 5; cek 70_kompakt; dok m_ileri 0 2; cek 71_kompakt_ileri; dok f 2 5; cek 72_k_grafik; dok "Çizgi" 0 2; cek 73_k_mum; dok "⇄" 0 2; cek 74_k_periyot; dok "1sa" 0 7; adb shell input tap 500 1180; sleep 2; cek 75_k_imlec; dok "◀" 0 2; cek 76_k_ok; dok "Çubuğu" 0 2; dok pen_ev
-  adb shell run-as $P cat shared_prefs/panel_widget.xml > ay.xml; python3 - <<'Q'
-t=open('ay.xml',encoding='utf-8').read().replace('</map>','<int name="boy_liste" value="19" /></map>')
-open('ay.xml','w',encoding='utf-8').write(t)
-Q
-  adb shell am force-stop $P; adb push ay.xml /data/local/tmp/ay.xml >/dev/null; adb shell "cat /data/local/tmp/ay.xml | run-as $P sh -c 'cat > shared_prefs/panel_widget.xml'"
-  ac 330 167 5; cek 77_kompakt19; ac 328 440 5; cek 92_buyuk19; ac 165 440 4; cek 93_dar19
-  adb logcat -c; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null; for i in $(seq 40); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 4; done; adb logcat -d -s SINA | grep -v " fiyat " > $O/sina.txt
+  ac 328 440 50; dok f 2 8; dok "Mum" 0 3; dok "15 dk" 0 7; dok "◀" 0 2; cek 86_ok1
+  for i in 1 2 3 4 5 6 7 8; do adb shell input tap 210 1538; done; sleep 3; cek 87_ok_hizli; adb shell input tap 860 1538; sleep 2; cek 88_ok_sag
+  dok im_kapat 0 1; dok pen_ev; dok f 1 8; dok "4 sa" 1 7; dok "MACD" 0 2; dok "Boll" 0 2; dok "◀" 0 2; cek 90_dolar4sa; dok "7 gün" 0 7; cek 91_dolar7; dok pen_ev; dok f 0 8; dok "1 gün" 0 7; dok "◀" 0 2; cek 92_ons; dok im_kapat 0 1; dok pen_ev
+  ac 330 167 5; dok f 2 5; adb shell input tap 500 1180; sleep 2; cek 75_k_imlec; dok "Kapat" 0 2; cek 76_k_kapali; dok pen_ev
+  adb logcat -c; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true --activity-clear-task >/dev/null; for i in $(seq 40); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 4; done; adb logcat -d -s SINA | grep -v " fiyat " > $O/sina.txt
   adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi

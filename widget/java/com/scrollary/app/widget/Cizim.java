@@ -556,8 +556,8 @@ final class Cizim {
             RemoteViews e = sira(null, iw);
             boolean ok = iw >= 270;
             if (ok) e.addView(R.id.sira, ok(deger, -1));
-            String[][] ad = { { "RSI", "RSI" }, { "MACD", dar ? "Mcd" : "MACD" }, { "ORT", dar ? "Ort" : "Ort.20" }, { "BOL", dar ? "Bol" : "Boll." }, { "MUM", "Mum" } };
-            for (String[] a : ad) e.addView(R.id.sira, dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
+            String[][] ad = { { "RSI", "RSI" }, { "MACD", dar ? "Mcd" : "MACD" }, { "ORT", iw < 330 ? "Ort" : "Ort.20" }, { "BOL", dar ? "Bol" : "Boll." }, { "MUM", "Mum" } };
+            for (String[] a : ad) e.addView(R.id.sira, kucuk(dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0]))));
             if (ok) e.addView(R.id.sira, ok(deger, 1));
             p.addView(R.id.pen_alt, e);
             if (ferah) { p.addView(R.id.pen_alt, sureler(kod, ar, false, iw, "Süre")); p.addView(R.id.pen_alt, sureler(kod, ar, true, iw, "Periyot")); }
@@ -571,7 +571,7 @@ final class Cizim {
                 s = sira(null, iw);
                 s.addView(R.id.sira, ok(deger, -1));
                 s.addView(R.id.sira, ok(deger, 1));
-                s.addView(R.id.sira, dugme("Çubuğu kapat", false, is("imlec", deger + "|0")));
+                s.addView(R.id.sira, dugme("Kapat", false, is("imlec", deger + "|0")));
             } else s = sureler(kod, ar, per && !dar, iw, dar ? "" : null);
             s.addView(R.id.sira, kucuk(dugme(gor.equals("FIYAT") ? "Çizgi" : gor.equals("MUM") ? "Mum" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#"))));
             p.addView(R.id.pen_alt, s);
@@ -597,7 +597,7 @@ final class Cizim {
         }
         return s;
     }
-    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); return d; }
+    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); d.setInt(R.id.d, "setMaxLines", 1); return d; }
     private RemoteViews ok(String deger, int yon) {
         RemoteViews d = dugme(yon < 0 ? "◀" : "▶", false, is("ok", deger + "|" + yon));
         d.setContentDescription(R.id.d, yon < 0 ? "Çubuğu sola kaydır" : "Çubuğu sağa kaydır");
@@ -614,10 +614,10 @@ final class Cizim {
         parca(b, "   ", (fark < 0 ? "−" : "+") + "%" + String.format(tr, "%.2f", Math.abs(fark)), fark < 0 ? KIRMIZI : YESIL);
         if (!uzun) rsiParca(b, s, k);
         b.append("\n");
-        parca(b, uzun ? "Açılış " : "A ", Bicim.sayi(s.o[k]), BEYAZ);
+        parca(b, uzun ? "Aç " : "A ", Bicim.sayi(s.o[k]), BEYAZ);
         parca(b, uzun ? "  Maks " : "  Y ", Bicim.sayi(s.h[k]), BEYAZ);
         parca(b, uzun ? "  Min " : "  D ", Bicim.sayi(s.l[k]), BEYAZ);
-        parca(b, uzun ? "  Kapanış " : "  K ", Bicim.sayi(s.v[k]), BEYAZ);
+        parca(b, uzun ? "  Kap " : "  K ", Bicim.sayi(s.v[k]), BEYAZ);
         if (!uzun) return b;
         b.append("\n");
         rsiParca(b, s, k);
