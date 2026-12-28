@@ -1,1 +1,1 @@
-Haberin tam metni de widget üzerinde okunuyor: özet ekranındaki "Tam metin" düğmesine dokun. Ayarlardan hep tam metinle açılmasını seçebilirsin.
+Habere dokununca haberin tamamı widget'ın üzerinde açılır.

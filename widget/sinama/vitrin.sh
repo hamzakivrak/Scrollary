@@ -22,11 +22,11 @@ if len(n)>int(sys.argv[2]):
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
 if [ "$2" = ozet ]; then
-  ac 330 167 45; dok m 0 12; cek 80_kompakt; dok "Tam metin" 0 6; cek 81_kompakt_tam; dok "Özet" 0 3; cek 82_ozete_dondu
-  dok oku_ev 0 3; ac 328 440 5; dok l_yazi 1 13; dok "Tam metin" 0 8; cek 83_tam; for i in 1 2 3; do adb shell input swipe 540 1500 540 900 300; sleep 1; done; cek 84_tam_kaydi
-  dok "Sonraki" 0 14; cek 85_sonraki_tam; dok oku_ev 0 3; dok ulke; dok Almanya 0 24; dok l_yazi 1 14; dok "Tam metin" 0 18; cek 86_almanya_tam
+  ac 330 167 45; dok m 0 12; cek 80_kompakt; for i in 1 2; do adb shell input swipe 540 1300 540 1130 300; sleep 1; done; cek 81_kompakt_kaydi; dok "Sonraki" 0 12; cek 82_sonraki
+  dok oku_ev 0 3; ac 328 440 5; dok l_yazi 1 14; cek 83_tam; for i in 1 2 3; do adb shell input swipe 540 1500 540 900 300; sleep 1; done; cek 84_tam_kaydi
+  dok oku_ev 0 3; dok ulke; dok Almanya 0 24; dok l_yazi 1 25; cek 86_almanya_tam
   dok "Sonraki" 0 25; cek 87_almanya_tam2
-  dok oku_ev; ac 165 330 3; dok m 0 14; cek 88_dar; dok oku_ev; ac 328 440 4; dok l_yazi 1 14; dok "Scrollary" 0 25; cek 89_scrollary
+  dok oku_ev; ac 165 330 3; dok m 0 16; cek 88_dar; dok oku_ev; ac 328 440 4; dok l_yazi 1 14; dok "Scrollary'de" 0 25; cek 89_scrollary
   for u in TR DE; do adb shell run-as $P cat files/w_haber_$u.json > h_$u.json; python3 -c "import json,collections as c;d=json.load(open('h_$u.json'));t=c.Counter(x['s'] for x in d);b=c.Counter(x['s'] for x in d if len(x.get('d',''))<20);print('$u özetsiz/toplam',{k:(b[k],t[k]) for k in t})"; done
   adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
