@@ -49,7 +49,7 @@ public class ListeServis extends RemoteViewsService {
             if (o != null && !o.isEmpty()) s.addAll(o);
             else if (h.gorOzet().length() > 20) s.add(h.gorOzet());
             if (bekle) s.add("Özet hazırlanıyor…");
-            else if (s.size() == 1) s.add("Bu haberin özeti alınamadı. \"Scrollary'de oku\" düğmesiyle açabilirsin.");
+            else if (s.size() == 1) s.add("Bu site özet vermiyor. \"Scrollary'de oku\" düğmesiyle açabilirsin.");
             if (alcak) s.add(Cizim.alt(h));   // üst satır olmadığı için kaynak metnin sonunda
         }
         @Override public void onDestroy() { }

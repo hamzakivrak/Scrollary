@@ -29,6 +29,7 @@ if [ "$2" = ozet ]; then
   dok oku_ev 0 3; dok ulke; dok Almanya 0 22; dok l_yazi 0 22; cek 86_almanya_ozet
   dok oku_ev; ac 165 330 3; dok m 0 20; cek 87_dar
   dok oku_ev; ac 328 440 4; dok l_yazi 1 14; cek 89_almanya2; dok "Scrollary'de" 0 25; cek 88_scrollary
+  for u in TR DE; do adb shell run-as $P cat files/w_haber_$u.json > h_$u.json; python3 -c "import json,collections as c;d=json.load(open('h_$u.json'));t=c.Counter(x['s'] for x in d);b=c.Counter(x['s'] for x in d if len(x.get('d',''))<20);print('$u özetsiz/toplam',{k:(b[k],t[k]) for k in t})"; done
   adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi

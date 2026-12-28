@@ -24,7 +24,7 @@ final class Ozet {
     private static final Pattern GOVDE = Pattern.compile("\"articleBody\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.){200,})\"", F), PAR = Pattern.compile("<p\\b[^>]*>(.*?)</p>", F),
         AT = Pattern.compile("<(script|style|nav|footer|header|aside|form|figure|noscript)\\b.*?</\\1>", F), META = Pattern.compile("<meta[^>]+(?:property|name)=[\"'](?:og:)?description[\"'][^>]*>", F), ICERIK = Pattern.compile("content=\"([^\"]*)\"|content='([^']*)'", F),
         CUMLE = Pattern.compile("(?<=[.!?…][\"”’»]?)\\s+(?=[\\p{Lu}\\d\"“«‘¿¡]|[\\u0600-\\u06FF\\u0900-\\u097F])");
-    private static final Pattern COP = Pattern.compile("abone ol|tıklayın|tıklayınız|çerez|reklam|bizi takip|uygulamayı indir|yorum yap|tüm hakları|©|fotoğraf:|kaynak:|haberin devamı|ilgili haber|bildirimleri aç|whatsapp kanal|cookie|newsletter|subscribe|sign up|all rights|anzeige|abonnieren|datenschutz|s'abonner|suscr[íi]b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern COP = Pattern.compile("abone ol|tıklayın|tıklayınız|çerez|reklam|bizi takip|uygulamayı indir|yorum yap|tüm hakları|©|fotoğraf:|kaynak:|haberin devamı|ilgili haber|bildirimleri aç|whatsapp kanal|cookie|javascript|crawl|unbefugt|automatisierten zugriff|automated access|robots|newsletter|subscribe|sign up|all rights|anzeige|abonnieren|datenschutz|s'abonner|suscr[íi]b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     static List<String> sakli(Context c, String adres) {
         JSONArray a = Ayar.json(c, "ozetler.json").optJSONArray(adres);
@@ -38,17 +38,6 @@ final class Ozet {
         try { l = sec(metin(Net.text(h.adres, 2500000, 7000)), h.baslik); } catch (Exception e) { android.util.Log.w("PanelWidget", "özet " + e); }
         int uz = 0;
         for (String s : l) uz += s.length();
-        if (uz < 250) try {   // sayfasını kapatan siteler: Scrollary'nin de kullandığı okuyucu servis
-            StringBuilder b = new StringBuilder();
-            for (String p : Net.text("https://r.jina.ai/" + h.adres, 1500000, 12000).split("\n+")) {
-                p = p.replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)", " ").replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replaceAll("[*_`]{1,3}", "").trim();
-                if (p.length() > 70 && !p.matches("^(#|>|\\||Title:|URL Source:|Published Time:|Markdown Content:).*") && !COP.matcher(p).find()) b.append(p).append(' ');
-            }
-            List<String> y = sec(b.toString(), h.baslik);
-            int n = 0;
-            for (String s : y) n += s.length();
-            if (n > uz) { l = y; uz = n; }
-        } catch (Exception e) { android.util.Log.w("PanelWidget", "özet yedeği " + e); }
         if (uz < h.ozet.length() || uz < 120) { l = new ArrayList<>(); if (h.ozet.length() > 20) for (String s : CUMLE.split(h.ozet)) l.add(s); }
         if (!l.isEmpty() && Ceviri.acik(c, ulke)) {
             Ceviri.yap(c, ulke, l, 6000);
