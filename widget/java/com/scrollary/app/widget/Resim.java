@@ -134,7 +134,7 @@ final class Resim {
         int adim = w >= 260 ? 4 : 6;
         for (int i = 0; i < n; i += adim) {
             c.drawCircle(x[i], y[i], 2.6f, p);
-            etiket(c, Math.round(t.optDouble(bas + i)) + "°", x[i], y[i] - 6, w, ty);
+            etiket(c, Math.round(t.optDouble(bas + i)) + "°", x[i], Math.min(y[i], Math.min(y[Math.max(0, i - 1)], y[Math.min(n - 1, i + 1)])) - 6, w, ty);
             etiket(c, i == 0 ? "Şimdi" : f.format(new Date(z.optLong(bas + i) * 1000)) + ":00", x[i], h - 5, w, sa);
         }
         return b;

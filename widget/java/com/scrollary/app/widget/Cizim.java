@@ -96,16 +96,16 @@ final class Cizim {
         else {
             boolean buyuk = h >= 225;
             r.addView(R.id.ust, baslik(buyuk ? R.layout.p_bas_buyuk : R.layout.p_bas));
-            int kalan = h - 15 - (buyuk ? 91 : 55);
+            int kalan = h - 15 - (buyuk ? 81 : 55);
             if (kalan >= 40) { r.addView(R.id.ust, fiyat(buyuk)); kalan -= buyuk ? 51 : 35; }
             List<Haber> l = Veri.liste(c, Ayar.bicim(c, id), Ayar.ulke(c, id));
-            if (!buyuk) { if (kalan >= 40) r.addView(R.id.dolgu, serit(l)); }
+            if (!buyuk) { if (kalan >= 40) r.addView(R.id.dolgu, serit(l, kalan)); }
             else {
                 r.addView(R.id.ust, sekme());
                 kalan -= 39;
                 if (l.isEmpty()) r.addView(R.id.dolgu, bos());
-                else if (kalan >= 175 && l.size() > 3) {   // öne çıkan haberler kendiliğinden değişir, altında kaydırılan liste durur
-                    r.addView(R.id.ust, manset(l, R.layout.p_manset, false));
+                else if (kalan >= 165 && l.size() >= 5) {   // öne çıkan haberler kendiliğinden değişir, altında kaydırılan liste durur
+                    r.addView(R.id.ust, manset(l.subList(0, ust(l)), R.layout.p_manset, false));
                     listeKur(r);
                     liste = true;
                 } else r.addView(R.id.dolgu, manset(l, R.layout.p_manset_dolu, kalan >= 125));
@@ -120,10 +120,11 @@ final class Cizim {
         RemoteViews r = p(l);
         r.setOnClickPendingIntent(R.id.saat_kutu, PendingIntent.getActivity(c, 0, new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         r.setOnClickPendingIntent(R.id.ayar, ekran(new Intent(c, AyarEkrani.class).putExtra("id", id), "ayar"));
-        String tr = w >= 345 || l == R.layout.p_bas_buyuk && w >= 335 ? "d MMMM EEEE" : "d MMM EEEE";
+        String tr = w >= 345 || l == R.layout.p_bas_buyuk && w >= 335 ? "d MMMM EEEE" : w < 290 && l != R.layout.p_dar ? "d MMM EEE" : "d MMM EEEE";
         r.setCharSequence(R.id.tarih, "setFormat12Hour", tr);
         r.setCharSequence(R.id.tarih, "setFormat24Hour", tr);
         if (l != R.layout.p_dar) {
+            r.setViewVisibility(R.id.yenile_kutu, w < 290 ? View.GONE : View.VISIBLE);
             r.setOnClickPendingIntent(R.id.yenile, is("yenile", ""));
             boolean don = System.currentTimeMillis() < Ayar.an(c, "donuyor");
             r.setViewVisibility(R.id.donuyor, don ? View.VISIBLE : View.GONE);
@@ -195,7 +196,7 @@ final class Cizim {
     }
     private String[] ulke() { String k = Ayar.ulke(c, id); for (String[] u : ULKE) if (u[0].equals(k)) return u; return ULKE[0]; }
 
-    private RemoteViews serit(List<Haber> l) {
+    private RemoteViews serit(List<Haber> l, int kalan) {
         RemoteViews r = p(R.layout.p_serit);
         String b = Ayar.bicim(c, id);
         String[] u = ulke();
@@ -206,10 +207,12 @@ final class Cizim {
         r.setOnClickPendingIntent(R.id.ulke, is("ulkeler", ""));
         r.removeAllViews(R.id.cevir);
         if (l.isEmpty()) { RemoteViews m = p(R.layout.m_kucuk); m.setTextViewText(R.id.m_baslik, bosYazi()); m.setTextViewText(R.id.m_alt, ""); r.addView(R.id.cevir, m); return r; }
-        int satir = h >= 150 ? 3 : 2;
-        doldur(r, l, R.layout.m_kucuk, 15, false, satir);
+        doldur(r, l, R.layout.m_kucuk, 15, false, kalan >= 74 ? 3 : 2);
         return r;
     }
+    /** Büyük düzende ilk haberler üstte sırayla değişir, kalanlar listede durur: aynı haber iki yerde görünmez. */
+    private static int ust(List<Haber> l) { return l.size() >= 9 ? 6 : l.size() >= 5 ? 3 : l.size(); }
+    static List<Haber> kalan(List<Haber> l) { return l.size() >= 5 ? l.subList(ust(l), l.size()) : l; }
     private RemoteViews manset(List<Haber> l, int duzen, boolean ozet) {
         RemoteViews r = p(duzen);
         r.removeAllViews(R.id.cevir);
@@ -225,7 +228,12 @@ final class Cizim {
             RemoteViews m = p(duzen);
             m.setTextViewText(R.id.m_baslik, x.baslik);
             m.setInt(R.id.m_baslik, "setMaxLines", satir + (duzen == R.layout.m_dar ? 3 : 0));
-            m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && h < 150 ? 13 : 14) + boy);
+            m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && satir == 2 ? 13 : 14) + boy);
+            if (duzen == R.layout.m_kucuk && satir == 2 && x.baslik.length() * (13 + boy) * 0.55f > 2 * (w - 126)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
+                m.setInt(R.id.m_baslik, "setMaxLines", 3);
+                m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                m.setViewVisibility(R.id.m_alt, View.GONE);
+            }
             if (x.tepki || x.kaynakSayisi >= 5) m.setTextColor(R.id.m_baslik, vurgu);
             m.setTextViewText(R.id.m_alt, alt(x) + (duzen == R.layout.m_dar ? "" : "  ·  " + (i + 1) + "/" + n));
             if (duzen == R.layout.m_buyuk) {
@@ -322,7 +330,7 @@ final class Cizim {
             p.setTextViewText(R.id.pen_ad, "Haber ülkesi");
             RemoteViews s = null;
             for (int i = 0; i < ULKE.length; i++) {
-                if (i % 4 == 0) { s = p(R.layout.p_sira); s.removeAllViews(R.id.sira); }
+                if (i % 4 == 0) { s = p(ih >= 180 ? R.layout.p_sira_kisa : R.layout.p_sira); s.removeAllViews(R.id.sira); }
                 s.addView(R.id.sira, dugme(ULKE[i][1] + "\n" + ULKE[i][2], ULKE[i][0].equals(Ayar.ulke(c, id)), is("ulke", ULKE[i][0])));
                 if (i % 4 == 3) p.addView(R.id.pen_icerik, s);
             }
@@ -332,7 +340,7 @@ final class Cizim {
             int n = Math.min(l.size(), 6) + 2;
             RemoteViews s = null;
             for (int i = 0; i < 8; i++) {
-                if (i % 4 == 0) { if (i >= n) break; s = p(R.layout.p_sira); s.removeAllViews(R.id.sira); }
+                if (i % 4 == 0) { if (i >= n) break; s = p(ih >= 180 ? R.layout.p_sira_kisa : R.layout.p_sira); s.removeAllViews(R.id.sira); }
                 if (i == 0) s.addView(R.id.sira, dugme("📍\nKonumum", true, is("sehir", Veri.OTO)));
                 else if (i < n - 1) s.addView(R.id.sira, dugme(l.get(i - 1).split(";")[0], false, is("sehir", l.get(i - 1))));
                 else if (i == n - 1) s.addView(R.id.sira, dugme("＋\nŞehir ekle", false, ekran(new Intent(c, AyarEkrani.class).putExtra("id", id).putExtra("git", "sehir"), "sehir")));
@@ -357,7 +365,8 @@ final class Cizim {
         if (a == null) { RemoteViews b = p(R.layout.p_bos); b.setTextViewText(R.id.bos_yazi, System.currentTimeMillis() < Ayar.an(c, "donuyor") ? "Hava durumu geliyor…" : "Hava durumuna ulaşılamadı."); p.addView(R.id.pen_icerik, b); return; }
         p.setTextViewText(R.id.pen_deger, Math.round(a.optDouble("temperature_2m")) + "°");
         p.setTextViewText(R.id.pen_ek, Bicim.havaAd(a.optInt("weather_code")));
-        if (ih >= 175) {
+        boolean kisa = ih >= 175;
+        if (kisa) {
             if (a.has("wind_speed_10m")) {
                 RemoteViews e = p(R.layout.p_ek);
                 e.setTextViewText(R.id.ek, "Hissedilen " + Math.round(a.optDouble("apparent_temperature")) + "°  ·  Nem %" + a.optInt("relative_humidity_2m") + "  ·  Rüzgâr " + Math.round(a.optDouble("wind_speed_10m")) + " km/sa");
@@ -365,11 +374,11 @@ final class Cizim {
                 ih -= 22;
             }
             RemoteViews e = p(R.layout.p_resim);
-            e.setImageViewBitmap(R.id.resim, Resim.saatler(v, iw, ih / 2, yog, vurgu));
+            e.setImageViewBitmap(R.id.resim, Resim.saatler(v, iw, ih - 92, yog, vurgu));
             e.setContentDescription(R.id.resim, "Önümüzdeki 24 saatin sıcaklık eğrisi");
             p.addView(R.id.pen_icerik, e);
         }
-        RemoteViews g = p(R.layout.p_gunler);
+        RemoteViews g = p(kisa ? R.layout.p_gunler_kisa : R.layout.p_gunler);
         gunler(g, k, 5);
         p.addView(R.id.pen_icerik, g);
     }

@@ -20,7 +20,7 @@ public class ListeServis extends RemoteViewsService {
         private List<Haber> l = new ArrayList<>();
         Liste(Context c, int id) { this.c = c; this.id = id; }
         @Override public void onCreate() { }
-        @Override public void onDataSetChanged() { l = Veri.liste(c, Ayar.bicim(c, id), Ayar.ulke(c, id)); }
+        @Override public void onDataSetChanged() { l = Cizim.kalan(Veri.liste(c, Ayar.bicim(c, id), Ayar.ulke(c, id))); }
         @Override public void onDestroy() { }
         @Override public int getCount() { return l.size(); }
         @Override public RemoteViews getViewAt(int i) { return i < l.size() ? Cizim.satir(c, l.get(i)) : null; }

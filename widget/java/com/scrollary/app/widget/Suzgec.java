@@ -92,7 +92,8 @@ final class Suzgec {
             bul.haber.add(h);
             bul.son = h.zaman;
         }
-        List<Haber> out = new ArrayList<>();
+        List<Haber> out = new ArrayList<>(), arka = new ArrayList<>();
+        Set<Kume> zayif = new HashSet<>();   // iki kaynağın yazdığı ama tepki kelimesi olmayan olaylar: yalnızca liste kısa kalırsa sona eklenir
         final Map<Haber, Double> puan = new HashMap<>();
         for (Kume c : kume) {
             Set<String> kay = new HashSet<>(), yakin = new HashSet<>(), soz = new HashSet<>();
@@ -110,15 +111,18 @@ final class Suzgec {
             }
             ek = Math.min(2, ek);
             int n = kay.size();
-            if (!(n >= 3 || (n >= 2 && ek >= 1))) continue;
+            if (n < 2) continue;
+            if (!(n >= 3 || ek >= 1)) zayif.add(c);
             Haber k = yuz.kopya();
             k.kaynakSayisi = n;
             k.tepki = tepki;
             k.zaman = c.son;
             puan.put(k, ((n - 1) + 0.6 * yakin.size() + 0.8 * ek) * Math.exp(-(simdi - c.son) / (double) SAAT / 20));
-            out.add(k);
+            (zayif.contains(c) ? arka : out).add(k);
         }
         Collections.sort(out, (a, b) -> b.kaynakSayisi != a.kaynakSayisi ? b.kaynakSayisi - a.kaynakSayisi : Double.compare(puan.get(b), puan.get(a)));
+        Collections.sort(arka, (a, b) -> Long.compare(b.zaman, a.zaman));
+        for (Haber h : arka) if (out.size() < 12) out.add(h);
         return out.size() > 40 ? new ArrayList<>(out.subList(0, 40)) : out;
     }
 

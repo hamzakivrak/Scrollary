@@ -1,4 +1,5 @@
 #!/bin/bash
+mkdir -p goruntu; exec > >(tee goruntu/adimlar.txt) 2>&1
 # Sanal telefonda widget'ı farklı boyutlarda açar, dokunur, ekran görüntüsü alır.
 P=com.scrollary.app.deneme; O=goruntu; mkdir -p $O
 adb install -r -g "$1"
@@ -13,13 +14,13 @@ dok() { # dok kaynak-adı [sıra]
   python3 - "$1" "${2:-0}" <<'P' > yer.txt
 import re,sys
 t=open('u.xml',encoding='utf-8').read()
-n=[x for x in re.findall(r'<node[^>]*>',t) if f':id/{sys.argv[1]}"' in x or f'text="{sys.argv[1]}' in x]
+n=[x for x in re.findall(r'<node[^>]*>',t) if f':id/{sys.argv[1]}"' in x or re.search('text="[^"]*'+re.escape(sys.argv[1]),x)]
 if len(n)>int(sys.argv[2]):
     a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n[int(sys.argv[2])]).groups()))
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
-ac 330 167 28; cek 01_kompakt
+ac 330 167 30; cek 01_kompakt
 sleep 6; cek 02_kompakt_sonraki
 dok bicim; cek 03_kompakt_bicim
 dok ulke; cek 04_kompakt_ulkeler
@@ -35,6 +36,7 @@ dok b_tum; cek 12_buyuk_tum
 dok b_gundem
 dok hava_kutu; cek 13_buyuk_hava
 dok pen_dugme; cek 14_buyuk_sehir
+dok "Şehir ekle" 0 5; adb shell input text Zonguldak; sleep 5; cek 14b_sehir_ara; dok Zonguldak 1 3; dok Bitti; ac 328 440 3; dok hava_kutu; dok pen_dugme; dok Zonguldak 0 5; cek 14c_zonguldak
 dok pen_ev; dok f 0 6; cek 15_buyuk_grafik
 dok "1 yıl" 0 6; cek 16_buyuk_grafik_yil
 sleep 62; cek 17_buyuk_kendiliginden_kapandi
@@ -42,7 +44,7 @@ ac 328 260 4; cek 20_orta
 ac 165 330 4; cek 21_dar
 ac 250 110 4; cek 22_en_kucuk
 ac 392 560 4; cek 23_cok_buyuk
-dok l 0 14; cek 24_haber_scrollaryde
+dok l 0 25; cek 24_haber_scrollaryde
 adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; cek 30_ayar
 adb shell input swipe 500 1900 500 700 300; sleep 2; cek 31_ayar_alt
 dok "＋ Fiyat" 0 5; adb shell input text AVAX; sleep 3; cek 32_fiyat_ara

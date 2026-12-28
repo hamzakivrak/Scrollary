@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 /** Haber, hava ve fiyat verisini çeker, telefonda saklar. */
 final class Veri {
     static final String OTO = "Konumum";
-    private static final ExecutorService HAVUZ = Executors.newFixedThreadPool(10), UST = Executors.newCachedThreadPool();   // UST: HAVUZ'daki işleri bekleyen işler
+    private static final ExecutorService HAVUZ = Executors.newFixedThreadPool(20), UST = Executors.newCachedThreadPool();   // UST: HAVUZ'daki işleri bekleyen işler
 
     // ------------------------------------------------------------------ HABER
     static final class Kaynak { String ad, url; boolean ek; }
@@ -88,7 +88,7 @@ final class Veri {
                 degerlendir(l, ad.get(i), kayit, simdi);
                 gelen.add(ad.get(i));
                 for (Haber h : l) if (var.add(temiz(h.adres))) hepsi.add(h);
-            } catch (Exception e) { is.get(i).cancel(true); durum.append(ad.get(i)).append(" yok; "); }
+            } catch (Exception e) { is.get(i).cancel(true); Throwable s = e.getCause() == null ? e : e.getCause(); durum.append(ad.get(i)).append(" YOK ").append(s.getClass().getSimpleName()).append(' ').append(String.valueOf(s.getMessage()).replaceAll("[|<>\"]", " ")).append("; "); }
         }
         Ayar.koy(c, "durum_" + ulke, durum.toString());
         if (gelen.isEmpty()) return false;
