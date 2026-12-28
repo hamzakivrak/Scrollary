@@ -82,6 +82,7 @@ public class PanelWidget extends AppWidgetProvider {
                 int ay = deger.lastIndexOf('|'), yon = Integer.parseInt(deger.substring(ay + 1));
                 String[] k = deger.substring(0, ay).split(";");
                 JSONObject g = Veri.grafik(a, k[0], Integer.parseInt(k[1]));
+                final long olcum = System.nanoTime();
                 boolean acik = Ayar.an(a, "imlec" + id) > 0;
                 if (g.optJSONArray("z") != null && g.optJSONArray("z").length() > 1) {
                     long simdi = System.currentTimeMillis();
@@ -94,6 +95,7 @@ public class PanelWidget extends AppWidgetProvider {
                 }
                 ac(a, id, "grafik", deger.substring(0, ay), 3 * BIR_DK);
                 if (acik) Cizim.cubukCiz(a, m, id); else Cizim.ciz(a, m, id);
+                android.util.Log.i("OKSURE", yon + " " + (System.nanoTime() - olcum) / 1000000 + " ms");
                 break;
             }
             case "manset":   // öne çıkan haberlerde okla gezinme

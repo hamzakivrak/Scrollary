@@ -46,11 +46,9 @@ P
   exit 0
 fi
 if [ "$2" = mum ]; then
-  ac 328 440 50; dok f 2 8; dok "Mum" 0 3; dok "15 dk" 0 7; dok "◀" 0 3; cek 86_ok1
-  for i in 1 2 3 4 5 6 7 8; do adb shell input tap 210 1538; done; sleep 3; cek 87_ok_8; adb shell "for i in 1 2 3; do input tap 860 1538; done"; sleep 3; cek 88_ok_sag3
-  adb shell input tap 400 1100; sleep 2; cek 89_dokun; dok "MACD" 0 3; dok "Boll" 0 3; cek 90_hepsi; dok im_kapat 0 2; cek 91_kapali; dok pen_ev
-  dok f 0 8; dok "1 gün" 0 7; dok "◀" 0 2; dok "◀" 0 2; cek 92_ons; dok im_kapat 0 1; dok pen_ev
-  ac 330 167 5; dok f 2 5; adb shell input tap 500 1180; sleep 2; cek 75_k_imlec; for i in 1 2 3 4 5; do dok "▶" 0 0.2; done; sleep 2; cek 76_k_ok5; dok "Kapat" 0 2; dok pen_ev
+  ac 328 440 50; dok f 2 8; dok "15 dk" 0 7; dok "◀" 0 3
+  adb logcat -c; for s in 0 0.15 0.3 0.6; do adb shell "log -t OKSURE basla $s; for i in 1 2 3 4 5 6 7 8; do log -t OKSURE dokun; input tap 210 1538; sleep $s; done"; sleep 6; cek 87_ok_$s; adb shell input tap 860 1100; sleep 3; done
+  adb logcat -d -v time | grep -E "OKSURE|Choreographer|ANR" | cut -c1-120 > $O/ok.txt
   adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi
