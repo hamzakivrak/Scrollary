@@ -522,7 +522,7 @@ final class Cizim {
             String[][] ad = { { "RSI", "RSI" }, { "MACD", "MACD" }, { "ORT", iw < 260 ? "Ort" : "Ort. 20" }, { "BOL", iw < 260 ? "Bol" : "Bollinger" } };
             for (String[] a : ad) e.addView(R.id.sira, dugme(a[1], gos.contains(a[0]), is("gosterge", deger + "|" + a[0])));
             p.addView(R.id.pen_alt, e);
-        } else s.addView(R.id.sira, dugme(gor.equals("FIYAT") ? "Fiyat ⇄" : gor.equals("RSI") ? "RSI ⇄" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#")));
+        } else s.addView(R.id.sira, dugme(gor.equals("FIYAT") ? "Fiyat" : gor, !gor.equals("FIYAT"), is("gosterge", deger + "|#")));
         p.addView(R.id.pen_alt, s);
     }
 }
