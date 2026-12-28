@@ -72,15 +72,17 @@ public class PanelWidget extends AppWidgetProvider {
                 break;
             case "imlec": {   // "KOD;aralık|zaman", 0 kapatır
                 int ay = deger.lastIndexOf('|');
+                boolean acik = Ayar.an(a, "imlec" + id) > 0;
                 Ayar.an(a, "imlec" + id, Long.parseLong(deger.substring(ay + 1)));
                 ac(a, id, "grafik", deger.substring(0, ay), 3 * BIR_DK);
-                Cizim.ciz(a, m, id);
+                if (acik) Cizim.cubukCiz(a, m, id); else Cizim.ciz(a, m, id);
                 break;
             }
             case "ok": {   // art arda hızlı basılınca adım büyür: 1, 2, 4, 8 mum
                 int ay = deger.lastIndexOf('|'), yon = Integer.parseInt(deger.substring(ay + 1));
                 String[] k = deger.substring(0, ay).split(";");
                 JSONObject g = Veri.grafik(a, k[0], Integer.parseInt(k[1]));
+                boolean acik = Ayar.an(a, "imlec" + id) > 0;
                 if (g.optJSONArray("z") != null && g.optJSONArray("z").length() > 1) {
                     long simdi = System.currentTimeMillis();
                     int kac = simdi - Ayar.an(a, "okan" + id) < 900 && Ayar.an(a, "okyon" + id) == yon ? (int) Ayar.an(a, "oksay" + id) + 1 : 0;
@@ -91,7 +93,7 @@ public class PanelWidget extends AppWidgetProvider {
                     Ayar.an(a, "imlec" + id, s.z[Math.max(s.ilk, Math.min(s.v.length - 1, yer))]);
                 }
                 ac(a, id, "grafik", deger.substring(0, ay), 3 * BIR_DK);
-                Cizim.ciz(a, m, id);
+                if (acik) Cizim.cubukCiz(a, m, id); else Cizim.ciz(a, m, id);
                 break;
             }
             case "manset":   // öne çıkan haberlerde okla gezinme

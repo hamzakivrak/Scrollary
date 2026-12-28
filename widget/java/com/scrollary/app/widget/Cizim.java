@@ -54,13 +54,16 @@ final class Cizim {
     }
     static void ciz(Context c, AppWidgetManager m, int id) {
         try {
+            int[] by = boyut(c, m, id);
+            m.updateAppWidget(id, yap(c, id, by[0], by[1]));
+            m.notifyAppWidgetViewDataChanged(id, Ayar.pencere(c, id).equals("haber") ? R.id.metin : R.id.liste);
+        } catch (Exception e) { android.util.Log.w("PanelWidget", "çizilemedi", e); }
+    }
+    private static int[] boyut(Context c, AppWidgetManager m, int id) {
             Bundle o = m.getAppWidgetOptions(id);
             boolean yatay = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             int w = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            if (w <= 0 || h <= 0) { w = 330; h = 170; }
-            m.updateAppWidget(id, yap(c, id, w, h));
-            m.notifyAppWidgetViewDataChanged(id, Ayar.pencere(c, id).equals("haber") ? R.id.metin : R.id.liste);
-        } catch (Exception e) { android.util.Log.w("PanelWidget", "çizilemedi", e); }
+            return w <= 0 || h <= 0 ? new int[] { 330, 170 } : new int[] { w, h };
     }
 
     static RemoteViews yap(Context c, int id, int w, int h) { return new Cizim(c, id, w, h).kok(); }
@@ -488,6 +491,31 @@ final class Cizim {
         if (Veri.tl(kod) != null && Math.abs(oran - 1) > 0.0005 && Math.abs(oran - 1) < 0.08) try { Borsa.kat(g, oran); } catch (Exception ignored) { }
         return new Resim.Seri(g);
     }
+    /** Çubuk oynarken yalnızca grafik ve değer yazısı yenilenir: düğmeler yerinde kalır, hızlı dokunuşlar kaybolmaz. */
+    static void cubukCiz(Context c, AppWidgetManager m, int id) {
+        try {
+            int[] b = boyut(c, m, id);
+            Cizim z = new Cizim(c, id, b[0], b[1]);
+            String[] x = Ayar.deger(c, id).split(";");
+            int ar = Integer.parseInt(x[1]), iw = z.w - 36, ih = z.h - 71;
+            JSONObject g = Veri.grafik(c, x[0], ar);
+            long t = Ayar.an(c, "imlec" + id);
+            if (z.w < 230 || t <= 0 || !Ayar.pencere(c, id).equals("grafik") || !grafikTaze(g, 6 * 3600000L)) { ciz(c, m, id); return; }
+            Resim.Seri s = seri(c, x[0], g);
+            boolean genis = ih >= 200;
+            int im = s.bul(t);
+            RemoteViews r = z.p(R.layout.w_ana);
+            r.setTextViewText(genis ? R.id.im_yazi : R.id.pen_ek, z.imlec(s, im, ar, Ayar.liste(c, "gosterge", "RSI|ORT"), genis));
+            r.setImageViewBitmap(R.id.resim, z.resim(s, x[0], ar, iw, ih - 35 * satirSayisi(iw, ih) - (genis ? 54 : 0), genis, im));
+            m.partiallyUpdateAppWidget(id, r);
+        } catch (Exception e) { ciz(c, m, id); }
+    }
+    private static int satirSayisi(int iw, int ih) { return ih < 200 ? 1 : ih >= 250 ? 3 : 2; }
+    private Bitmap resim(Resim.Seri s, String kod, int ar, int iw, int rh, boolean genis, int im) {
+        String gor = Ayar.al(c, "gosterge_alcak", "FIYAT");
+        java.util.Collection<String> ne = genis ? Ayar.liste(c, "gosterge", "RSI|ORT") : java.util.Collections.singletonList(gor);
+        return Resim.grafik(s, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu, ne, genis || gor.equals("FIYAT") || gor.equals("MUM"), im);
+    }
     static boolean grafikTaze(JSONObject g, long ms) { return g.optInt("s") == 2 && System.currentTimeMillis() - g.optLong("an") < ms; }
     private void grafik(RemoteViews p, String deger, int iw, int ih) {
         String[] x = deger.split(";");
@@ -499,7 +527,7 @@ final class Cizim {
         List<String> gos = Ayar.liste(c, "gosterge", "RSI|ORT");
         String gor = Ayar.al(c, "gosterge_alcak", "FIYAT");
         boolean veri = grafikTaze(g, 6 * 3600000L), cubuk = false;
-        int satirlar = !genis ? 1 : ferah ? 3 : ih >= 250 ? 3 : 2;
+        int satirlar = satirSayisi(iw, ih);
         if (veri) {
             Resim.Seri s = seri(c, kod, g);
             int n = s.v.length;
@@ -512,7 +540,7 @@ final class Cizim {
             if (cubuk && !genis) {   // alçak boyut: üst satır çubuğun değerlerini gösterir
                 p.setTextViewText(R.id.pen_ad, "");
                 p.setTextViewText(R.id.pen_deger, "");
-                p.setTextViewText(R.id.pen_ek, imlec(s, im, ar, kod, gos, false));
+                p.setTextViewText(R.id.pen_ek, imlec(s, im, ar, gos, false));
                 p.setInt(R.id.pen_ek, "setMaxLines", 2);
                 p.setTextViewTextSize(R.id.pen_ek, TypedValue.COMPLEX_UNIT_SP, 11.5f);
                 p.setTextColor(R.id.pen_ek, BEYAZ);
@@ -523,7 +551,7 @@ final class Cizim {
             }
             if (cubuk && genis) {
                 RemoteViews e = p(R.layout.p_imlec);
-                e.setTextViewText(R.id.im_yazi, imlec(s, im, ar, kod, gos, true));
+                e.setTextViewText(R.id.im_yazi, imlec(s, im, ar, gos, true));
                 e.setOnClickPendingIntent(R.id.im_kapat, is("imlec", deger + "|0"));
                 p.addView(R.id.pen_icerik, e);
                 rh -= 54;
@@ -536,7 +564,7 @@ final class Cizim {
             RemoteViews r = p(R.layout.p_resim);
             java.util.Collection<String> ne = genis ? gos : java.util.Collections.singletonList(gor);
             boolean fiyat = genis || gor.equals("FIYAT") || gor.equals("MUM"), mum = fiyat && ne.contains("MUM");
-            r.setImageViewBitmap(R.id.resim, Resim.grafik(s, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu, ne, fiyat, im));
+            r.setImageViewBitmap(R.id.resim, resim(s, kod, ar, iw, rh, genis, im));
             r.setContentDescription(R.id.resim, Veri.ad(kod) + " grafiği, " + Veri.grafikAd(ar));
             r.removeAllViews(R.id.bolgeler);   // dokunulan yere çubuk gelir
             int bol = Math.min(30, n - s.ilk);
@@ -597,14 +625,14 @@ final class Cizim {
         }
         return s;
     }
-    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); d.setInt(R.id.d, "setMaxLines", 1); return d; }
+    private RemoteViews kucuk(RemoteViews d) { d.setTextViewTextSize(R.id.d, TypedValue.COMPLEX_UNIT_SP, 11); d.setInt(R.id.d, "setMaxLines", 1); d.setViewPadding(R.id.d, 1, 0, 1, 0); return d; }
     private RemoteViews ok(String deger, int yon) {
         RemoteViews d = dugme(yon < 0 ? "◀" : "▶", false, is("ok", deger + "|" + yon));
         d.setContentDescription(R.id.d, yon < 0 ? "Çubuğu sola kaydır" : "Çubuğu sağa kaydır");
         return d;
     }
     /** Çubuğun durduğu mumun tarihi ve değerleri. */
-    private CharSequence imlec(Resim.Seri s, int k, int ar, String kod, List<String> gos, boolean uzun) {
+    private CharSequence imlec(Resim.Seri s, int k, int ar, List<String> gos, boolean uzun) {
         java.util.Locale tr = new java.util.Locale("tr");
         boolean gunluk = ar == 2 || ar == 8, hafta = ar == 3 || ar == 4 || ar == 9, ay = ar == 10;
         String tarih = new java.text.SimpleDateFormat(ay ? "MMMM yyyy" : hafta ? "d MMM yyyy" : gunluk ? "d MMM yyyy EEEE" : uzun ? "d MMM yyyy EEE HH:mm" : "d MMM HH:mm", tr).format(new java.util.Date(s.z[k])) + (hafta ? " haftası" : "");
@@ -612,7 +640,7 @@ final class Cizim {
         SpannableStringBuilder b = new SpannableStringBuilder();
         parca(b, "", tarih, vurgu);
         parca(b, "   ", (fark < 0 ? "−" : "+") + "%" + String.format(tr, "%.2f", Math.abs(fark)), fark < 0 ? KIRMIZI : YESIL);
-        if (!uzun) rsiParca(b, s, k);
+        rsiParca(b, s, k);
         b.append("\n");
         parca(b, uzun ? "Aç " : "A ", Bicim.sayi(s.o[k]), BEYAZ);
         parca(b, uzun ? "  Maks " : "  Y ", Bicim.sayi(s.h[k]), BEYAZ);
@@ -620,15 +648,14 @@ final class Cizim {
         parca(b, uzun ? "  Kap " : "  K ", Bicim.sayi(s.v[k]), BEYAZ);
         if (!uzun) return b;
         b.append("\n");
-        rsiParca(b, s, k);
-        if (gos.contains("MACD") && !Double.isNaN(s.macd[1][k])) parca(b, "   MACD ", ince(s.macd[0][k]) + " / " + ince(s.macd[1][k]), BEYAZ);
-        if (gos.contains("ORT") && !Double.isNaN(s.ort[k])) parca(b, "   Ort ", Bicim.sayi(s.ort[k]), BEYAZ);
-        if (gos.contains("BOL") && !Double.isNaN(s.bol[0][k])) parca(b, "   Boll ", Bicim.sayi(s.bol[1][k]) + "-" + Bicim.sayi(s.bol[0][k]), BEYAZ);
+        if (gos.contains("MACD") && !Double.isNaN(s.macd[1][k])) parca(b, "MACD ", ince(s.macd[0][k]) + "/" + ince(s.macd[1][k]), BEYAZ);
+        if (gos.contains("ORT") && !Double.isNaN(s.ort[k])) parca(b, b.charAt(b.length() - 1) == '\n' ? "Ort " : "  Ort ", Bicim.sayi(s.ort[k]), BEYAZ);
+        if (gos.contains("BOL") && !Double.isNaN(s.bol[0][k])) parca(b, b.charAt(b.length() - 1) == '\n' ? "Boll " : "  Boll ", Bicim.sayi(s.bol[1][k]) + "-" + Bicim.sayi(s.bol[0][k]), BEYAZ);
         return b;
     }
     private void rsiParca(SpannableStringBuilder b, Resim.Seri s, int k) {
         if (Double.isNaN(s.rsi[k])) return;
-        parca(b, b.length() > 0 && b.charAt(b.length() - 1) != '\n' ? "   RSI " : "RSI ", String.format(new java.util.Locale("tr"), "%.1f", s.rsi[k]), s.rsi[k] >= 70 ? KIRMIZI : s.rsi[k] <= 30 ? YESIL : BEYAZ);
+        parca(b, "   RSI ", String.format(new java.util.Locale("tr"), "%.1f", s.rsi[k]), s.rsi[k] >= 70 ? KIRMIZI : s.rsi[k] <= 30 ? YESIL : BEYAZ);
     }
     /** Üç anlamlı basamak: MACD gibi çok küçük olabilen değerler için. */
     private static String ince(double d) {
