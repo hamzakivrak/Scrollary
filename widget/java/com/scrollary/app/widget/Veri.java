@@ -84,8 +84,9 @@ final class Veri {
             List<Future<List<Haber>>> is2 = new ArrayList<>();
             List<String> ad2 = new ArrayList<>();
             for (int i : gec) { is2.add(is.get(i)); ad2.add(ad.get(i)); }
-            if (isle(c, ulke, is2, ad2, simdi, simdi + sureMs + 14000, new ArrayList<Integer>())) { oldu = true; sonra.run(); }
+            if (isle(c, ulke, is2, ad2, simdi, simdi + sureMs + 14000, new ArrayList<Integer>())) oldu = true;
         }
+        if (sonra != null) sonra.run();
         return oldu;
     }
     private static synchronized boolean isle(Context c, String ulke, List<Future<List<Haber>>> is, List<String> ad, long simdi, long son, List<Integer> gec) {
@@ -121,6 +122,7 @@ final class Veri {
         Ayar.yaz(c, "ilk_" + ulke + ".json", yeniKayit.toString());
         Ayar.an(c, "haber_" + ulke, simdi);
         hazirla(c, ulke, hepsi, simdi);
+        cevir(c, ulke, 5000);
         return true;
     }
 
@@ -188,9 +190,23 @@ final class Veri {
     private static List<Haber> ilkler(List<Haber> l, int n) { return l.subList(0, Math.min(n, l.size())); }
     static List<Haber> liste(Context c, String bicim, String ulke) {
         List<Haber> out = new ArrayList<>();
+        JSONObject cev = Ceviri.acik(c, ulke) ? Ceviri.bellek(c, ulke) : null;
         JSONArray a = Ayar.dizi(c, "liste_" + bicim + "_" + ulke + ".json");
-        for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(Haber.oku(a.optJSONObject(i)));
+        for (int i = 0; i < a.length(); i++) {
+            if (a.optJSONObject(i) == null) continue;
+            Haber h = Haber.oku(a.optJSONObject(i));
+            if (cev != null) { h.cevBaslik = cev.optString(Ceviri.anahtar(h.baslik)); h.cevOzet = cev.optString(Ceviri.anahtar(h.ozet)); }
+            out.add(h);
+        }
         return out;
+    }
+    /** Görünecek başlıkları (öne çıkanların özetleriyle) Türkçeye çevirir. */
+    static void cevir(Context c, String ulke, long sureMs) {
+        if (!Ceviri.acik(c, ulke)) return;
+        List<String> m = new ArrayList<>(), o = new ArrayList<>();
+        for (String b : Ayar.BICIM) { List<Haber> l = liste(c, b, ulke); for (int i = 0; i < Math.min(40, l.size()); i++) { m.add(l.get(i).baslik); if (i < 12) o.add(l.get(i).ozet); } }
+        m.addAll(o);
+        Ceviri.yap(c, ulke, m, sureMs);
     }
 
     // ------------------------------------------------------------------ FOTOĞRAF
@@ -337,12 +353,14 @@ final class Veri {
     static String kisa(String kod) { String[] t = tl(kod); return t != null ? t[2] : parite(kod)[0]; }
     static String isaret(String kod) { String[] t = tl(kod); if (t != null) return t[3]; String k = parite(kod)[1]; return k.equals("USDT") || k.equals("USDC") || k.equals("FDUSD") ? "$" : k.equals("TRY") ? "₺" : k.equals("EUR") ? "€" : ""; }
 
-    static void fiyatCek(Context c) throws Exception {
+    static void fiyatCek(final Context c) throws Exception {
         JSONObject q = Ayar.json(c, "fiyat.json");
         List<String> kod = Ayar.fiyatlar(c), coin = new ArrayList<>();
         long an = System.currentTimeMillis();
         boolean tl = false;
         for (String k : kod) if (tl(k) != null) tl = true; else coin.add(k);
+        List<Future<double[]>> f = new ArrayList<>();
+        for (final String k : coin) f.add(UST.submit(() -> Borsa.fiyat(c, k)));
         Exception hata = null;
         if (tl) try {
             JSONObject t = new JSONObject(Net.text("https://finans.truncgil.com/v4/today.json", 1000000, 6000));
@@ -359,65 +377,23 @@ final class Veri {
             hata = e;
             // Yedek: ons için PAXG (1 ons altına bağlı), dolar için USDT/TRY
             if (kod.contains("ONS") || kod.contains("USD")) try {
-                if (kod.contains("ONS")) coinYaz(q, "ONS", new JSONObject(Net.text(BIN + "ticker/24hr?symbol=PAXGUSDT")), an);
-                if (kod.contains("USD")) coinYaz(q, "USD", new JSONObject(Net.text(BIN + "ticker/24hr?symbol=USDTTRY")), an);
+                if (kod.contains("ONS")) yazF(q, "ONS", Borsa.fiyat(c, "PAXGUSDT"), an);
+                if (kod.contains("USD")) yazF(q, "USD", Borsa.fiyat(c, "USDTTRY"), an);
                 hata = null;
             } catch (Exception ignored) { }
         }
-        if (!coin.isEmpty()) try {
-            StringBuilder b = new StringBuilder("[");
-            for (String k : coin) b.append(b.length() > 1 ? "," : "").append('"').append(k).append('"');
-            JSONArray a = new JSONArray(Net.text(BIN + "ticker/24hr?symbols=" + URLEncoder.encode(b.append("]").toString(), "UTF-8")));
-            for (int i = 0; i < a.length(); i++) coinYaz(q, a.getJSONObject(i).getString("symbol"), a.getJSONObject(i), an);
-        } catch (Exception e) {
-            for (String k : coin) try { coinYaz(q, k, new JSONObject(Net.text(BIN + "ticker/24hr?symbol=" + k)), an); } catch (Exception x) { hata = x; }
-        }
+        for (int i = 0; i < coin.size(); i++) try { yazF(q, coin.get(i), f.get(i).get(9000, TimeUnit.MILLISECONDS), an); } catch (Exception e) { hata = e; }
         Ayar.yaz(c, "fiyat.json", q.toString());
         if (hata != null) throw hata;
     }
-    private static final String BIN = "https://data-api.binance.vision/api/v3/";
-    private static void coinYaz(JSONObject q, String kod, JSONObject o, long an) throws Exception {
-        double v = o.getDouble("lastPrice");
-        if (v > 0) q.put(kod, new JSONObject().put("v", v).put("d", o.optDouble("priceChangePercent", 0)).put("an", an));
-    }
-    static List<String> pariteler() throws Exception {
-        JSONArray a = new JSONArray(Net.text(BIN + "ticker/24hr?type=MINI", 6000000, 12000));
-        List<JSONObject> l = new ArrayList<>();
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); if (o.optDouble("lastPrice", 0) > 0 && o.optDouble("quoteVolume", 0) > 0 && !parite(o.getString("symbol"))[1].isEmpty()) l.add(o); }
-        Collections.sort(l, (x, y) -> Long.compare(y.optLong("count"), x.optLong("count")));
-        List<String> out = new ArrayList<>();
-        for (JSONObject o : l) out.add(o.optString("symbol"));
-        return out;
-    }
+    private static void yazF(JSONObject q, String kod, double[] v, long an) throws Exception { q.put(kod, new JSONObject().put("v", v[0]).put("d", v[1]).put("an", an)); }
 
     // ------------------------------------------------------------------ GRAFİK
     static final String[] ARALIK = { "24 sa", "7 gün", "30 gün", "1 yıl" };
-    private static final String[] MUM = { "30m&limit=49", "4h&limit=43", "1d&limit=31", "1w&limit=53" };
-    static String[] grafikKaynagi(String kod) {
-        switch (kod) {
-            case "ONS": return new String[] { "PAXG/USDT", "PAXGUSDT" };
-            case "GRAM": return new String[] { "PAXG ve USDT/TRY", "PAXGUSDT", "USDTTRY" };
-            case "USD": return new String[] { "USDT/TRY", "USDTTRY" };
-            case "EUR": return new String[] { "EUR/USDT ve USDT/TRY", "EURUSDT", "USDTTRY" };
-            default: return tl(kod) != null ? null : new String[] { "Binance", kod };
-        }
-    }
-    /** {z:[ms], v:[değer]} */
+    static boolean grafikVar(String kod) { return !kod.equals("CEYREK"); }
+    /** {z:[ms], v:[değer], k:kaynak} */
     static JSONObject grafikCek(Context c, String kod, int aralik) throws Exception {
-        String[] k = grafikKaynagi(kod);
-        if (k == null) throw new Exception("grafik yok");
-        JSONArray[] s = new JSONArray[k.length - 1];
-        int n = Integer.MAX_VALUE;
-        for (int i = 0; i < s.length; i++) { s[i] = new JSONArray(Net.text(BIN + "klines?symbol=" + k[i + 1] + "&interval=" + MUM[aralik], 500000, 6000)); n = Math.min(n, s[i].length()); }
-        if (n < 2) throw new Exception("veri yok");
-        JSONArray z = new JSONArray(), v = new JSONArray();
-        for (int i = 0; i < n; i++) {
-            double x = kod.equals("GRAM") ? 1 / 31.1035 : 1;
-            for (JSONArray a : s) x *= a.getJSONArray(a.length() - n + i).getDouble(4);
-            z.put(s[0].getJSONArray(s[0].length() - n + i).getLong(0));
-            v.put(x);
-        }
-        JSONObject o = new JSONObject().put("z", z).put("v", v).put("an", System.currentTimeMillis());
+        JSONObject o = Borsa.grafik(c, kod, aralik).put("an", System.currentTimeMillis());
         Ayar.yaz(c, "grafik_" + kod + "_" + aralik + ".json", o.toString());
         return o;
     }

@@ -118,6 +118,12 @@ public class AyarEkrani extends Activity {
         f.setMinHeight(dp(48));
         f.setOnCheckedChangeListener((x, v) -> { Ayar.koy(this, "foto", v); haberDegisti |= v; ciz(); });
         k.addView(f, ust(dp(8)));
+        k.addView(yazi("Yabancı ülkelerin haberleri", 14, SOLUK, false), ust(dp(6)));
+        k.addView(secenek(new String[] { "Türkçe", "Orijinal dilinde" }, "orijinal".equals(Ayar.al(this, "haberdili", "turkce")) ? 1 : 0, i -> {
+            final android.content.Context a = getApplicationContext();
+            Ayar.koy(a, "haberdili", i == 0 ? "turkce" : "orijinal");
+            if (i == 0) Veri.yap((Callable<Object>) () -> { for (String u : PanelWidget.ulkeler(a)) Veri.cevir(a, u, 9000); Cizim.hepsi(a); h.post(this::onizle); return null; });
+        }), ust(dp(8)));
         k.addView(dugme("Kaynakları seç", CIZGI, v -> kaynakSec()), ust(dp(6)));
         k.addView(yazi("Haber biçimi (Son dk, Gündem, Tümü) ve ülke doğrudan widget üzerinden değişir. Scrollary'de eklediğin kaynaklar da buraya gelir.", 13, SOLUK, false), ust(dp(10)));
 
@@ -284,16 +290,16 @@ public class AyarEkrani extends Activity {
             for (String k : hepsi) {
                 if (a.kod.size() >= 80) break;
                 boolean tl = Veri.tl(k) != null;
-                if (tr.isEmpty() || (tl ? Veri.ad(k).toLowerCase(new Locale("tr")).contains(tr) : !q.isEmpty() && k.startsWith(q))) a.koy(k, Veri.ad(k) + (tl ? "" : "   ·   Binance"));
+                if (tr.isEmpty() || (tl ? Veri.ad(k).toLowerCase(new Locale("tr")).contains(tr) : !q.isEmpty() && k.startsWith(q))) a.koy(k, Veri.ad(k) + (tl ? "" : "   ·   kripto"));
             }
-            for (String k : hepsi) if (a.kod.size() < 80 && q.length() > 1 && Veri.tl(k) == null && !k.startsWith(q) && k.contains(q)) a.koy(k, Veri.ad(k) + "   ·   Binance");
+            for (String k : hepsi) if (a.kod.size() < 80 && q.length() > 1 && Veri.tl(k) == null && !k.startsWith(q) && k.contains(q)) a.koy(k, Veri.ad(k) + "   ·   kripto");
             a.bitti(hepsi.size() <= Veri.TL.length ? "Pariteler yükleniyor…" : "Bulunamadı");
         };
         a.sec = k -> { List<String> l = Ayar.fiyatlar(this); if (!l.contains(k)) { l.add(k); fiyatKoy(l); final android.content.Context c = getApplicationContext(); Veri.yap((Callable<Object>) () -> { Veri.fiyatCek(c); Cizim.hepsi(c); h.post(this::onizle); return null; }); } };
         a.ac();
         Veri.yap((Callable<Object>) () -> {
-            try { final List<String> p = Veri.pariteler(); h.post(() -> { hepsi.addAll(p); a.suz.suz(a.kutu.getText().toString()); }); }
-            catch (Exception e) { h.post(() -> Toast.makeText(this, "Binance pariteleri alınamadı", Toast.LENGTH_LONG).show()); }
+            try { final List<String> p = Borsa.pariteler(getApplicationContext()); h.post(() -> { hepsi.addAll(p); a.suz.suz(a.kutu.getText().toString()); }); }
+            catch (Exception e) { h.post(() -> Toast.makeText(this, "Pariteler alınamadı, internetini kontrol et", Toast.LENGTH_LONG).show()); }
             return null;
         });
     }

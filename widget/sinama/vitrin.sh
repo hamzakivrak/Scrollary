@@ -21,6 +21,21 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+if [ "$2" = kaynak ]; then   # Binance kapalıyken fiyat ve grafik; yabancı haber çevirisi
+  adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ez sina true >/dev/null
+  for i in $(seq 1 24); do adb logcat -d -s SINA | grep -q BITTI && break; sleep 5; done
+  adb logcat -d -s SINA | sed 's/.*SINA *: //' > $O/sina.txt
+  E="--es engel binance"
+  ae() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 $E >/dev/null; sleep ${3:-3}; }
+  ae 330 167 35; cek 50_kompakt
+  dok f 2 7; cek 51_avax; dok pen_ev; dok f 0 7; cek 52_ons; dok pen_ev; dok f 1 7; cek 53_usd; dok pen_ev
+  dok ulke; cek 54_ulkeler; dok Almanya 0 18; cek 55_almanya_tr
+  ae 328 440 5; cek 56_almanya_buyuk; dok f 0 7; cek 57_ons_buyuk; dok "1 yıl" 0 7; cek 58_ons_yil; dok pen_ev
+  dok ulke; dok pen_or; cek 59_orijinal_secili; dok Almanya 0 5; cek 60_almanya_orijinal
+  dok ulke; dok pen_tr 0 5; dok pen_ev; dok l_yazi 1 28; cek 61_scrollaryde_ceviri
+  adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -80 > $O/kayit.txt
+  exit 0
+fi
 if [ "$2" = haber ]; then
   ac 328 440 40; cek 40_once
   dok l_yazi 1 12; cek 41_listeden_12sn; sleep 15; cek 42_listeden_27sn

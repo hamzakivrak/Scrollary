@@ -15,6 +15,8 @@ public class VitrinEkrani extends Activity {
     private AppWidgetHost host;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Net.engel = getIntent().getStringExtra("engel");
+        if (getIntent().getBooleanExtra("sina", false)) { sina(); return; }
         int w = getIntent().getIntExtra("w", 330), h = getIntent().getIntExtra("h", 167);
         float d = getResources().getDisplayMetrics().density;
         FrameLayout k = new FrameLayout(this);
@@ -36,6 +38,15 @@ public class VitrinEkrani extends Activity {
         k.addView(v, new FrameLayout.LayoutParams(Math.round(w * d), Math.round(h * d), Gravity.CENTER));
         setContentView(k);
     }
-    @Override protected void onStart() { super.onStart(); host.startListening(); }
-    @Override protected void onStop() { super.onStop(); host.stopListening(); }
+    private void sina() {
+        new Thread(() -> {
+            for (String k : new String[] { "AVAXUSDT", "AVAXTRY", "PAXGUSDT", "USDTTRY" }) for (java.util.Map.Entry<String, Borsa.Is<double[]>> e : Borsa.fiyatYollari(k).entrySet())
+                try { double[] v = e.getValue().yap(); android.util.Log.i("SINA", "fiyat " + k + " " + e.getKey() + " " + v[0] + " %" + v[1]); } catch (Exception x) { android.util.Log.i("SINA", "fiyat " + k + " " + e.getKey() + " HATA " + x); }
+            for (String k : new String[] { "AVAXUSDT", "ONS", "USD", "GRAM", "GUMUS", "EUR", "GBP", "CHF", "SAR", "XU100" }) for (int a = 0; a < 4; a++) for (java.util.Map.Entry<String, Borsa.Is<org.json.JSONObject>> e : Borsa.grafikYollari(k, a).entrySet())
+                try { org.json.JSONArray v = e.getValue().yap().getJSONArray("v"); android.util.Log.i("SINA", "grafik " + k + " " + a + " " + e.getKey() + " n=" + v.length() + " " + v.getDouble(0) + " > " + v.getDouble(v.length() - 1)); } catch (Exception x) { android.util.Log.i("SINA", "grafik " + k + " " + a + " " + e.getKey() + " HATA " + x); }
+            android.util.Log.i("SINA", "BITTI");
+        }).start();
+    }
+    @Override protected void onStart() { super.onStart(); if (host == null) return; host.startListening(); }
+    @Override protected void onStop() { super.onStop(); if (host != null) host.stopListening(); }
 }

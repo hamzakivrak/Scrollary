@@ -47,6 +47,12 @@ public class PanelWidget extends AppWidgetProvider {
             case "yenile": arkada(a, () -> yenile(a, true, 8500)); break;
             case "bicim": Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
             case "ulkeler": case "sehirler": ac(a, id, ne, "", BIR_DK); Cizim.ciz(a, m, id); break;
+            case "dil":   // pencere açık kalır: ardından ülke seçilir
+                Ayar.koy(a, "haberdili", deger);
+                ac(a, id, "ulkeler", "", BIR_DK);
+                Cizim.hepsi(a);
+                arkada(a, () -> { Veri.cevir(a, Ayar.ulke(a, id), 7000); Cizim.hepsi(a); });
+                break;
             case "ulke":
                 Ayar.ulke(a, id, deger);
                 Ayar.kapat(a, id);

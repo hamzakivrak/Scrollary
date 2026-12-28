@@ -173,7 +173,7 @@ final class Cizim {
         boolean goster = fark && o != null && (eski || Math.abs(d) >= 0.05);
         f.setViewVisibility(R.id.f_fark, goster ? View.VISIBLE : View.GONE);
         if (goster) { f.setTextViewText(R.id.f_fark, eski ? "eski" : Bicim.degisim(d)); f.setTextColor(R.id.f_fark, eski ? 0xB3FFFFFF : d < 0 ? KIRMIZI : YESIL); }
-        if (Veri.grafikKaynagi(k) != null) f.setOnClickPendingIntent(R.id.f, is("grafik", k + ";0"));
+        if (Veri.grafikVar(k)) f.setOnClickPendingIntent(R.id.f, is("grafik", k + ";0"));
         return f;
     }
 
@@ -226,10 +226,10 @@ final class Cizim {
         for (int i = 0; i < n; i++) {
             Haber x = l.get(i);
             RemoteViews m = p(duzen);
-            m.setTextViewText(R.id.m_baslik, x.baslik);
+            m.setTextViewText(R.id.m_baslik, x.gor());
             m.setInt(R.id.m_baslik, "setMaxLines", satir + (duzen == R.layout.m_dar ? 3 : 0));
             m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && satir == 2 ? 13 : 14) + boy);
-            if (duzen == R.layout.m_kucuk && satir == 2 && x.baslik.length() * (13 + boy) * 0.55f > 2 * (w - 126)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
+            if (duzen == R.layout.m_kucuk && satir == 2 && x.gor().length() * (13 + boy) * 0.55f > 2 * (w - 126)) {   // uzun başlık: alt satırın yerine üçüncü başlık satırı
                 m.setInt(R.id.m_baslik, "setMaxLines", 3);
                 m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, 12.5f);
                 m.setViewVisibility(R.id.m_alt, View.GONE);
@@ -240,8 +240,8 @@ final class Cizim {
                 Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
                 m.setViewVisibility(R.id.m_foto, f == null ? View.GONE : View.VISIBLE);
                 if (f != null) m.setImageViewBitmap(R.id.m_foto, f);
-                m.setViewVisibility(R.id.m_ozet, ozet && x.ozet.length() > 20 ? View.VISIBLE : View.GONE);
-                if (ozet) m.setTextViewText(R.id.m_ozet, x.ozet);
+                m.setViewVisibility(R.id.m_ozet, ozet && x.gorOzet().length() > 20 ? View.VISIBLE : View.GONE);
+                if (ozet) m.setTextViewText(R.id.m_ozet, x.gorOzet());
             }
             m.setOnClickPendingIntent(R.id.m, haberAc(x));
             r.addView(R.id.cevir, m);
@@ -252,7 +252,7 @@ final class Cizim {
     /** Listedeki satır: başlık, ardından küçük yazıyla kaynak ve süre; satırlar birbirine yakın durur. */
     static RemoteViews satir(Context c, Haber x) {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_haber);
-        SpannableStringBuilder b = new SpannableStringBuilder(x.baslik);
+        SpannableStringBuilder b = new SpannableStringBuilder(x.gor());
         b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (x.tepki || x.kaynakSayisi >= 5) b.setSpan(new ForegroundColorSpan(Ayar.RENK[Ayar.renk(c)][1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int n = b.length();
@@ -321,13 +321,24 @@ final class Cizim {
         p.removeAllViews(R.id.pen_icerik);
         p.removeAllViews(R.id.pen_alt);
         p.setViewVisibility(R.id.pen_dugme, View.GONE);
+        p.setViewVisibility(R.id.pen_tr, View.GONE);
+        p.setViewVisibility(R.id.pen_or, View.GONE);
         p.setTextViewText(R.id.pen_deger, "");
         p.setTextViewText(R.id.pen_ek, "");
         String deger = Ayar.deger(c, id);
         if (pen.equals("hava")) hava(p, deger.isEmpty() ? Veri.OTO : deger, iw, ih);
         else if (pen.equals("grafik")) grafik(p, deger, iw, ih);
         else if (pen.equals("ulkeler")) {
-            p.setTextViewText(R.id.pen_ad, "Haber ülkesi");
+            p.setTextViewText(R.id.pen_ad, w >= 300 ? "Haber ülkesi" : "Ülke");
+            boolean tr = !"orijinal".equals(Ayar.al(c, "haberdili", "turkce"));   // yabancı haberler Türkçe mi, kendi dilinde mi
+            int[] dd = { R.id.pen_tr, R.id.pen_or };
+            for (int i = 0; i < 2; i++) {
+                boolean on = (i == 0) == tr;
+                p.setViewVisibility(dd[i], View.VISIBLE);
+                p.setInt(dd[i], "setBackgroundResource", on ? R.drawable.w_dugme_secili : R.drawable.w_dugme);
+                p.setTextColor(dd[i], on ? KOYU : BEYAZ);
+                p.setOnClickPendingIntent(dd[i], is("dil", i == 0 ? "turkce" : "orijinal"));
+            }
             RemoteViews s = null;
             for (int i = 0; i < ULKE.length; i++) {
                 if (i % 4 == 0) { s = p(ih >= 180 ? R.layout.p_sira_kisa : R.layout.p_sira); s.removeAllViews(R.id.sira); }
@@ -420,10 +431,10 @@ final class Cizim {
             p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark));
             p.setTextColor(R.id.pen_ek, fark < 0 ? KIRMIZI : YESIL);
             int rh = ih - 35;
-            boolean not = rh >= 150 && Veri.tl(kod) != null;
+            boolean not = rh >= 150 && !g.optString("k").isEmpty();
             if (not) {
                 RemoteViews e = p(R.layout.p_ek);
-                e.setTextViewText(R.id.ek, "Grafik " + Veri.grafikKaynagi(kod)[0] + " verisinden, fiyat serbest piyasadan");
+                e.setTextViewText(R.id.ek, "Grafik: " + g.optString("k") + "  ·  Fiyat: serbest piyasa");
                 p.addView(R.id.pen_icerik, e);
                 rh -= 22;
             }

@@ -13,7 +13,10 @@ final class Net {
     private static final String UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
     private static final Pattern CHARSET = Pattern.compile("(?:charset|encoding)\\s*=\\s*[\"']?([\\w-]+)", Pattern.CASE_INSENSITIVE);
 
+    static volatile String engel;   // yalnızca sınama: bu adresler kapalıymış gibi davranılır
+
     static byte[] bytes(String url, int max, int timeoutMs, String[] type) throws Exception {
+        if (engel != null && url.matches(".*(" + engel + ").*")) throw new java.net.ConnectException("engelli");
         String at = url;
         for (int hop = 0; hop < 5; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(at).openConnection();
