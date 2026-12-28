@@ -1,0 +1,52 @@
+#!/bin/bash
+# Sanal telefonda widget'ı farklı boyutlarda açar, dokunur, ekran görüntüsü alır.
+P=com.scrollary.app.deneme; O=goruntu; mkdir -p $O
+adb install -r -g "$1"
+adb shell cmd locale set-app-locales $P --user 0 --locales tr-TR
+adb shell settings put system time_12_24 24
+adb shell setprop persist.sys.timezone Europe/Istanbul; adb shell cmd alarm set-timezone Europe/Istanbul || true
+adb shell appwidget grantbind --package $P --user 0
+ac() { adb shell am force-stop $P; adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w $1 --ei h $2 >/dev/null; sleep ${3:-3}; }
+cek() { adb exec-out screencap -p > $O/$1.png; }
+dok() { # dok kaynak-adı [sıra]
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml u.xml >/dev/null 2>&1
+  python3 - "$1" "${2:-0}" <<'P' > yer.txt
+import re,sys
+t=open('u.xml',encoding='utf-8').read()
+n=[x for x in re.findall(r'<node[^>]*>',t) if f':id/{sys.argv[1]}"' in x or f'text="{sys.argv[1]}' in x]
+if len(n)>int(sys.argv[2]):
+    a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n[int(sys.argv[2])]).groups()))
+    print((a[0]+a[2])//2,(a[1]+a[3])//2)
+P
+  if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+ac 330 167 28; cek 01_kompakt
+sleep 6; cek 02_kompakt_sonraki
+dok bicim; cek 03_kompakt_bicim
+dok ulke; cek 04_kompakt_ulkeler
+dok Almanya 0 14; cek 05_kompakt_almanya
+dok ulke; dok Türkiye 0 4
+dok hava_kutu; cek 06_kompakt_hava
+dok pen_icerik; cek 07_kompakt_eve_dondu
+dok f 2 6; cek 08_kompakt_grafik
+dok pen_ev
+ac 328 440 6; cek 10_buyuk
+dok b_son; cek 11_buyuk_son
+dok b_tum; cek 12_buyuk_tum
+dok b_gundem
+dok hava_kutu; cek 13_buyuk_hava
+dok pen_dugme; cek 14_buyuk_sehir
+dok pen_ev; dok f 0 6; cek 15_buyuk_grafik
+dok "1 yıl" 0 6; cek 16_buyuk_grafik_yil
+sleep 62; cek 17_buyuk_kendiliginden_kapandi
+ac 328 260 4; cek 20_orta
+ac 165 330 4; cek 21_dar
+ac 250 110 4; cek 22_en_kucuk
+ac 392 560 4; cek 23_cok_buyuk
+dok l 0 14; cek 24_haber_scrollaryde
+adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; cek 30_ayar
+adb shell input swipe 500 1900 500 700 300; sleep 2; cek 31_ayar_alt
+dok "＋ Fiyat" 0 5; adb shell input text AVAX; sleep 3; cek 32_fiyat_ara
+adb shell input keyevent BACK; adb shell input keyevent BACK
+adb shell run-as $P cat shared_prefs/panel_widget.xml | grep -o 'durum_[A-Z]*">[^<]*' > $O/kaynak_durum.txt
+adb logcat -d | grep -E "PanelWidget|AndroidRuntime|Vitrin|RemoteViews|AppWidgetHostView" | tail -150 > $O/kayit.txt
+exit 0

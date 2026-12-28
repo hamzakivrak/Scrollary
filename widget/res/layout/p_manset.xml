@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="92dp" android:layout_marginTop="5dp" android:background="@drawable/w_cam" android:padding="6dp"><ViewFlipper android:id="@+id/cevir"  android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="5000" android:inAnimation="@anim/w_gir" android:outAnimation="@anim/w_cik"/></LinearLayout>

@@ -1,0 +1,14 @@
+{
+ "TR": [
+  {"name": "BirGün", "url": "https://www.birgun.net/sitemap/haberler"},
+  {"name": "Evrensel", "url": "https://www.evrensel.net/rss/haber.xml"},
+  {"name": "Koza TV", "url": "https://www.kozatv.com.tr/rss.xml"},
+  {"name": "NTV", "url": "https://www.ntv.com.tr/son-dakika.rss"},
+  {"name": "TRT Haber", "url": "https://www.trthaber.com/sondakika.rss"},
+  {"name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/gundem"},
+  {"name": "T24", "url": "https://t24.com.tr/rss"},
+  {"name": "Halk TV", "url": "https://halktv.com.tr/service/rss.php"}
+ ],
+ "EN": [{"name": "The Guardian", "url": "https://www.theguardian.com/world/rss"}, {"name": "Sky News", "url": "https://feeds.skynews.com/feeds/rss/world.xml"}, {"name": "NPR", "url": "https://feeds.npr.org/1001/rss.xml"}, {"name": "CBS News", "url": "https://www.cbsnews.com/latest/rss/main"}],
+ "DE": [{"name": "n-tv", "url": "https://www.n-tv.de/rss"}, {"name": "Welt", "url": "https://www.welt.de/feeds/latest.rss"}, {"name": "Stern", "url": "https://www.stern.de/feed/standard/alle-nachrichten/"}]
+}

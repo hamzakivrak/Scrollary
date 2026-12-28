@@ -1,0 +1,82 @@
+name: Widget deneme APK
+
+# Yalnızca "widget" dalında çalışır. Ana uygulamanın iş akışına ve "Scrollary Telefon APK" sürümüne dokunmaz.
+# Projeyi build-phone-apk.yml'deki adımla üretir, üzerine widget/ klasörünü ekler; ayrı kimlikle ("Scrollary Deneme") kurulur.
+# Commit mesajında [apk] geçerse indirilebilir sürüm de yayımlanır.
+on:
+  push:
+    branches: [widget]
+    paths: ['widget/**', '.github/workflows/widget-deneme.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: widget-deneme
+  cancel-in-progress: true
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: scrollary-widget-deneme-keystore-v1
+          restore-keys: scrollary-phone-debug-keystore-v1
+      - name: Projeyi uret, widget'i ekle
+        env: { INPUT_URL: '' }
+        run: |
+          python3 - <<'P' > /tmp/proje.sh
+          import yaml
+          y = yaml.safe_load(open('.github/workflows/build-phone-apk.yml', encoding='utf-8'))
+          print(next(s['run'] for s in y['jobs']['build']['steps'] if s.get('name') == 'Android projesini olustur'))
+          P
+          bash -e /tmp/proje.sh
+          python3 widget/uygula.py phoneproj --deneme
+      - name: APK derle
+        working-directory: phoneproj
+        run: gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=${{ github.run_number }} --no-daemon 2>&1 | tee ../derleme.txt; exit ${PIPESTATUS[0]}
+      - run: cp phoneproj/app/build/outputs/apk/debug/app-debug.apk Scrollary-Deneme.apk
+      - name: Sinama APK'si (vitrin ekraniyla)
+        run: |
+          cp widget/sinama/VitrinEkrani.java phoneproj/app/src/main/java/com/scrollary/app/widget/
+          sed -i 's#</application>#<activity android:name=".widget.VitrinEkrani" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/></application>#' phoneproj/app/src/main/AndroidManifest.xml
+          cd phoneproj && gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=${{ github.run_number }} --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../sinama.apk
+      - name: Sanal telefon hizlandirma
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Ekran goruntuleri
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: bash widget/sinama/vitrin.sh sinama.apk
+      - name: Goruntuleri dala koy
+        if: always()
+        run: |
+          mkdir -p goruntu; tail -60 derleme.txt > goruntu/derleme.txt || true
+          mkdir /tmp/g && cp -r goruntu/. /tmp/g && cd /tmp/g && git init -q -b widget-goruntu && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Widget ekran görüntüleri ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" widget-goruntu
+      - uses: actions/upload-artifact@v4
+        with: { name: Scrollary-Deneme-apk, path: Scrollary-Deneme.apk }
+      - name: Deneme surumunu yayimla
+        if: contains(github.event.head_commit.message, '[apk]')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete widget-deneme --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create widget-deneme Scrollary-Deneme.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Scrollary Deneme APK, widget'lı (${{ github.run_number }})" \
+            --notes "Ana ekran widget'ının deneme sürümü. Kurulu Scrollary'nin yanına ayrı uygulama olarak kurulur, ona dokunmaz."

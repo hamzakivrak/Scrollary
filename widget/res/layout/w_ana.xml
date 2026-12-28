@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/kok" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/zemin" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_zemin" android:importantForAccessibility="no"/>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_kenar" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp" android:paddingTop="5dp">
+<LinearLayout android:id="@+id/ust" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+<FrameLayout android:id="@+id/liste_kutu" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:background="@drawable/w_cam" android:visibility="gone">
+<ListView android:id="@+id/liste" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="4dp" android:divider="#1FFFFFFF" android:dividerHeight="1dp" android:scrollbars="none" android:clipToPadding="true" android:listSelector="@android:color/transparent"/>
+</FrameLayout>
+<LinearLayout android:id="@+id/dolgu" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"/>
+</LinearLayout></FrameLayout>

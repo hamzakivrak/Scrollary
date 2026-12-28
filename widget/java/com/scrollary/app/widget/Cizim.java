@@ -1,0 +1,435 @@
+package com.scrollary.app.widget;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.AlarmClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import com.scrollary.app.MainActivity;
+import com.scrollary.app.R;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/** Widget'ın ekrana çizilmesi. Boyuta göre üç düzen: dar, kompakt (alçak) ve büyük. */
+final class Cizim {
+    static final String[][] ULKE = { { "TR", "🇹🇷", "Türkiye" }, { "EN", "🇬🇧", "İngilizce" }, { "DE", "🇩🇪", "Almanya" }, { "FR", "🇫🇷", "Fransa" }, { "ES", "🇪🇸", "İspanya" }, { "RU", "🇷🇺", "Rusya" }, { "AR", "🇸🇦", "Arapça" }, { "HI", "🇮🇳", "Hindistan" } };
+    private static final int YESIL = 0xFFB4F5C8, KIRMIZI = 0xFFFFC2BA, KOYU = 0xFF141821, BEYAZ = 0xFFFFFFFF;
+
+    private final Context c;
+    private final int id, w, h, vurgu;
+    private final float yog;
+    private final String pk;
+
+    private Cizim(Context c, int id, int w, int h) {
+        this.c = c; this.id = id; this.w = w; this.h = h;
+        vurgu = Ayar.RENK[Ayar.renk(c)][1];
+        yog = c.getResources().getDisplayMetrics().density;
+        pk = c.getPackageName();
+    }
+
+    static void hepsi(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        for (int id : PanelWidget.kimlikler(c)) ciz(c, m, id);
+    }
+    static void ciz(Context c, AppWidgetManager m, int id) {
+        try {
+            Bundle o = m.getAppWidgetOptions(id);
+            boolean yatay = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+            int w = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            if (w <= 0 || h <= 0) { w = 330; h = 170; }
+            m.updateAppWidget(id, yap(c, id, w, h));
+            m.notifyAppWidgetViewDataChanged(id, R.id.liste);
+        } catch (Exception e) { android.util.Log.w("PanelWidget", "çizilemedi", e); }
+    }
+
+    static RemoteViews yap(Context c, int id, int w, int h) { return new Cizim(c, id, w, h).kok(); }
+
+    // ---------------------------------------------------------------- dokunuşlar
+    static PendingIntent is(Context c, int id, String ne, String deger) {
+        Intent i = new Intent(c, PanelWidget.class).setAction(PanelWidget.DOKUN).setData(Uri.parse("panel://" + id + "/" + ne + "/" + Uri.encode(deger))).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            .putExtra("id", id).putExtra("ne", ne).putExtra("deger", deger);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+    private PendingIntent is(String ne, String deger) { return is(c, id, ne, deger); }
+    private PendingIntent ekran(Intent i, String ad) { return PendingIntent.getActivity(c, 0, i.setData(Uri.parse("panel://" + id + "/ekran/" + ad)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
+    private PendingIntent haberAc(Haber x) { return ekran(new Intent(c, MainActivity.class).putExtra(Kopru.HABER, x.json().toString()), "haber/" + Uri.encode(x.adres)); }
+    static PendingIntent haberSablon(Context c, int id) {
+        return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).setData(Uri.parse("panel://" + id + "/liste")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));   // listedeki satır kendi haberini ekler; hedef ekran sabittir
+    }
+
+    // ---------------------------------------------------------------- düzen
+    private RemoteViews p(int l) { return new RemoteViews(pk, l); }
+
+    private RemoteViews kok() {
+        RemoteViews r = p(R.layout.w_ana);
+        int zemin = Ayar.RENK[Ayar.renk(c)][0];
+        r.setInt(R.id.zemin, "setColorFilter", zemin);
+        r.setInt(R.id.zemin, "setImageAlpha", Math.round(255 * (100 - Ayar.saydam(c)) / 100f));
+        r.removeAllViews(R.id.ust);
+        r.removeAllViews(R.id.dolgu);
+        boolean liste = false;
+        String pen = Ayar.pencere(c, id);
+        if (w < 230) dar(r, pen);
+        else if (!pen.isEmpty()) pencere(r, pen);
+        else {
+            boolean buyuk = h >= 225;
+            r.addView(R.id.ust, baslik(buyuk ? R.layout.p_bas_buyuk : R.layout.p_bas));
+            int kalan = h - 15 - (buyuk ? 91 : 55);
+            if (kalan >= 40) { r.addView(R.id.ust, fiyat(buyuk)); kalan -= buyuk ? 51 : 35; }
+            List<Haber> l = Veri.liste(c, Ayar.bicim(c, id), Ayar.ulke(c, id));
+            if (!buyuk) { if (kalan >= 40) r.addView(R.id.dolgu, serit(l)); }
+            else {
+                r.addView(R.id.ust, sekme());
+                kalan -= 39;
+                if (l.isEmpty()) r.addView(R.id.dolgu, bos());
+                else if (kalan >= 175 && l.size() > 3) {   // öne çıkan haberler kendiliğinden değişir, altında kaydırılan liste durur
+                    r.addView(R.id.ust, manset(l, R.layout.p_manset, false));
+                    listeKur(r);
+                    liste = true;
+                } else r.addView(R.id.dolgu, manset(l, R.layout.p_manset_dolu, kalan >= 125));
+            }
+        }
+        r.setViewVisibility(R.id.liste_kutu, liste ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.dolgu, liste ? View.GONE : View.VISIBLE);
+        return r;
+    }
+
+    private RemoteViews baslik(int l) {
+        RemoteViews r = p(l);
+        r.setOnClickPendingIntent(R.id.saat_kutu, PendingIntent.getActivity(c, 0, new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        r.setOnClickPendingIntent(R.id.ayar, ekran(new Intent(c, AyarEkrani.class).putExtra("id", id), "ayar"));
+        String tr = w >= 345 || l == R.layout.p_bas_buyuk && w >= 335 ? "d MMMM EEEE" : "d MMM EEEE";
+        r.setCharSequence(R.id.tarih, "setFormat12Hour", tr);
+        r.setCharSequence(R.id.tarih, "setFormat24Hour", tr);
+        if (l != R.layout.p_dar) {
+            r.setOnClickPendingIntent(R.id.yenile, is("yenile", ""));
+            boolean don = System.currentTimeMillis() < Ayar.an(c, "donuyor");
+            r.setViewVisibility(R.id.donuyor, don ? View.VISIBLE : View.GONE);
+            r.setViewVisibility(R.id.yenile, don ? View.INVISIBLE : View.VISIBLE);
+        }
+        r.setOnClickPendingIntent(R.id.hava_kutu, is("hava", ""));
+        JSONObject k = Veri.hava(c, Veri.OTO), a = simdi(k);
+        if (a == null) { r.setTextViewText(R.id.isi, "–"); r.setTextViewText(R.id.yer, "Hava bekleniyor"); return r; }
+        r.setImageViewResource(R.id.hava_simge, Bicim.havaSimge(a.optInt("weather_code"), a.optInt("is_day", 1) == 1));
+        r.setContentDescription(R.id.hava_kutu, k.optString("ad") + ", " + Bicim.havaAd(a.optInt("weather_code")) + ", 5 günlük havayı aç");
+        r.setTextViewText(R.id.isi, Math.round(a.optDouble("temperature_2m")) + "°");
+        r.setTextViewText(R.id.yer, k.optString("ad"));
+        if (l == R.layout.p_bas_buyuk) r.setTextViewText(R.id.hava_ek, Bicim.havaAd(a.optInt("weather_code")));
+        return r;
+    }
+    /** Son yüklemeden sonra saat ilerlediyse o saatin tahmini gösterilir. */
+    private static JSONObject simdi(JSONObject k) {
+        JSONObject v = k.optJSONObject("veri");
+        if (v == null) return null;
+        JSONObject a = v.optJSONObject("current");
+        if (System.currentTimeMillis() - k.optLong("an") < 75 * 60000L) return a;
+        JSONObject s = v.optJSONObject("hourly");
+        JSONArray z = s == null ? null : s.optJSONArray("time");
+        try {
+            for (int i = 0; z != null && i < z.length(); i++) if (Math.abs(z.getLong(i) * 1000 - System.currentTimeMillis()) <= 1800000)
+                return new JSONObject().put("temperature_2m", s.getJSONArray("temperature_2m").getDouble(i)).put("weather_code", s.getJSONArray("weather_code").getInt(i)).put("is_day", s.getJSONArray("is_day").getInt(i));
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private RemoteViews fiyat(boolean buyuk) {
+        RemoteViews r = p(buyuk ? R.layout.p_fiyat_buyuk : R.layout.p_fiyat);
+        r.removeAllViews(R.id.fiyatlar);
+        JSONObject q = Ayar.json(c, "fiyat.json");
+        List<String> kod = Ayar.fiyatlar(c);
+        int en = buyuk ? (w - 28) / 74 : (w - 28) / 98;
+        for (String k : kod.subList(0, Math.min(Math.max(2, en), kod.size()))) r.addView(R.id.fiyatlar, tekFiyat(p(buyuk ? R.layout.f_buyuk : R.layout.f_kucuk), k, q, buyuk || w / Math.min(en, kod.size()) >= 145));
+        return r;
+    }
+    private RemoteViews tekFiyat(RemoteViews f, String k, JSONObject q, boolean fark) {
+        JSONObject o = q.optJSONObject(k);
+        boolean eski = o != null && System.currentTimeMillis() - o.optLong("an") > 3 * 3600000L;
+        f.setTextViewText(R.id.f_ad, Veri.kisa(k));
+        f.setTextViewText(R.id.f_deger, o == null ? "–" : Veri.isaret(k) + Bicim.sayi(o.optDouble("v")));
+        double d = o == null ? 0 : o.optDouble("d", 0);
+        boolean goster = fark && o != null && (eski || Math.abs(d) >= 0.05);
+        f.setViewVisibility(R.id.f_fark, goster ? View.VISIBLE : View.GONE);
+        if (goster) { f.setTextViewText(R.id.f_fark, eski ? "eski" : Bicim.degisim(d)); f.setTextColor(R.id.f_fark, eski ? 0xB3FFFFFF : d < 0 ? KIRMIZI : YESIL); }
+        if (Veri.grafikKaynagi(k) != null) f.setOnClickPendingIntent(R.id.f, is("grafik", k + ";0"));
+        return f;
+    }
+
+    // ---------------------------------------------------------------- haber
+    private RemoteViews sekme() {
+        RemoteViews r = p(R.layout.p_sekme);
+        int[] d = { R.id.b_son, R.id.b_gundem, R.id.b_tum };
+        String s = Ayar.bicim(c, id);
+        for (int i = 0; i < 3; i++) {
+            boolean on = Ayar.BICIM[i].equals(s);
+            r.setInt(d[i], "setBackgroundResource", on ? R.drawable.w_dugme_secili : R.drawable.w_dugme);
+            r.setTextColor(d[i], on ? KOYU : BEYAZ);
+            r.setOnClickPendingIntent(d[i], is("bicim", Ayar.BICIM[i]));
+        }
+        String[] u = ulke();
+        r.setTextViewText(R.id.ulke, u[1] + " " + u[0] + " ▾");
+        r.setContentDescription(R.id.ulke, "Haber ülkesi: " + u[2]);
+        r.setOnClickPendingIntent(R.id.ulke, is("ulkeler", ""));
+        return r;
+    }
+    private String[] ulke() { String k = Ayar.ulke(c, id); for (String[] u : ULKE) if (u[0].equals(k)) return u; return ULKE[0]; }
+
+    private RemoteViews serit(List<Haber> l) {
+        RemoteViews r = p(R.layout.p_serit);
+        String b = Ayar.bicim(c, id);
+        String[] u = ulke();
+        r.setTextViewText(R.id.bicim, b.equals("son") ? "⚡ Son dk" : b.equals("gundem") ? "🔥 Gündem" : "Tümü");
+        r.setOnClickPendingIntent(R.id.bicim, is("bicim", b.equals("son") ? "gundem" : b.equals("gundem") ? "tum" : "son"));   // dokundukça sıradaki biçim
+        r.setTextViewText(R.id.ulke, u[1] + " " + u[0] + " ▾");
+        r.setContentDescription(R.id.ulke, "Haber ülkesi: " + u[2]);
+        r.setOnClickPendingIntent(R.id.ulke, is("ulkeler", ""));
+        r.removeAllViews(R.id.cevir);
+        if (l.isEmpty()) { RemoteViews m = p(R.layout.m_kucuk); m.setTextViewText(R.id.m_baslik, bosYazi()); m.setTextViewText(R.id.m_alt, ""); r.addView(R.id.cevir, m); return r; }
+        int satir = h >= 150 ? 3 : 2;
+        doldur(r, l, R.layout.m_kucuk, 15, false, satir);
+        return r;
+    }
+    private RemoteViews manset(List<Haber> l, int duzen, boolean ozet) {
+        RemoteViews r = p(duzen);
+        r.removeAllViews(R.id.cevir);
+        doldur(r, l, R.layout.m_buyuk, 12, ozet, 3);
+        return r;
+    }
+    private void doldur(RemoteViews r, List<Haber> l, int duzen, int en, boolean ozet, int satir) {
+        r.setInt(R.id.cevir, "setFlipInterval", Ayar.sure(c) * 1000);
+        float boy = new float[] { -1.5f, 0, 1.5f }[Ayar.yazi(c)];
+        int n = Math.min(en, l.size());
+        for (int i = 0; i < n; i++) {
+            Haber x = l.get(i);
+            RemoteViews m = p(duzen);
+            m.setTextViewText(R.id.m_baslik, x.baslik);
+            m.setInt(R.id.m_baslik, "setMaxLines", satir + (duzen == R.layout.m_dar ? 3 : 0));
+            m.setTextViewTextSize(R.id.m_baslik, TypedValue.COMPLEX_UNIT_SP, (duzen == R.layout.m_buyuk ? 15 : duzen == R.layout.m_kucuk && h < 150 ? 13 : 14) + boy);
+            if (x.tepki || x.kaynakSayisi >= 5) m.setTextColor(R.id.m_baslik, vurgu);
+            m.setTextViewText(R.id.m_alt, alt(x) + (duzen == R.layout.m_dar ? "" : "  ·  " + (i + 1) + "/" + n));
+            if (duzen == R.layout.m_buyuk) {
+                Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
+                m.setViewVisibility(R.id.m_foto, f == null ? View.GONE : View.VISIBLE);
+                if (f != null) m.setImageViewBitmap(R.id.m_foto, f);
+                m.setViewVisibility(R.id.m_ozet, ozet && x.ozet.length() > 20 ? View.VISIBLE : View.GONE);
+                if (ozet) m.setTextViewText(R.id.m_ozet, x.ozet);
+            }
+            m.setOnClickPendingIntent(R.id.m, haberAc(x));
+            r.addView(R.id.cevir, m);
+        }
+    }
+    static String alt(Haber x) { return (x.kaynakSayisi > 1 ? x.kaynakSayisi + " kaynak · " : "") + x.kaynak + " · " + Bicim.sure(System.currentTimeMillis() - x.zaman); }
+
+    /** Listedeki satır: başlık, ardından küçük yazıyla kaynak ve süre; satırlar birbirine yakın durur. */
+    static RemoteViews satir(Context c, Haber x) {
+        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_haber);
+        SpannableStringBuilder b = new SpannableStringBuilder(x.baslik);
+        b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (x.tepki || x.kaynakSayisi >= 5) b.setSpan(new ForegroundColorSpan(Ayar.RENK[Ayar.renk(c)][1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int n = b.length();
+        b.append("  ").append(alt(x));
+        b.setSpan(new RelativeSizeSpan(0.82f), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.setSpan(new ForegroundColorSpan(0xCCFFFFFF), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        r.setTextViewText(R.id.l_yazi, b);
+        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, new float[] { 12, 13.5f, 15 }[Ayar.yazi(c)]);
+        Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
+        r.setViewVisibility(R.id.l_foto, f == null ? View.GONE : View.VISIBLE);
+        if (f != null) r.setImageViewBitmap(R.id.l_foto, Bitmap.createScaledBitmap(f, 112, 112, true));
+        r.setOnClickFillInIntent(R.id.l, new Intent().putExtra(Kopru.HABER, x.json().toString()));
+        return r;
+    }
+    private void listeKur(RemoteViews r) {
+        Intent i = new Intent(c, ListeServis.class).putExtra("id", id);
+        i.setData(Uri.parse("panel://" + id + "/veri"));
+        r.setRemoteAdapter(R.id.liste, i);
+        r.setPendingIntentTemplate(R.id.liste, haberSablon(c, id));
+    }
+    private String bosYazi() {
+        String u = Ayar.ulke(c, id);
+        if (Ayar.an(c, "haber_" + u) == 0) return System.currentTimeMillis() < Ayar.an(c, "donuyor") ? "Haberler geliyor…" : "Haberlere ulaşılamadı. Yenile düğmesine dokun.";
+        return Ayar.bicim(c, id).equals("gundem") ? "Şu an çok kaynağın birlikte yazdığı bir olay yok." : "Son 3 saatte yeni haber yok.";
+    }
+    private RemoteViews bos() { RemoteViews r = p(R.layout.p_bos); r.setTextViewText(R.id.bos_yazi, bosYazi()); return r; }
+
+    // ---------------------------------------------------------------- dar düzen (2 sütun)
+    private void dar(RemoteViews r, String pen) {
+        r.addView(R.id.ust, baslik(R.layout.p_dar));
+        int kalan = h - 15 - 105;
+        if (pen.equals("hava")) {
+            RemoteViews g = p(R.layout.p_gunler);
+            gunler(g, Veri.hava(c, Veri.OTO), 3);
+            g.setOnClickPendingIntent(R.id.gunler, is("ana", ""));
+            r.addView(R.id.dolgu, g);
+            return;
+        }
+        if (kalan < 40) return;
+        JSONObject q = Ayar.json(c, "fiyat.json");
+        List<String> kod = Ayar.fiyatlar(c);
+        for (int i = 0; i < Math.min(h >= 330 ? 3 : 1, kod.size()); i++) {
+            RemoteViews f = p(R.layout.p_fiyat);
+            f.removeAllViews(R.id.fiyatlar);
+            RemoteViews t = tekFiyat(p(R.layout.f_kucuk), kod.get(i), q, false);
+            t.setOnClickPendingIntent(R.id.f, null);
+            f.addView(R.id.fiyatlar, t);
+            r.addView(R.id.ust, f);
+            kalan -= 35;
+        }
+        if (kalan < 60) return;
+        List<Haber> l = Veri.liste(c, Ayar.bicim(c, id), Ayar.ulke(c, id));
+        if (l.isEmpty()) { r.addView(R.id.dolgu, bos()); return; }
+        RemoteViews m = p(R.layout.p_manset_dolu);
+        m.removeAllViews(R.id.cevir);
+        doldur(m, l, R.layout.m_dar, 12, false, Math.max(0, Math.min(5, (kalan - 40) / 18 - 3)));
+        r.addView(R.id.dolgu, m);
+    }
+
+    // ---------------------------------------------------------------- açılan pencereler
+    private void pencere(RemoteViews r, String pen) {
+        RemoteViews p = p(R.layout.p_pencere);
+        int iw = w - 20 - 16, ih = h - 15 - 5 - 13 - 34 - 4;   // içerik alanı
+        p.setOnClickPendingIntent(R.id.pen_ev, is("ana", ""));
+        p.setOnClickPendingIntent(R.id.pen_icerik, is("ana", ""));   // içeriğe tek dokunuş da ana ekrana döner
+        p.removeAllViews(R.id.pen_icerik);
+        p.removeAllViews(R.id.pen_alt);
+        p.setViewVisibility(R.id.pen_dugme, View.GONE);
+        p.setTextViewText(R.id.pen_deger, "");
+        p.setTextViewText(R.id.pen_ek, "");
+        String deger = Ayar.deger(c, id);
+        if (pen.equals("hava")) hava(p, deger.isEmpty() ? Veri.OTO : deger, iw, ih);
+        else if (pen.equals("grafik")) grafik(p, deger, iw, ih);
+        else if (pen.equals("ulkeler")) {
+            p.setTextViewText(R.id.pen_ad, "Haber ülkesi");
+            RemoteViews s = null;
+            for (int i = 0; i < ULKE.length; i++) {
+                if (i % 4 == 0) { s = p(R.layout.p_sira); s.removeAllViews(R.id.sira); }
+                s.addView(R.id.sira, dugme(ULKE[i][1] + "\n" + ULKE[i][2], ULKE[i][0].equals(Ayar.ulke(c, id)), is("ulke", ULKE[i][0])));
+                if (i % 4 == 3) p.addView(R.id.pen_icerik, s);
+            }
+        } else if (pen.equals("sehirler")) {
+            p.setTextViewText(R.id.pen_ad, "Hava durumu için şehir");
+            List<String> l = Ayar.liste(c, "sehir", "");
+            int n = Math.min(l.size(), 6) + 2;
+            RemoteViews s = null;
+            for (int i = 0; i < 8; i++) {
+                if (i % 4 == 0) { if (i >= n) break; s = p(R.layout.p_sira); s.removeAllViews(R.id.sira); }
+                if (i == 0) s.addView(R.id.sira, dugme("📍\nKonumum", true, is("sehir", Veri.OTO)));
+                else if (i < n - 1) s.addView(R.id.sira, dugme(l.get(i - 1).split(";")[0], false, is("sehir", l.get(i - 1))));
+                else if (i == n - 1) s.addView(R.id.sira, dugme("＋\nŞehir ekle", false, ekran(new Intent(c, AyarEkrani.class).putExtra("id", id).putExtra("git", "sehir"), "sehir")));
+                else { RemoteViews b = dugme("", false, is("ana", "")); b.setViewVisibility(R.id.d, View.INVISIBLE); s.addView(R.id.sira, b); }
+                if (i % 4 == 3) p.addView(R.id.pen_icerik, s);
+            }
+        }
+        r.addView(R.id.dolgu, p);
+    }
+    private RemoteViews dugme(String yazi, boolean secili, PendingIntent is) {
+        RemoteViews d = p(secili ? R.layout.d_secili : R.layout.d_dugme);
+        d.setTextViewText(R.id.d, yazi);
+        d.setTextColor(R.id.d, secili ? KOYU : BEYAZ);
+        d.setOnClickPendingIntent(R.id.d, is);
+        return d;
+    }
+    private void hava(RemoteViews p, String yer, int iw, int ih) {
+        JSONObject k = Veri.hava(c, yer), a = simdi(k), v = k.optJSONObject("veri");
+        p.setViewVisibility(R.id.pen_dugme, View.VISIBLE);
+        p.setTextViewText(R.id.pen_dugme, (yer.equals(Veri.OTO) ? "📍 " : "") + (a != null ? k.optString("ad") : yer.split(";")[0]) + " ▾");
+        p.setOnClickPendingIntent(R.id.pen_dugme, is("sehirler", ""));
+        if (a == null) { RemoteViews b = p(R.layout.p_bos); b.setTextViewText(R.id.bos_yazi, System.currentTimeMillis() < Ayar.an(c, "donuyor") ? "Hava durumu geliyor…" : "Hava durumuna ulaşılamadı."); p.addView(R.id.pen_icerik, b); return; }
+        p.setTextViewText(R.id.pen_deger, Math.round(a.optDouble("temperature_2m")) + "°");
+        p.setTextViewText(R.id.pen_ek, Bicim.havaAd(a.optInt("weather_code")));
+        if (ih >= 175) {
+            if (a.has("wind_speed_10m")) {
+                RemoteViews e = p(R.layout.p_ek);
+                e.setTextViewText(R.id.ek, "Hissedilen " + Math.round(a.optDouble("apparent_temperature")) + "°  ·  Nem %" + a.optInt("relative_humidity_2m") + "  ·  Rüzgâr " + Math.round(a.optDouble("wind_speed_10m")) + " km/sa");
+                p.addView(R.id.pen_icerik, e);
+                ih -= 22;
+            }
+            RemoteViews e = p(R.layout.p_resim);
+            e.setImageViewBitmap(R.id.resim, Resim.saatler(v, iw, ih / 2, yog, vurgu));
+            e.setContentDescription(R.id.resim, "Önümüzdeki 24 saatin sıcaklık eğrisi");
+            p.addView(R.id.pen_icerik, e);
+        }
+        RemoteViews g = p(R.layout.p_gunler);
+        gunler(g, k, 5);
+        p.addView(R.id.pen_icerik, g);
+    }
+    private void gunler(RemoteViews g, JSONObject k, int en) {
+        g.removeAllViews(R.id.gunler);
+        JSONObject v = k.optJSONObject("veri"), d = v == null ? null : v.optJSONObject("daily");
+        if (d == null) return;
+        JSONArray z = d.optJSONArray("time"), u = d.optJSONArray("temperature_2m_max"), l = d.optJSONArray("temperature_2m_min"), s = d.optJSONArray("weather_code"), y = d.optJSONArray("precipitation_probability_max");
+        SimpleDateFormat f = new SimpleDateFormat("EEE", new Locale("tr")), gun = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        TimeZone t = TimeZone.getTimeZone(v.optString("timezone", "Europe/Istanbul"));
+        f.setTimeZone(t);
+        gun.setTimeZone(t);
+        String bugun = gun.format(new Date());
+        for (int i = 0, n = 0; z != null && i < z.length() && n < en; i++) {
+            Date x = new Date(z.optLong(i) * 1000 + 12 * 3600000L);
+            if (gun.format(x).compareTo(bugun) < 0) continue;
+            boolean b = gun.format(x).equals(bugun);
+            RemoteViews r = p(R.layout.g_gun);
+            r.setTextViewText(R.id.g_ad, b ? "Bugün" : f.format(x));
+            if (b) r.setTextColor(R.id.g_ad, vurgu);
+            r.setImageViewResource(R.id.g_simge, Bicim.havaSimge(s.optInt(i), true));
+            r.setTextViewText(R.id.g_isi, Math.round(u.optDouble(i)) + "° / " + Math.round(l.optDouble(i)) + "°");
+            r.setTextViewText(R.id.g_yagis, y == null ? "" : "💧%" + y.optInt(i));
+            g.addView(R.id.gunler, r);
+            n++;
+        }
+    }
+    private void grafik(RemoteViews p, String deger, int iw, int ih) {
+        String[] x = deger.split(";");
+        String kod = x[0];
+        int ar = x.length > 1 ? Integer.parseInt(x[1]) : 0;
+        JSONObject g = Veri.grafik(c, kod, ar);
+        p.setTextViewText(R.id.pen_ad, w >= 300 ? Veri.ad(kod) : Veri.kisa(kod));
+        JSONArray v = g.optJSONArray("v");
+        if (v != null && System.currentTimeMillis() - g.optLong("an") < 6 * 3600000L) {
+            double son = v.optDouble(v.length() - 1), fark = (son / v.optDouble(0) - 1) * 100;
+            JSONObject o = Ayar.json(c, "fiyat.json").optJSONObject(kod);
+            p.setTextViewText(R.id.pen_deger, Veri.isaret(kod) + Bicim.sayi(o == null ? son : o.optDouble("v")));
+            p.setTextViewText(R.id.pen_ek, Bicim.degisim(fark));
+            p.setTextColor(R.id.pen_ek, fark < 0 ? KIRMIZI : YESIL);
+            int rh = ih - 35;
+            boolean not = rh >= 150 && Veri.tl(kod) != null;
+            if (not) {
+                RemoteViews e = p(R.layout.p_ek);
+                e.setTextViewText(R.id.ek, "Grafik " + Veri.grafikKaynagi(kod)[0] + " verisinden, fiyat serbest piyasadan");
+                p.addView(R.id.pen_icerik, e);
+                rh -= 22;
+            }
+            RemoteViews r = p(R.layout.p_resim);
+            r.setImageViewBitmap(R.id.resim, Resim.grafik(g, Veri.isaret(kod), ar, iw, Math.max(20, rh), yog, vurgu));
+            r.setContentDescription(R.id.resim, Veri.ad(kod) + " grafiği, " + Veri.ARALIK[ar]);
+            p.addView(R.id.pen_icerik, r);
+        } else {
+            RemoteViews b = p(R.layout.p_bos);
+            b.setTextViewText(R.id.bos_yazi, System.currentTimeMillis() < Ayar.an(c, "donuyor") ? "Grafik geliyor…" : "Grafiğe ulaşılamadı. Aralığa yeniden dokun.");
+            p.addView(R.id.pen_icerik, b);
+        }
+        RemoteViews s = p(R.layout.p_aralik);
+        s.removeAllViews(R.id.sira);
+        for (int i = 0; i < 4; i++) s.addView(R.id.sira, dugme(Veri.ARALIK[i], i == ar, is("grafik", kod + ";" + i)));
+        p.addView(R.id.pen_alt, s);
+    }
+}
