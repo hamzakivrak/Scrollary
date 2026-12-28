@@ -65,6 +65,10 @@ public class PanelWidget extends AppWidgetProvider {
                 Cizim.ciz(a, m, id);
                 break;
             }
+            case "boy":   // okurken A− / A+
+                Ayar.koy(a, "boy_oku", Math.max(Ayar.OKU_AZ, Math.min(Ayar.OKU_COK, Ayar.okuBoy(a) + (deger.equals("+") ? 1 : -1))));
+                Cizim.ciz(a, m, id);
+                break;
             case "metin": {
                 Ayar.koy(a, "ozet" + id, deger.equals("ozet"));
                 Haber h = Cizim.acikHaber(a, id);

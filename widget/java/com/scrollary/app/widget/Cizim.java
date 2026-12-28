@@ -94,6 +94,11 @@ final class Cizim {
         u.setTextViewText(R.id.oku_kaynak, alt(x));
         u.setOnClickPendingIntent(R.id.oku_ev, is("ana", ""));
         boolean alcak = h < 215;   // alçak boyutta üst satır yok: bütün yer metnin, ev düğmesi altta
+        boolean ab = w >= 300;
+        for (int v : new int[] { R.id.oku_az, R.id.oku_boy, R.id.oku_cok }) u.setViewVisibility(v, ab ? View.VISIBLE : View.GONE);
+        u.setTextViewText(R.id.oku_boy, "" + Ayar.okuBoy(c));
+        u.setOnClickPendingIntent(R.id.oku_az, is("boy", "-"));
+        u.setOnClickPendingIntent(R.id.oku_cok, is("boy", "+"));
         if (!alcak) r.addView(R.id.ust, u);
         Intent i = new Intent(c, ListeServis.class).putExtra("id", id).putExtra("oku", true).putExtra("alcak", alcak).putExtra("w", w).putExtra("adres", x.adres);
         i.setData(Uri.parse("panel://" + id + "/oku/" + alcak + "/" + w + "/" + Uri.encode(x.adres)));   // her haber baştan açılsın
@@ -265,7 +270,7 @@ final class Cizim {
     }
     private void doldur(RemoteViews r, List<Haber> l, int duzen, int en, boolean ozet, int satir) {
         r.setInt(R.id.cevir, "setFlipInterval", Ayar.sure(c) * 1000);
-        float boy = new float[] { -1.5f, 0, 1.5f }[Ayar.yazi(c)];
+        float boy = Math.max(-2, Math.min(1.5f, Ayar.listeBoy(c) - 14));   // öne çıkan haberin yeri sabit: yazısı sınırlı büyür
         int n = Math.min(en, l.size());
         for (int i = 0; i < n; i++) {
             Haber x = l.get(i);
@@ -304,7 +309,7 @@ final class Cizim {
         b.setSpan(new RelativeSizeSpan(0.82f), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         b.setSpan(new ForegroundColorSpan(0xCCFFFFFF), n, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         r.setTextViewText(R.id.l_yazi, b);
-        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, new float[] { 12, 13.5f, 15 }[Ayar.yazi(c)]);
+        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, Ayar.listeBoy(c));
         Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
         r.setViewVisibility(R.id.l_foto, f == null ? View.GONE : View.VISIBLE);
         if (f != null) r.setImageViewBitmap(R.id.l_foto, Bitmap.createScaledBitmap(f, 112, 112, true));

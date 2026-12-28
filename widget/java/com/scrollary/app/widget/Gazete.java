@@ -41,20 +41,23 @@ final class Gazete {
 
     Gazete(Context c, List<Parca> l, Bitmap ham, int w, boolean alcak) {
         this.c = c;
-        boy = new float[] { 12.5f, 14, 16 }[Ayar.yazi(c)] - (alcak ? 1 : 0);
+        boy = Ayar.okuBoy(c);
         en = w - 44;   // widget 10+10, liste 4+4, satır 8+8
         if (l.isEmpty()) return;
         if (ham == null || en < 80) { for (Parca p : l) ekle(yaz(p), 4); return; }
-        yanda = en >= 190;
-        fw = yanda ? Math.min(160, Math.round(en * (alcak ? 0.36f : 0.42f))) : en;
         CharSequence[] ys = new CharSequence[l.size()];
         for (int i = 0; i < ys.length; i++) ys[i] = yaz(l.get(i));
+        yanda = en >= 190;
+        fw = Math.min(160, Math.round(en * (alcak ? 0.36f : 0.42f)));
         if (yanda) {   // sütuna sığmayan uzun sözcük bölünmesin: gerekirse fotoğraf biraz küçülür
             float uzun = 0;
-            for (int i = 0; i < Math.min(3, ys.length); i++) for (int a = 0, b; a < Math.min(ys[i].length(), 500); a = b + 1) { b = TextUtils.indexOf(ys[i], ' ', a); if (b < 0) b = ys[i].length(); uzun = Math.max(uzun, Layout.getDesiredWidth(ys[i], a, b, firca())); }
-            fw = Math.max(Math.round(en * 0.3f), Math.min(fw, en - 13 - (int) Math.ceil(uzun / yog()) - 1));
+            for (int i = 0; i < Math.min(2, ys.length); i++) for (int a = 0, b; a < Math.min(ys[i].length(), 120); a = b + 1) { b = TextUtils.indexOf(ys[i], ' ', a); if (b < 0) b = ys[i].length(); uzun = Math.max(uzun, Layout.getDesiredWidth(ys[i], a, b, firca())); }
+            int sigan = en - 13 - (int) Math.ceil(uzun / yog()) - 1;
+            yanda = sigan >= Math.round(en * 0.3f);   // çok büyük yazıda yan sütun daralır: fotoğraf metnin üstüne geçer
+            fw = Math.min(fw, sigan);
         }
-        fh = Math.round(fw * (yanda ? 0.82f : 0.56f));
+        if (!yanda) fw = en;
+        fh = yanda ? Math.round(fw * 0.82f) : Math.min(alcak ? 80 : 160, Math.round(fw * 0.56f));
         if (!yanda) {
             foto = Veri.kapak(ham, fw, fh, Math.min(2.5f, yog()));
             Satir s = ekle(ys[0], 4); s.foto = true; for (int i = 1; i < ys.length; i++) ekle(ys[i], 4); return; }

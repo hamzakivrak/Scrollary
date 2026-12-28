@@ -102,8 +102,12 @@ public class AyarEkrani extends Activity {
             public void onStopTrackingTouch(SeekBar x) { ciz(); }
         });
         k.addView(s, new LinearLayout.LayoutParams(-1, dp(44)));
-        k.addView(yazi("Haber yazısı", 14, SOLUK, false), ust(dp(8)));
-        k.addView(secenek(new String[] { "Küçük", "Normal", "Büyük" }, Ayar.yazi(this), i -> Ayar.koy(this, "yazi", i)), ust(dp(8)));
+        final TextView ornek = yazi("Açılan haberin metni bu büyüklükte görünür.", Ayar.okuBoy(this), YAZI, false);
+        k.addView(boyut("Haber metni", "boy_oku", Ayar.okuBoy(this), Ayar.OKU_AZ, Ayar.OKU_COK, ornek), ust(dp(8)));
+        k.addView(ornek, ust(dp(8)));
+        final TextView ornek2 = yazi("Listedeki başlıklar böyle görünür", Ayar.listeBoy(this), YAZI, true);
+        k.addView(boyut("Haber başlıkları", "boy_liste", Ayar.listeBoy(this), Ayar.LISTE_AZ, Ayar.LISTE_COK, ornek2), ust(dp(16)));
+        k.addView(ornek2, ust(dp(8)));
 
         k = kart(ic, "Haberler");
         k.addView(yazi("Öne çıkan haber kaç saniyede değişsin", 14, SOLUK, false));
@@ -234,6 +238,41 @@ public class AyarEkrani extends Activity {
         return k;
     }
     private interface Sec { void sec(int i); }
+    /** Ad  [−] 14 [+]: rakama dokununca sayı yazılır. */
+    private View boyut(String ad, final String anahtar, int ilk, final int az, final int cok, final TextView ornek) {
+        LinearLayout l = yatay();
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.addView(yazi(ad, 15, YAZI, false), new LinearLayout.LayoutParams(0, -2, 1));
+        final TextView sayi = yazi("" + ilk, 18, YAZI, true);
+        sayi.setGravity(Gravity.CENTER);
+        sayi.setContentDescription(ad + " boyutu " + ilk + ", değiştirmek için dokun");
+        final Sec koy = v -> {
+            int y = Math.max(az, Math.min(cok, v));
+            Ayar.koy(this, anahtar, y);
+            sayi.setText("" + y);
+            sayi.setContentDescription(ad + " boyutu " + y + ", değiştirmek için dokun");
+            ornek.setTextSize(y);
+            ciz();
+        };
+        TextView e = dugme("−", CIZGI, v -> koy.sec(Integer.parseInt(sayi.getText().toString()) - 1)), a = dugme("+", CIZGI, v -> koy.sec(Integer.parseInt(sayi.getText().toString()) + 1));
+        e.setContentDescription(ad + " küçült");
+        a.setContentDescription(ad + " büyüt");
+        sayi.setOnClickListener(v -> {
+            final EditText g = new EditText(this);
+            g.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            g.setText(sayi.getText());
+            g.setSelectAllOnFocus(true);
+            FrameLayout f = new FrameLayout(this);
+            f.setPadding(dp(20), dp(6), dp(20), 0);
+            f.addView(g);
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(ad + " (" + az + "-" + cok + ")").setView(f)
+                .setPositiveButton("Tamam", (x, i) -> { try { koy.sec(Integer.parseInt(g.getText().toString().trim())); } catch (NumberFormatException h) { } }).setNegativeButton("Vazgeç", null).show();
+        });
+        l.addView(e, new LinearLayout.LayoutParams(dp(52), dp(44)));
+        l.addView(sayi, new LinearLayout.LayoutParams(dp(52), dp(44)));
+        l.addView(a, new LinearLayout.LayoutParams(dp(52), dp(44)));
+        return l;
+    }
     private View secenek(String[] ad, int secili, final Sec is) {
         final LinearLayout l = yatay();
         l.setBackground(zemin(0xFF0F1624, 14));

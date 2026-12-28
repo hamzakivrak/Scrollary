@@ -56,7 +56,11 @@ final class Ayar {
     /** 0 = dolu, 100 = tamamen saydam */
     static int saydam(Context c) { return p(c).getInt("saydam", 45); }
     static int sure(Context c) { return p(c).getInt("sure", 5); }
-    static int yazi(Context c) { return p(c).getInt("yazi", 1); }
+    /** Yazı boyutları, sp. Eski Küçük/Normal/Büyük seçimi başlangıç değeri olur. */
+    static final int OKU_AZ = 10, OKU_COK = 30, LISTE_AZ = 10, LISTE_COK = 20;
+    private static int eskiYazi(Context c) { return Math.max(0, Math.min(2, p(c).getInt("yazi", 1))); }
+    static int okuBoy(Context c) { return Math.max(OKU_AZ, Math.min(OKU_COK, p(c).getInt("boy_oku", new int[] { 12, 14, 16 }[eskiYazi(c)]))); }
+    static int listeBoy(Context c) { return Math.max(LISTE_AZ, Math.min(LISTE_COK, p(c).getInt("boy_liste", new int[] { 12, 14, 15 }[eskiYazi(c)]))); }
     /** Habere dokununca: 0 = tam metin, 1 = özet, 2 = doğrudan Scrollary */
     static int dokununca(Context c) { return p(c).getInt("dokununca", p(c).getBoolean("ozetle", true) ? 0 : 2); }
     static boolean ozetle(Context c) { return dokununca(c) != 2; }

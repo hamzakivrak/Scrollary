@@ -1,1 +1,1 @@
-Haber açılınca gazete düzeni: fotoğraf sağ üstte, yazı solundan akıp altında tam genişliğe yayılır.
+Haber metni ve başlık boyutu rakamla ayarlanır; büyük boyutta haber açıkken A− / A+ düğmeleri.
