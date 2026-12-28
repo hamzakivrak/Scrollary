@@ -62,7 +62,9 @@ final class Resim {
         double az = Double.MAX_VALUE, cok = 0;
         for (int i = s.ilk; i < s.v.length; i++) { az = Math.min(az, s.l[i]); cok = Math.max(cok, s.h[i]); }
         Paint p = yazi(10, 0, false);
-        return 8 + Math.max(yazi(10, 0, true).measureText(Bicim.sayi(son(s.v))), Math.max(p.measureText(olcek(cok, adim(cok - az, 5))), p.measureText("70")));
+        float en = Math.max(p.measureText("70"), yazi(10, 0, true).measureText(Bicim.sayi(son(s.v))));
+        for (int k = 3; k <= 16; k++) en = Math.max(en, p.measureText(olcek(cok, adim(cok - az, k))));   // uzun grafikte basamak sıklaşır, sayılar uzar
+        return 8 + en;
     }
     private static float[] yerler(Seri s, float cw, boolean mum) {
         int n = s.v.length - s.ilk;

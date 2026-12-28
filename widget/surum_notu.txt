@@ -1,1 +1,1 @@
-Haberde fotoğrafın yanındaki boşluk düzeltildi: yazı boyutu artık telefonun yazı ölçeğinden etkilenmiyor.
+Haberde fotoğrafın yanındaki boşluk düzeltildi: yazı boyutu artık telefonun yazı ölçeğinden etkilenmiyor. Uzun grafikte sağdaki fiyatlar kırpılmıyor.
