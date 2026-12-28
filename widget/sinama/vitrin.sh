@@ -29,9 +29,12 @@ if [ "$2" = guncelle ]; then   # eski sürüm (kod 1) kurulu: güncelleme görü
   ac 328 440 4; cek 71_buyuk
   adb shell am start -W -n $P/com.scrollary.app.widget.AyarEkrani >/dev/null; sleep 3; for i in 1 2 3; do adb shell input swipe 500 1900 500 500 250; sleep 1; done; cek 72_ayar_veri
   ac 330 167 3; dok guncelle 0 3; cek 73_pencere
-  dok "Güncelle" 1 10; cek 74_indi
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -20
-  dok "Update" 0 12 || true; dok "Güncelle" 0 2; cek 75_sonra; sleep 5; sur
+  adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null
+  adb shell input tap $(python3 -c "import re;t=open('u.xml',encoding='utf-8').read();a=list(map(int,re.search(r'text=\"Güncelle\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t).groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)")
+  sleep 2; cek 74_indiriyor; sleep 12; cek 75_sonra; sur
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | head -12
+  dok "Update" 0 15; cek 76_onaydan_sonra; sur
   adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget|PackageInstaller" | tail -60 > $O/kayit.txt
   exit 0
 fi
