@@ -514,7 +514,8 @@ final class Cizim {
         }
         RemoteViews s = p(R.layout.p_aralik);
         s.removeAllViews(R.id.sira);
-        for (int i = 0; i < 4; i++) s.addView(R.id.sira, dugme(Veri.ARALIK[i], i == ar, is("grafik", kod + ";" + i)));
+        String[] ara = iw < (genis ? 260 : 340) ? Veri.ARALIK_KISA : Veri.ARALIK;
+        for (int i = 0; i < ara.length; i++) s.addView(R.id.sira, dugme(ara[i], i == ar, is("grafik", kod + ";" + i)));
         if (genis) {
             RemoteViews e = p(R.layout.p_aralik);
             e.removeAllViews(R.id.sira);

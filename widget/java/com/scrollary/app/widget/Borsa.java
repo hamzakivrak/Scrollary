@@ -75,11 +75,11 @@ final class Borsa {
 
     // ---------------------------------------------------------------- grafik: {z:[ms], v:[değer], k:kaynak}
     private static final long GUN = 86400000L;
-    private static final long[] GERI = { GUN, 7 * GUN, 30 * GUN, 365 * GUN };
-    private static final String[] MUM = { "30m&limit=89", "4h&limit=83", "1d&limit=71", "1w&limit=93" }, YMUM = { "30m", "60m", "1d", "1wk" }, OMUM = { "30m&limit=89", "4H&limit=83", "1D&limit=71", "1W&limit=93" };
+    private static final long[] GERI = { GUN, 7 * GUN, 30 * GUN, 365 * GUN, 1826 * GUN };
+    private static final String[] MUM = { "30m&limit=89", "4h&limit=83", "1d&limit=71", "1w&limit=93", "1w&limit=300" }, YMUM = { "30m", "60m", "1d", "1wk", "1wk" }, OMUM = { "30m&limit=89", "4H&limit=83", "1D&limit=71", "1W&limit=93", "1W&limit=300" };
     /** Göstergelerin ısınması için görünen aralıktan önce alınan süre (40 mum). */
-    private static final long[] ISIN = { 20 * 3600000L, 160 * 3600000L, 40 * GUN, 280 * GUN };
-    private static final int[] TMUM = { 30, 240, 1440, 10080 };
+    private static final long[] ISIN = { 20 * 3600000L, 160 * 3600000L, 40 * GUN, 280 * GUN, 280 * GUN };
+    private static final int[] TMUM = { 30, 240, 1440, 10080, 10080 };
 
     static LinkedHashMap<String, Is<JSONObject>> grafikYollari(final String kod, final int ar) {
         LinkedHashMap<String, Is<JSONObject>> m = new LinkedHashMap<>();

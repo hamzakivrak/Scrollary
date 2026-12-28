@@ -54,7 +54,7 @@ final class Resim {
         Paint olc = yazi(10, 0xCCFFFFFF, false);
         double az = Double.MAX_VALUE, cok = 0;
         for (int i = ilk; i < hep; i++) { az = Math.min(az, v[i]); cok = Math.max(cok, v[i]); }
-        float sag = 8 + Math.max(yazi(10, 0, true).measureText(Bicim.sayi(v[hep - 1])), Math.max(olc.measureText(olcek(cok, adim(cok - az, 3))), olc.measureText("70")));
+        float sag = 8 + Math.max(yazi(10, 0, true).measureText(Bicim.sayi(v[hep - 1])), Math.max(olc.measureText(olcek(cok, adim(cok - az, 5))), olc.measureText("70")));
         float cw = w - sag, ch = h - (h >= 46 ? 14 : 0);
         float[] x = new float[n];
         for (int i = 0; i < n; i++) x[i] = 3 + (cw - 7f) * i / (n - 1);
@@ -84,7 +84,7 @@ final class Resim {
     private static void zaman(Canvas c, JSONArray z, int ilk, float[] x, int aralik, float w, float ch, int h, Paint t) {
         java.util.Calendar k = java.util.Calendar.getInstance();
         Locale tr = new Locale("tr");
-        SimpleDateFormat f = new SimpleDateFormat(aralik == 0 ? "HH:mm" : aralik == 3 ? "MMM" : "d MMM", tr), yil = new SimpleDateFormat("yyyy", tr);
+        SimpleDateFormat f = new SimpleDateFormat(aralik == 0 ? "HH:mm" : aralik == 4 ? "yyyy" : aralik == 3 ? "MMM" : "d MMM", tr), yil = new SimpleDateFormat("yyyy", tr);
         Paint cz = firca(CIZGI, 0.8f, false);
         float son = -100;
         int onceki = -1;
@@ -92,7 +92,7 @@ final class Resim {
             long an = z.optLong(ilk + i);
             k.setTimeInMillis(an);
             int saat = k.get(java.util.Calendar.HOUR_OF_DAY), ay = k.get(java.util.Calendar.MONTH);
-            int kova = aralik == 0 ? k.get(java.util.Calendar.DAY_OF_YEAR) * 8 + saat / 3 : aralik == 3 ? ay : k.get(java.util.Calendar.DAY_OF_YEAR);
+            int kova = aralik == 0 ? k.get(java.util.Calendar.DAY_OF_YEAR) * 8 + saat / 3 : aralik == 4 ? k.get(java.util.Calendar.YEAR) : aralik == 3 ? ay : k.get(java.util.Calendar.DAY_OF_YEAR);
             boolean yeni = onceki >= 0 && kova != onceki;
             onceki = kova;
             if (!yeni) continue;
@@ -148,7 +148,7 @@ final class Resim {
         Paint cz = new Paint(Paint.ANTI_ALIAS_FLAG);
         cz.setColor(CIZGI);
         cz.setStrokeWidth(0.8f);
-        double ad = adim(fark, Math.max(2, Math.round((alt - ust) / 34)));
+        double ad = adim(fark, Math.max(3, Math.round((alt - ust) / 28)));
         Paint t = yazi(10, 0xCCFFFFFF, false);
         for (double d = Math.ceil(en / ad) * ad; d <= ek + ad * 1e-6; d += ad) {
             float yy = (float) (alt - (d - en) / fark * (alt - ust));

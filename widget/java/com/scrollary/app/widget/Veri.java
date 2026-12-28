@@ -396,7 +396,7 @@ final class Veri {
     private static void yazF(JSONObject q, String kod, double[] v, long an) throws Exception { q.put(kod, new JSONObject().put("v", v[0]).put("d", v[1]).put("an", an)); }
 
     // ------------------------------------------------------------------ GRAFİK
-    static final String[] ARALIK = { "24 sa", "7 gün", "30 gün", "1 yıl" };
+    static final String[] ARALIK = { "24 sa", "7 gün", "30 gün", "1 yıl", "5 yıl" }, ARALIK_KISA = { "24s", "7g", "30g", "1y", "5y" };
     static boolean grafikVar(String kod) { return !kod.equals("CEYREK"); }
     /** {z:[ms], v:[değer], k:kaynak} */
     static JSONObject grafikCek(Context c, String kod, int aralik) throws Exception {
