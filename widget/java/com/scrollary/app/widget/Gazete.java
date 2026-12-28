@@ -1,0 +1,123 @@
+package com.scrollary.app.widget;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.text.Layout;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import com.scrollary.app.R;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Haber metninin gazete düzeni: fotoğraf sağ üstte, başlık ve ilk satırlar solunda, kalanı tam genişlikte.
+ * Widget'larda yazı bir resmin çevresinden akamaz; satırlar burada ölçülür ve metin fotoğrafın bittiği satırda ikiye ayrılır.
+ */
+final class Gazete {
+    static final int BASLIK = 0, GOVDE = 1, SOLUK = 2;
+    static final class Parca { final int tur; final String yazi; Parca(int tur, String yazi) { this.tur = tur; this.yazi = yazi; } }
+    private static final class Satir { CharSequence yazi; int ust = 4, alt = 4; boolean foto; }
+
+    private final Context c;
+    private final float boy;      // gövde yazısı, sp
+    private final int en;         // yazının tam genişliği, dp
+    private final List<Satir> satirlar = new ArrayList<>();
+    private Bitmap foto;
+    private int fw, fh;           // fotoğraf, dp
+    private boolean yanda;        // fotoğraf yazının yanında mı (dar widget'ta üstünde)
+
+    Gazete(Context c, List<Parca> l, Bitmap ham, int w, boolean alcak) {
+        this.c = c;
+        boy = new float[] { 12.5f, 14, 16 }[Ayar.yazi(c)] - (alcak ? 1 : 0);
+        en = w - 44;   // widget 10+10, liste 4+4, satır 8+8
+        if (l.isEmpty()) return;
+        if (ham == null || en < 80) { for (Parca p : l) ekle(yaz(p), 4); return; }
+        yanda = en >= 190;
+        fw = yanda ? Math.min(160, Math.round(en * (alcak ? 0.36f : 0.42f))) : en;
+        CharSequence[] ys = new CharSequence[l.size()];
+        for (int i = 0; i < ys.length; i++) ys[i] = yaz(l.get(i));
+        if (yanda) {   // sütuna sığmayan uzun sözcük bölünmesin: gerekirse fotoğraf biraz küçülür
+            float uzun = 0;
+            for (int i = 0; i < Math.min(3, ys.length); i++) for (int a = 0, b; a < Math.min(ys[i].length(), 500); a = b + 1) { b = TextUtils.indexOf(ys[i], ' ', a); if (b < 0) b = ys[i].length(); uzun = Math.max(uzun, Layout.getDesiredWidth(ys[i], a, b, firca())); }
+            fw = Math.max(Math.round(en * 0.3f), Math.min(fw, en - 10 - (int) Math.ceil(uzun / yog()) - 1));
+        }
+        fh = Math.round(fw * (yanda ? 0.82f : 0.56f));
+        foto = Veri.kapak(ham, fw, fh, Math.min(2.5f, yog()));
+        if (!yanda) { Satir s = ekle(ys[0], 4); s.foto = true; for (int i = 1; i < ys.length; i++) ekle(ys[i], 4); return; }
+
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        int[] bas = new int[ys.length];
+        for (int i = 0; i < ys.length; i++) {
+            if (i > 0) { int a = b.length(); b.append("\n\n"); b.setSpan(new RelativeSizeSpan(0.5f), a + 1, a + 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }   // paragraf arası: yarım satır
+            bas[i] = b.length();
+            b.append(ys[i]);
+        }
+        Layout y = olc(b, Math.round((en - fw - 10) * yog()));
+        int n = 0, sinir = Math.round((fh + 3) * yog());
+        while (n < y.getLineCount() && y.getLineTop(n) < sinir) n++;
+        int kes = n < y.getLineCount() ? y.getLineStart(n) : b.length(), k = ys.length;
+        for (int i = ys.length - 1; i >= 0; i--) if (bas[i] >= kes) k = i;   // tümüyle fotoğrafın altında kalan ilk paragraf
+        int son = kes;
+        while (son > 0 && Character.isWhitespace(b.charAt(son - 1))) son--;
+        Satir s = ekle(b.subSequence(0, son), 4);
+        s.foto = true;
+        int bit = bas[k - 1] + ys[k - 1].length();
+        if (kes < bit) { s.alt = 1; ekle(b.subSequence(kes, bit), 0).alt = 4; }   // aynı paragrafın devamı: araya boşluk girmez
+        for (int i = k; i < ys.length; i++) ekle(ys[i], 4);
+    }
+
+    private Satir ekle(CharSequence y, int ust) { Satir s = new Satir(); s.yazi = y; s.ust = ust; satirlar.add(s); return s; }
+    private CharSequence yaz(Parca p) {
+        SpannableStringBuilder b = new SpannableStringBuilder(p.yazi.trim());
+        if (p.tur == GOVDE) return b;
+        b.setSpan(new ForegroundColorSpan(p.tur == SOLUK ? 0xB3FFFFFF : Ayar.renkOf(c, Ayar.renk(c))[1]), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (p.tur == BASLIK) {
+            b.setSpan(new StyleSpan(Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new RelativeSizeSpan((boy + 1.5f) / boy), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return b;
+    }
+    private float yog() { return c.getResources().getDisplayMetrics().density; }
+    private TextPaint firca() {
+        TextPaint p = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, boy, c.getResources().getDisplayMetrics()));
+        return p;
+    }
+    /** l_metin.xml'deki yazıyla aynı ayarlar: satırlar ekranda da aynı yerde bölünür. */
+    @SuppressWarnings("deprecation")
+    private Layout olc(CharSequence s, int px) {
+        if (Build.VERSION.SDK_INT < 23) return new StaticLayout(s, firca(), px, Layout.Alignment.ALIGN_NORMAL, 1.12f, 0, false);
+        return StaticLayout.Builder.obtain(s, 0, s.length(), firca(), px).setLineSpacing(0, 1.12f).setIncludePad(false)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build();
+    }
+
+    int say() { return satirlar.size(); }
+    RemoteViews satir(int i) {
+        Satir s = satirlar.get(i);
+        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_metin);
+        r.setTextViewText(R.id.l_yazi, s.yazi);
+        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, boy);
+        float d = yog();
+        r.setViewPadding(R.id.l, Math.round(8 * d), Math.round(s.ust * d), Math.round(8 * d), Math.round(s.alt * d));
+        boolean f = s.foto && foto != null;
+        r.setViewVisibility(R.id.l_foto, f ? View.VISIBLE : View.GONE);
+        if (f) r.setImageViewBitmap(R.id.l_foto, foto);
+        r.setViewPadding(R.id.l_yazi, 0, f && !yanda ? Math.round((fh + 7) * d) : 0, f && yanda ? Math.round((fw + 10) * d) : 0, 0);
+        r.setOnClickFillInIntent(R.id.l, new android.content.Intent().putExtra("ne", "ana").putExtra("deger", ""));   // metne dokunmak ana görünüme döner
+        return r;
+    }
+}

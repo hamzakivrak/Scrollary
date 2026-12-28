@@ -24,6 +24,7 @@ final class Ozet {
     private static final Pattern GOVDE = Pattern.compile("\"articleBody\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.){200,})\"", F), PAR = Pattern.compile("<p\\b[^>]*>(.*?)</p>", F),
         AT = Pattern.compile("<(script|style|nav|footer|header|aside|form|figure|noscript)\\b.*?</\\1>", F), META = Pattern.compile("<meta[^>]+(?:property|name)=[\"'](?:og:)?description[\"'][^>]*>", F), ICERIK = Pattern.compile("content=\"([^\"]*)\"|content='([^']*)'", F),
         CUMLE = Pattern.compile("(?<=[.!?…][\"”’»]?)\\s+(?=[\\p{Lu}\\d\"“«‘¿¡]|[\\u0600-\\u06FF\\u0900-\\u097F])");
+    private static final Pattern KAPAK = Pattern.compile("(?i)<meta[^>]{0,200}?[\"']og:image[\"'][^>]{0,200}?content=[\"']([^\"'>]+)|<meta[^>]{0,60}?content=[\"']([^\"'>]+)[\"'][^>]{0,200}?[\"']og:image[\"']");
     private static final Pattern COP = Pattern.compile("abone ol|tıklayın|tıklayınız|çerez|reklam|bizi takip|uygulamayı indir|yorum yap|tüm hakları|©|fotoğraf:|kaynak:|haberin devamı|ilgili haber|bildirimleri aç|whatsapp kanal|cookie|javascript|crawl|unbefugt|automatisierten zugriff|automated access|robots|newsletter|subscribe|sign up|all rights|anzeige|abonnieren|datenschutz|s'abonner|suscr[íi]b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     static List<String> sakli(Context c, String adres) { return sakli(c, "ozetler.json", adres); }
@@ -76,7 +77,14 @@ final class Ozet {
         List<String> l = new ArrayList<>();
         List<String> par = new ArrayList<>();
         try {
-            par = paragraflar(Net.text(h.adres, 2500000, 7000));
+            String html = Net.text(h.adres, 2500000, 7000);
+            if (h.foto.isEmpty()) {
+                Matcher k = KAPAK.matcher(html);
+                String u = k.find() ? Akis.coz(k.group(1) != null ? k.group(1) : k.group(2)).trim() : "";
+                if (u.startsWith("//")) u = "https:" + u;
+                if (u.startsWith("http") && u.length() < 700 && !u.matches("(?i).*(logo|default|placeholder).*")) sakla(c, "kapak.json", h.adres, java.util.Collections.singletonList(u.replaceFirst("^http:", "https:")), 60);
+            }
+            par = paragraflar(html);
             l = sec(android.text.TextUtils.join(" ", par), h.baslik);
         } catch (Exception e) { android.util.Log.w("PanelWidget", "özet " + e); }
         int uz = 0;

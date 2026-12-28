@@ -45,6 +45,15 @@ P
   kill $SAHTE; adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi
+if [ "$2" = gazete ]; then
+  ac 328 440 60; for i in 1 2 3; do dok l_yazi $i 14; cek 8${i}_buyuk; dok oku_ev 0 3; done
+  dok l_yazi 1 5; adb shell input swipe 540 1400 540 1150 400; sleep 2; cek 84_buyuk_kaydi; dok "Özet" 0 6; cek 85_ozet; dok oku_ev 0 3
+  ac 330 167 5; dok m 0 12; cek 86_kompakt; dok "Sonraki" 0 12; cek 87_kompakt2; dok oku_ev 0 3
+  ac 165 330 4; dok m 0 12; cek 88_dar; dok oku_ev 0 3
+  adb shell settings put system font_scale 1.3; sleep 3; ac 328 440 6; dok l_yazi 1 8; cek 89_yazi130; adb shell settings put system font_scale 1.0
+  adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget" | tail -60 > $O/kayit.txt
+  exit 0
+fi
 if [ "$2" = ozet ]; then
   ac 330 167 45; dok m 0 12; cek 80_kompakt; for i in 1 2; do adb shell input swipe 540 1300 540 1130 300; sleep 1; done; cek 81_kompakt_kaydi; dok "Sonraki" 0 12; cek 82_sonraki
   dok oku_ev 0 3; ac 328 440 5; dok l_yazi 1 14; cek 83_tam; for i in 1 2 3; do adb shell input swipe 540 1500 540 900 300; sleep 1; done; cek 84_tam_kaydi

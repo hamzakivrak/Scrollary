@@ -223,6 +223,52 @@ final class Veri {
         File f = fotoDosya(c, url);
         return f.length() > 0 ? BitmapFactory.decodeFile(f.getPath()) : null;
     }
+    // ---- açılan haberin büyük fotoğrafı ----
+    private static String kapakAdres(Context c, Haber h) {
+        if (!h.foto.isEmpty()) return h.foto;
+        List<String> l = Ozet.sakli(c, "kapak.json", h.adres);   // akışta fotoğraf yoksa sayfanın kendi kapak fotoğrafı
+        return l == null || l.isEmpty() ? "" : l.get(0);
+    }
+    private static File kapakDosya(Context c, String url) { return new File(new File(c.getCacheDir(), "wfoto"), "b" + Integer.toHexString(url.hashCode()) + "_" + url.length()); }
+    /** Büyük fotoğraf inene kadar listedeki küçük fotoğraf kullanılır. */
+    static Bitmap kapakHam(Context c, Haber h) {
+        String u = kapakAdres(c, h);
+        if (u.isEmpty()) return null;
+        File f = kapakDosya(c, u);
+        Bitmap b = f.length() > 0 ? BitmapFactory.decodeFile(f.getPath()) : null;
+        if (b != null) return b;
+        b = foto(c, u);
+        return b == null ? null : Bitmap.createBitmap(b, 9, 9, b.getWidth() - 18, b.getHeight() - 18);   // yuvarlatılmış köşeler dışarıda kalsın
+    }
+    static boolean kapakGerek(Context c, Haber h) {
+        String u = kapakAdres(c, h);
+        return !u.isEmpty() && Ayar.foto(c) && !(Ayar.tasarruf(c) && Ayar.mobil(c)) && kapakDosya(c, u).length() == 0;
+    }
+    static boolean kapakCek(Context c, Haber h) {
+        if (!kapakGerek(c, h)) return false;
+        String u = kapakAdres(c, h);
+        try {
+            byte[] b = Net.bytes(u, 4000000, 7000, null);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(b, 0, b.length, o);
+            int k = 1;
+            while (Math.min(o.outWidth / 400f, o.outHeight / 330f) >= k * 2) k *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = k;
+            Bitmap s = BitmapFactory.decodeByteArray(b, 0, b.length, o);
+            if (s == null || s.getWidth() < 100 || s.getHeight() < 70) return false;
+            File f = kapakDosya(c, u), t = new File(f.getPath() + ".tmp");
+            f.getParentFile().mkdirs();
+            try (FileOutputStream out = new FileOutputStream(t)) { s.compress(Bitmap.CompressFormat.JPEG, 88, out); }
+            return t.renameTo(f);
+        } catch (Throwable e) { android.util.Log.w("PanelWidget", "kapak " + e); return false; }
+    }
+    static Bitmap kapak(Bitmap ham, int w, int h, float olcek) {
+        Bitmap b = kirp(ham, Math.round(w * olcek), Math.round(h * olcek), 9 * olcek);
+        b.setDensity(Math.round(160 * olcek));
+        return b;
+    }
     private static void fotolar(final Context c, List<Haber> l) {
         File dir = new File(c.getCacheDir(), "wfoto");
         dir.mkdirs();

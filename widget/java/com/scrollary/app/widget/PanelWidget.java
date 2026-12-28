@@ -134,12 +134,21 @@ public class PanelWidget extends AppWidgetProvider {
         List<String> o = Ozet.sakli(a, h.adres);
         final boolean yok = o == null || Ozet.sakli(a, "metinler.json", h.adres) == null;
         final boolean oz = Ayar.ozet(a, id);
-        if (!yok && (oz ? Ozet.zekaHazir(a, h.adres, ulke) : Ozet.tam(a, h.adres, ulke) != null)) return;
+        final boolean hazir = !yok && (oz ? Ozet.zekaHazir(a, h.adres, ulke) : Ozet.tam(a, h.adres, ulke) != null), kapak = Veri.kapakGerek(a, h);
+        if (hazir && !kapak) return;
         arkada(a, () -> {
-            if (yok) Ozet.hazirla(a, h, ulke);
-            if (oz) Ozet.zekaYap(a, h, ulke); else Ozet.tamCevir(a, h.adres, ulke);
-            if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin);
+            Future<?> f = kapak ? Veri.yap((Callable<Object>) () -> { if (Veri.kapakCek(a, h)) tazele(a, m, id, h); return null; }) : null;   // fotoğraf metni bekletmez
+            if (!hazir) {
+                if (yok) Ozet.hazirla(a, h, ulke);
+                if (oz) Ozet.zekaYap(a, h, ulke); else Ozet.tamCevir(a, h.adres, ulke);
+                tazele(a, m, id, h);
+                if (f == null && Veri.kapakCek(a, h)) tazele(a, m, id, h);
+            }
+            if (f != null) f.get(8, TimeUnit.SECONDS);
         });
+    }
+    private static void tazele(Context a, AppWidgetManager m, int id, Haber h) {
+        if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin);
     }
 
     /** Pencereyi açar; süresi dolunca widget kendiliğinden ana görünüme döner. */

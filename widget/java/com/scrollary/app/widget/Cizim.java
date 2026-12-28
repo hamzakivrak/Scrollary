@@ -95,8 +95,8 @@ final class Cizim {
         u.setOnClickPendingIntent(R.id.oku_ev, is("ana", ""));
         boolean alcak = h < 215;   // alçak boyutta üst satır yok: bütün yer metnin, ev düğmesi altta
         if (!alcak) r.addView(R.id.ust, u);
-        Intent i = new Intent(c, ListeServis.class).putExtra("id", id).putExtra("oku", true).putExtra("alcak", alcak);
-        i.setData(Uri.parse("panel://" + id + "/oku/" + alcak + "/" + Uri.encode(x.adres)));   // her haber baştan açılsın
+        Intent i = new Intent(c, ListeServis.class).putExtra("id", id).putExtra("oku", true).putExtra("alcak", alcak).putExtra("w", w);
+        i.setData(Uri.parse("panel://" + id + "/oku/" + alcak + "/" + w + "/" + Uri.encode(x.adres)));   // her haber baştan açılsın
         r.setRemoteAdapter(R.id.metin, i);
         r.setPendingIntentTemplate(R.id.metin, yayinSablon(c, id));
         RemoteViews s = p(R.layout.p_aralik);
@@ -107,16 +107,6 @@ final class Cizim {
         if (w >= 230) s.addView(R.id.sira, dugme("Scrollary", false, haberAc(x)));
         if (alcak) { RemoteViews e = p(R.layout.d_ev); e.setOnClickPendingIntent(R.id.oku_ev, is("ana", "")); s.addView(R.id.sira, e); }
         r.addView(R.id.alt, s);
-    }
-    static RemoteViews metinSatiri(Context c, CharSequence s, boolean baslik, boolean soluk, boolean alcak) {
-        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_metin);
-        SpannableStringBuilder b = new SpannableStringBuilder(s);
-        if (baslik) b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        r.setTextViewText(R.id.l_yazi, b);
-        r.setTextColor(R.id.l_yazi, soluk ? 0xB3FFFFFF : baslik ? Ayar.renkOf(c, Ayar.renk(c))[1] : BEYAZ);
-        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, new float[] { 12.5f, 14, 16 }[Ayar.yazi(c)] + (baslik ? 1.5f : 0) - (alcak ? 1 : 0));
-        r.setOnClickFillInIntent(R.id.l, new Intent().putExtra("ne", "ana").putExtra("deger", ""));   // metne dokunmak ana görünüme döner
-        return r;
     }
     static PendingIntent haberSablon(Context c, int id) {
         if (Ayar.ozetle(c)) return yayinSablon(c, id);
