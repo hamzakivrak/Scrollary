@@ -1,1 +1,1 @@
-Grafiklerde RSI, MACD, 20'lik ortalama ve Bollinger. Habere dokununca yapay zeka özeti seçilebiliyor (kendi Groq ya da Gemini anahtarınla).
+Grafiklerde RSI, MACD, 20'lik ortalama ve Bollinger; sağda fiyat, altta zaman ölçeği. Habere dokununca yapay zeka özeti seçilebiliyor (kendi Groq ya da Gemini anahtarınla).

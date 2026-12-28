@@ -50,15 +50,59 @@ final class Resim {
         if (hep < 2) return b;
         double[] v = new double[hep];
         for (int i = 0; i < hep; i++) v[i] = vj.optDouble(i);
+        // sağda değer ölçeği, altta zaman ölçeği
+        Paint olc = yazi(10, 0xCCFFFFFF, false);
+        double az = Double.MAX_VALUE, cok = 0;
+        for (int i = ilk; i < hep; i++) { az = Math.min(az, v[i]); cok = Math.max(cok, v[i]); }
+        float sag = 8 + Math.max(yazi(10, 0, true).measureText(Bicim.sayi(v[hep - 1])), Math.max(olc.measureText(olcek(cok, adim(cok - az, 3))), olc.measureText("70")));
+        float cw = w - sag, ch = h - (h >= 46 ? 14 : 0);
         float[] x = new float[n];
-        for (int i = 0; i < n; i++) x[i] = 3 + (w - 6f) * i / (n - 1);
+        for (int i = 0; i < n; i++) x[i] = 3 + (cw - 7f) * i / (n - 1);
+        if (h >= 46) zaman(c, z, ilk, x, aralik, cw, ch, h, olc);
         int panel = (gos.contains("RSI") ? 1 : 0) + (gos.contains("MACD") ? 1 : 0);
-        float ph = panel == 0 ? 0 : fiyat ? Math.max(46, Math.min(78, h * 0.25f)) : h / (float) panel, hf = fiyat ? h - ph * panel : 0;
-        if (fiyat) fiyatCiz(c, z, v, ilk, x, isaret, aralik, w, hf, renk, gos);
+        float ph = panel == 0 ? 0 : fiyat ? Math.max(46, Math.min(78, ch * 0.25f)) : ch / panel, hf = fiyat ? ch - ph * panel : 0;
+        if (fiyat) fiyatCiz(c, v, ilk, x, isaret, cw, w, hf, renk, gos);
         float ust = hf;
-        if (gos.contains("RSI")) { rsiCiz(c, Gosterge.rsi(v, 14), ilk, x, w, ust, ph, renk); ust += ph; }
-        if (gos.contains("MACD")) macdCiz(c, Gosterge.macd(v), ilk, x, w, ust, ph, renk);
+        if (gos.contains("RSI")) { rsiCiz(c, Gosterge.rsi(v, 14), ilk, x, cw, w, ust, ph, renk); ust += ph; }
+        if (gos.contains("MACD")) macdCiz(c, Gosterge.macd(v), ilk, x, cw, ust, ph, renk);
+        Paint cz = firca(0x40FFFFFF, 0.8f, false);
+        c.drawLine(cw, 0, cw, ch, cz);
+        if (h >= 46) c.drawLine(0, ch, cw, ch, cz);
         return b;
+    }
+    /** Yuvarlak ölçek adımı: 1, 2, 2,5 ya da 5 çarpı onun kuvveti. */
+    private static double adim(double fark, int kac) {
+        if (!(fark > 0)) return 1;
+        double ham = fark / kac, us = Math.pow(10, Math.floor(Math.log10(ham))), k = ham / us;
+        return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? 2.5 : k <= 5 ? 5 : 10) * us;
+    }
+    private static String olcek(double d, double adim) {
+        int on = 0;
+        for (double a = adim; on < 8 && Math.abs(a - Math.rint(a)) > 1e-6 * Math.max(1, a); a *= 10) on++;
+        return String.format(new Locale("tr"), "%,." + on + "f", d);
+    }
+    private static void zaman(Canvas c, JSONArray z, int ilk, float[] x, int aralik, float w, float ch, int h, Paint t) {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        Locale tr = new Locale("tr");
+        SimpleDateFormat f = new SimpleDateFormat(aralik == 0 ? "HH:mm" : aralik == 3 ? "MMM" : "d MMM", tr), yil = new SimpleDateFormat("yyyy", tr);
+        Paint cz = firca(CIZGI, 0.8f, false);
+        float son = -100;
+        int onceki = -1;
+        for (int i = 0; i < x.length; i++) {
+            long an = z.optLong(ilk + i);
+            k.setTimeInMillis(an);
+            int saat = k.get(java.util.Calendar.HOUR_OF_DAY), ay = k.get(java.util.Calendar.MONTH);
+            int kova = aralik == 0 ? k.get(java.util.Calendar.DAY_OF_YEAR) * 8 + saat / 3 : aralik == 3 ? ay : k.get(java.util.Calendar.DAY_OF_YEAR);
+            boolean yeni = onceki >= 0 && kova != onceki;
+            onceki = kova;
+            if (!yeni) continue;
+            String s = aralik == 3 && ay == 0 ? yil.format(new Date(an)) : f.format(new Date(an));
+            float g = t.measureText(s);
+            if (x[i] - g / 2 < 0 || x[i] + g / 2 > w + 6 || x[i] - g / 2 < son + 14) continue;
+            c.drawLine(x[i], 0, x[i], ch, cz);
+            c.drawText(s, x[i] - g / 2, h - 2.5f, t);
+            son = x[i] + g / 2;
+        }
     }
     private static Path cizgi(double[] v, int ilk, float[] x, double az, double fark, float ust, float alt) {
         Path p = new Path();
@@ -81,7 +125,7 @@ final class Resim {
         if (kesik) p.setPathEffect(new android.graphics.DashPathEffect(new float[] { 4, 3 }, 0));
         return p;
     }
-    private static void fiyatCiz(Canvas c, JSONArray z, double[] v, int ilk, float[] x, String isaret, int aralik, int w, float h, int renk, java.util.Collection<String> gos) {
+    private static void fiyatCiz(Canvas c, double[] v, int ilk, float[] x, String isaret, float w, int tw, float h, int renk, java.util.Collection<String> gos) {
         int n = x.length;
         double[] ort = gos.contains("ORT") ? Gosterge.ort(v, 20) : null;
         double[][] bol = gos.contains("BOL") ? Gosterge.bollinger(v, 20, 2) : null;
@@ -97,14 +141,20 @@ final class Resim {
             if (bol != null && !Double.isNaN(bol[0][ilk + i])) { en = Math.min(en, bol[1][ilk + i]); ek = Math.max(ek, bol[0][ilk + i]); }
         }
         double fark = ek > en ? ek - en : ek * 0.01;
-        boolean eksen = h >= 90;
-        float ust = h >= 60 ? 15 : 3, alt = h - (eksen ? 28 : h >= 60 ? 15 : 3);
+        boolean uc = h >= 90;   // en yüksek ve en düşük değer, yer varsa çizginin yanında
+        float ust = uc ? 15 : 6, alt = h - (uc ? 15 : 6);
         float[] y = new float[n];
         for (int i = 0; i < n; i++) y[i] = (float) (alt - (v[ilk + i] - en) / fark * (alt - ust));
         Paint cz = new Paint(Paint.ANTI_ALIAS_FLAG);
         cz.setColor(CIZGI);
         cz.setStrokeWidth(0.8f);
-        if (h >= 60) for (int i = 0; i < 3; i++) { float yy = ust + (alt - ust) * i / 2; c.drawLine(0, yy, w, yy, cz); }
+        double ad = adim(fark, Math.max(2, Math.round((alt - ust) / 34)));
+        Paint t = yazi(10, 0xCCFFFFFF, false);
+        for (double d = Math.ceil(en / ad) * ad; d <= ek + ad * 1e-6; d += ad) {
+            float yy = (float) (alt - (d - en) / fark * (alt - ust));
+            c.drawLine(0, yy, w, yy, cz);
+            if (Math.abs(yy - y[n - 1]) > 12) c.drawText(olcek(d, ad), w + 5, yy + 3.5f, t);
+        }
         Path yol = egri(x, y), dolu = new Path(yol);
         dolu.lineTo(x[n - 1], alt + 1);
         dolu.lineTo(x[0], alt + 1);
@@ -118,17 +168,13 @@ final class Resim {
         c.drawPath(yol, p);
         p.setStyle(Paint.Style.FILL);
         c.drawCircle(x[n - 1], y[n - 1], 3.2f, p);
-        if (h >= 60) {
-            Paint t = yazi(10.5f, YAZI, false);
-            etiket(c, isaret + Bicim.sayi(cok), x[icok], y[icok] - 5, w, t);
-            etiket(c, isaret + Bicim.sayi(az), x[iaz], Math.min(alt + 12, y[iaz] + 13), w, t);
+        if (uc) {
+            t = yazi(10.5f, YAZI, false);
+            etiket(c, isaret + Bicim.sayi(cok), x[icok], y[icok] - 5, (int) w, t);
+            etiket(c, isaret + Bicim.sayi(az), x[iaz], Math.min(alt + 12, y[iaz] + 13), (int) w, t);
         }
-        if (eksen) {
-            Paint t = yazi(10, 0x99FFFFFF, false);
-            SimpleDateFormat f = new SimpleDateFormat(aralik == 0 ? "HH:mm" : aralik == 3 ? "MMM yy" : "d MMM", new Locale("tr"));
-            int k = w >= 260 ? 4 : 3;
-            for (int i = 0; i <= k; i++) { int j = (n - 1) * i / k; etiket(c, f.format(new Date(z.optLong(ilk + j))), x[j], h - 4, w, t); }
-        }
+        c.drawRoundRect(new android.graphics.RectF(w + 1, y[n - 1] - 7, tw, y[n - 1] + 7), 4, 4, p);   // güncel değer etiketi
+        c.drawText(Bicim.sayi(v[v.length - 1]), w + 4, y[n - 1] + 3.6f, yazi(10, 0xFF14202B, true));
     }
     private static double son(double[] v) { return v[v.length - 1]; }
     static String rsiAd(double r) { return r >= 70 ? "aşırı alım bölgesi" : r <= 30 ? "aşırı satım bölgesi" : "nötr bölge"; }
@@ -139,7 +185,7 @@ final class Resim {
         for (int i = 0; i < v.length; i++) v[i] = a.optDouble(i);
         return son(Gosterge.rsi(v, 14));
     }
-    private static void rsiCiz(Canvas c, double[] r, int ilk, float[] x, int w, float y0, float h, int renk) {
+    private static void rsiCiz(Canvas c, double[] r, int ilk, float[] x, float w, int tw, float y0, float h, int renk) {
         float ust = y0 + 16, alt = y0 + h - 4;
         Paint ty = yazi(10.5f, YAZI, false);
         double s = son(r);
@@ -156,11 +202,11 @@ final class Resim {
         c.drawLine(0, y70, w, y70, kk);
         c.drawLine(0, y30, w, y30, kk);
         c.drawPath(cizgi(r, ilk, x, 0, 100, ust, alt), firca(renk, 1.9f, false));
-        Paint kc = yazi(9, 0xB3FFFFFF, false);
-        c.drawText("70", w - kc.measureText("70") - 1, y70 - 2, kc);
-        c.drawText("30", w - kc.measureText("30") - 1, y30 + 9, kc);
+        Paint kc = yazi(10, 0xCCFFFFFF, false);
+        c.drawText("70", w + 5, y70 + 3.5f, kc);
+        c.drawText("30", w + 5, y30 + 3.5f, kc);
     }
-    private static void macdCiz(Canvas c, double[][] m, int ilk, float[] x, int w, float y0, float h, int renk) {
+    private static void macdCiz(Canvas c, double[][] m, int ilk, float[] x, float w, float y0, float h, int renk) {
         float ust = y0 + 16, alt = y0 + h - 4;
         Paint ty = yazi(10.5f, YAZI, false);
         double a = son(m[0]), s = son(m[1]);
