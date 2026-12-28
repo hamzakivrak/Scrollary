@@ -21,6 +21,14 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+if [ "$2" = haber ]; then
+  ac 328 440 40; cek 40_once
+  dok l_yazi 1 12; cek 41_listeden_12sn; sleep 15; cek 42_listeden_27sn
+  adb shell am start -W -n $P/com.scrollary.app.widget.VitrinEkrani --ei w 330 --ei h 167 >/dev/null; sleep 4
+  dok m 0 10; cek 43_kompakttan
+  adb logcat -d | grep -E "AndroidRuntime|FATAL|PanelWidget|chromium|DEBUG" | tail -80 > $O/kayit.txt
+  exit 0
+fi
 ac 330 167 40; cek 01_kompakt
 sleep 6; cek 02_kompakt_sonraki
 dok bicim; cek 03_kompakt_bicim
