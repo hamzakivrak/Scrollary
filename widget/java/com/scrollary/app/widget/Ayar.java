@@ -58,7 +58,10 @@ final class Ayar {
     static int sure(Context c) { return p(c).getInt("sure", 5); }
     static int yazi(Context c) { return p(c).getInt("yazi", 1); }
     /** Habere dokununca: true = widget üzerinde özet, false = doğrudan Scrollary */
-    static boolean ozetle(Context c) { return p(c).getBoolean("ozetle", true); }
+    static boolean ozetle(Context c) { return dokununca(c) != 2; }
+    /** 0 = özet, 1 = tam metin, 2 = Scrollary */
+    static int dokununca(Context c) { return p(c).getInt("dokununca", p(c).getBoolean("ozetle", true) ? 0 : 2); }
+    static boolean tam(Context c, int id) { return p(c).getBoolean("tam" + id, false); }
     static boolean foto(Context c) { return p(c).getBoolean("foto", true); }
     static void koy(Context c, String k, int v) { p(c).edit().putInt(k, v).apply(); }
     static void koy(Context c, String k, boolean v) { p(c).edit().putBoolean(k, v).apply(); }

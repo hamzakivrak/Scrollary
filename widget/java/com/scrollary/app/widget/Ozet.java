@@ -26,8 +26,33 @@ final class Ozet {
         CUMLE = Pattern.compile("(?<=[.!?…][\"”’»]?)\\s+(?=[\\p{Lu}\\d\"“«‘¿¡]|[\\u0600-\\u06FF\\u0900-\\u097F])");
     private static final Pattern COP = Pattern.compile("abone ol|tıklayın|tıklayınız|çerez|reklam|bizi takip|uygulamayı indir|yorum yap|tüm hakları|©|fotoğraf:|kaynak:|haberin devamı|ilgili haber|bildirimleri aç|whatsapp kanal|cookie|javascript|crawl|unbefugt|automatisierten zugriff|automated access|robots|newsletter|subscribe|sign up|all rights|anzeige|abonnieren|datenschutz|s'abonner|suscr[íi]b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    static List<String> sakli(Context c, String adres) {
-        JSONArray a = Ayar.json(c, "ozetler.json").optJSONArray(adres);
+    static List<String> sakli(Context c, String adres) { return sakli(c, "ozetler.json", adres); }
+    /** Haberin paragrafları; Türkçe seçiliyse çevrilmiş olanları. null = henüz alınmadı. */
+    static List<String> tam(Context c, String adres, String ulke) {
+        List<String> l = sakli(c, "metinler.json", adres);
+        if (l == null || !Ceviri.acik(c, ulke)) return l;
+        JSONObject b = Ceviri.bellek(c, ulke);
+        List<String> o = new ArrayList<>();
+        for (String s : l) { String x = b.optString(Ceviri.anahtar(s)); if (x.isEmpty() && s.length() > 60) return null; o.add(x.isEmpty() ? s : x); }
+        return o;
+    }
+    static void tamCevir(Context c, String adres, String ulke) {
+        List<String> l = sakli(c, "metinler.json", adres);
+        if (l != null && Ceviri.acik(c, ulke)) Ceviri.yap(c, ulke, l, 14000);
+    }
+    private static void sakla(Context c, String dosya, String adres, List<String> l, int en) {
+        synchronized (Ozet.class) {
+            try {
+                JSONObject o = Ayar.json(c, dosya), y = new JSONObject();
+                List<String> k = new ArrayList<>();
+                for (Iterator<String> it = o.keys(); it.hasNext(); ) { String s = it.next(); if (!s.equals(adres)) k.add(s); }
+                for (String s : k.subList(Math.max(0, k.size() - en), k.size())) y.put(s, o.get(s));
+                Ayar.yaz(c, dosya, y.put(adres, new JSONArray(l)).toString());
+            } catch (Exception ignored) { }
+        }
+    }
+    static List<String> sakli(Context c, String dosya, String adres) {
+        JSONArray a = Ayar.json(c, dosya).optJSONArray(adres);
         List<String> l = new ArrayList<>();
         for (int i = 0; a != null && i < a.length(); i++) l.add(a.optString(i));
         return a == null ? null : l;
@@ -35,7 +60,11 @@ final class Ozet {
     /** Cümleleri bulup saklar; metin alınamazsa akışın kendi özeti kalır. */
     static void hazirla(Context c, Haber h, String ulke) {
         List<String> l = new ArrayList<>();
-        try { l = sec(metin(Net.text(h.adres, 2500000, 7000)), h.baslik); } catch (Exception e) { android.util.Log.w("PanelWidget", "özet " + e); }
+        List<String> par = new ArrayList<>();
+        try {
+            par = paragraflar(Net.text(h.adres, 2500000, 7000));
+            l = sec(android.text.TextUtils.join(" ", par), h.baslik);
+        } catch (Exception e) { android.util.Log.w("PanelWidget", "özet " + e); }
         int uz = 0;
         for (String s : l) uz += s.length();
         if (uz < h.ozet.length() || uz < 120) { l = new ArrayList<>(); if (h.ozet.length() > 20) for (String s : CUMLE.split(h.ozet)) l.add(s); }
@@ -44,32 +73,36 @@ final class Ozet {
             JSONObject b = Ceviri.bellek(c, ulke);
             for (int i = 0; i < l.size(); i++) { String t = b.optString(Ceviri.anahtar(l.get(i))); if (!t.isEmpty()) l.set(i, t); }
         }
-        synchronized (Ozet.class) {
-            try {
-                JSONObject o = Ayar.json(c, "ozetler.json"), y = new JSONObject();
-                List<String> k = new ArrayList<>();
-                for (Iterator<String> it = o.keys(); it.hasNext(); ) k.add(it.next());
-                for (String s : k.subList(Math.max(0, k.size() - 40), k.size())) y.put(s, o.get(s));
-                y.put(h.adres, new JSONArray(l));
-                Ayar.yaz(c, "ozetler.json", y.toString());
-            } catch (Exception ignored) { }
-        }
+        int tu = 0;
+        for (String s : par) tu += s.length();
+        sakla(c, "metinler.json", h.adres, tu < 250 ? new ArrayList<>() : par, 15);
+        sakla(c, "ozetler.json", h.adres, l, 40);
     }
-    static String metin(String html) {
-        StringBuilder b = new StringBuilder();
+    static List<String> paragraflar(String html) {
+        List<String> g = new ArrayList<>(), p = new ArrayList<>();
         Matcher m = GOVDE.matcher(html);
-        if (m.find()) try { b.append(Akis.duz(new JSONArray("[\"" + m.group(1).replaceAll("[\\n\\r\\t]", " ") + "\"]").getString(0))); } catch (Exception ignored) { }
-        if (b.length() < 300) {
-            StringBuilder p = new StringBuilder();
-            m = PAR.matcher(AT.matcher(html).replaceAll(" "));
-            while (m.find() && p.length() < 12000) { String s = Akis.duz(m.group(1)); if (s.length() > 45 && !COP.matcher(s).find()) p.append(s).append(' '); }
-            if (p.length() > b.length()) b = p;
-        }
-        if (b.length() < 200) {
+        if (m.find()) try { for (String s : new JSONArray("[\"" + m.group(1).replaceAll("[\\n\\r\\t]", " ") + "\"]").getString(0).replaceAll("(?i)</p>|<br ?/?>", "\n").split("\\s*\\n\\s*")) ekle(g, Akis.duz(s)); } catch (Exception ignored) { }
+        m = PAR.matcher(AT.matcher(html).replaceAll(" "));
+        while (m.find()) { String s = Akis.duz(m.group(1)); if (s.length() > 45) ekle(p, s); }
+        int a = 0, b = 0;
+        for (String s : g) a += s.length();
+        for (String s : p) b += s.length();
+        if (a >= 300 || a >= b) p = g;
+        if (Math.max(a, b) < 200) {
             m = META.matcher(html);
-            if (m.find()) { Matcher i = ICERIK.matcher(m.group()); if (i.find()) { String s = Akis.duz(i.group(1) != null ? i.group(1) : i.group(2)); if (s.length() > b.length()) return s; } }
+            if (m.find()) { Matcher i = ICERIK.matcher(m.group()); if (i.find()) { String s = Akis.duz(i.group(1) != null ? i.group(1) : i.group(2)); if (s.length() > Math.max(a, b)) { p = new ArrayList<>(); p.add(s); } } }
         }
-        return b.toString().trim();
+        return p;
+    }
+    /** Uzun paragrafı okunur parçalara böler; reklam ve abonelik satırlarını atar. */
+    private static void ekle(List<String> l, String s) {
+        int top = 0;
+        for (String x : l) top += x.length();
+        if (s.length() < 3 || top > 14000 || l.contains(s) || (s.length() < 260 && COP.matcher(s).find())) return;
+        if (s.length() <= 600) { l.add(s); return; }
+        StringBuilder b = new StringBuilder();
+        for (String c : CUMLE.split(s)) { if (b.length() > 0 && b.length() + c.length() > 420) { l.add(b.toString()); b.setLength(0); } b.append(b.length() > 0 ? " " : "").append(c); }
+        if (b.length() > 0) l.add(b.toString());
     }
     static List<String> sec(String metin, String baslik) {
         List<String> c = new ArrayList<>();

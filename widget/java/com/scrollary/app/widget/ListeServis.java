@@ -44,12 +44,16 @@ public class ListeServis extends RemoteViewsService {
             Haber h = Cizim.acikHaber(c, id);
             if (h == null) return;
             s.add(h.gor());
-            List<String> o = Ozet.sakli(c, h.adres);
+            boolean tam = Ayar.tam(c, id);
+            List<String> o = tam ? Ozet.tam(c, h.adres, Ayar.ulke(c, id)) : Ozet.sakli(c, h.adres);
             bekle = o == null;
+            boolean yok = tam && o != null && o.isEmpty();   // tam metin alınamadı: özeti göster, nedenini yaz
+            if (yok) o = Ozet.sakli(c, h.adres);
             if (o != null && !o.isEmpty()) s.addAll(o);
             else if (h.gorOzet().length() > 20) s.add(h.gorOzet());
-            if (bekle) s.add("Özet hazırlanıyor…");
-            else if (s.size() == 1) s.add("Bu site özet vermiyor. \"Scrollary'de oku\" düğmesiyle açabilirsin.");
+            if (bekle) s.add(tam ? "Metin hazırlanıyor…" : "Özet hazırlanıyor…");
+            else if (yok) s.add("Bu sitenin tam metni alınamıyor, kısa özeti gösteriliyor. \"Scrollary\" düğmesiyle açabilirsin.");
+            else if (s.size() == 1) s.add("Bu site özet vermiyor. \"Scrollary\" düğmesiyle açabilirsin.");
             if (alcak) s.add(Cizim.alt(h));   // üst satır olmadığı için kaynak metnin sonunda
         }
         @Override public void onDestroy() { }

@@ -1,1 +1,1 @@
-Habere dokununca özeti widget'ın üzerinde açılır. Ayarlardan doğrudan Scrollary'de açılmasını da seçebilirsin.
+Haberin tam metni de widget üzerinde okunuyor: özet ekranındaki "Tam metin" düğmesine dokun. Ayarlardan hep tam metinle açılmasını seçebilirsin.

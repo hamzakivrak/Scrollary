@@ -49,7 +49,14 @@ public class PanelWidget extends AppWidgetProvider {
             case "yenile": arkada(a, () -> yenile(a, true, 8500)); break;
             case "bicim": Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
             case "ulkeler": case "sehirler": ac(a, id, ne, "", BIR_DK); Cizim.ciz(a, m, id); break;
+            case "metin": {
+                Ayar.koy(a, "tam" + id, deger.equals("tam"));
+                Haber h = Cizim.acikHaber(a, id);
+                if (h != null) oku(a, m, id, h);
+                break;
+            }
             case "haber": case "sonraki": {
+                if (ne.equals("haber")) Ayar.koy(a, "tam" + id, Ayar.dokununca(a) == 1);
                 Haber x = null;
                 try { if (ne.equals("haber")) x = Haber.oku(new JSONObject(deger)); } catch (Exception ignored) { }
                 if (ne.equals("sonraki")) {
@@ -61,10 +68,7 @@ public class PanelWidget extends AppWidgetProvider {
                 if (x == null || x.adres.isEmpty()) { Ayar.kapat(a, id); Cizim.ciz(a, m, id); break; }
                 final Haber h = x;
                 Ayar.yaz(a, "acik_" + id + ".json", h.json().toString());
-                ac(a, id, "haber", h.adres, 3 * BIR_DK);
-                Cizim.ciz(a, m, id);
-                List<String> eski = Ozet.sakli(a, h.adres);
-                if (eski == null || eski.isEmpty()) arkada(a, () -> { Ozet.hazirla(a, h, Ayar.ulke(a, id)); if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin); });
+                oku(a, m, id, h);
                 break;
             }
             case "dil":   // pencere açık kalır: ardından ülke seçilir
@@ -103,6 +107,22 @@ public class PanelWidget extends AppWidgetProvider {
             }
             default: break;
         }
+    }
+
+    /** Açık haberi gösterir; metni daha önce alınmadıysa arka planda alır, gelince satırları yeniler. */
+    private void oku(final Context a, final AppWidgetManager m, final int id, final Haber h) {
+        final boolean tam = Ayar.tam(a, id);
+        final String ulke = Ayar.ulke(a, id);
+        ac(a, id, "haber", h.adres, (tam ? 10 : 3) * BIR_DK);   // tam metni okumaya süre kalsın
+        Cizim.ciz(a, m, id);
+        List<String> o = Ozet.sakli(a, h.adres);
+        final boolean yok = o == null || o.isEmpty() || Ozet.sakli(a, "metinler.json", h.adres) == null;
+        if (!yok && !(tam && Ozet.tam(a, h.adres, ulke) == null)) return;
+        arkada(a, () -> {
+            if (yok) Ozet.hazirla(a, h, ulke);
+            if (tam) Ozet.tamCevir(a, h.adres, ulke);
+            if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin);
+        });
     }
 
     /** Pencereyi açar; süresi dolunca widget kendiliğinden ana görünüme döner. */

@@ -101,8 +101,10 @@ final class Cizim {
         r.setPendingIntentTemplate(R.id.metin, yayinSablon(c, id));
         RemoteViews s = p(R.layout.p_aralik);
         s.removeAllViews(R.id.sira);
-        s.addView(R.id.sira, dugme(w < 230 ? "Oku" : "Scrollary'de oku", true, haberAc(x)));
-        s.addView(R.id.sira, dugme(w < 230 ? "Sonra" : "Sonraki haber", false, is("sonraki", x.adres)));
+        boolean tam = Ayar.tam(c, id);
+        s.addView(R.id.sira, dugme(tam ? "Özet" : w < 230 ? "Tamamı" : "Tam metin", true, is("metin", tam ? "ozet" : "tam")));
+        if (w >= 230) s.addView(R.id.sira, dugme("Scrollary", false, haberAc(x)));
+        s.addView(R.id.sira, dugme(w < 230 ? "Sonra" : "Sonraki", false, is("sonraki", x.adres)));
         if (alcak) { RemoteViews e = p(R.layout.d_ev); e.setOnClickPendingIntent(R.id.oku_ev, is("ana", "")); s.addView(R.id.sira, e); }
         r.addView(R.id.alt, s);
     }
