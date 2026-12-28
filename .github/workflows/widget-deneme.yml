@@ -18,17 +18,14 @@ concurrency:
 jobs:
   derle:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_USER_HOME: /home/runner/.android   # yoksa Gradle anahtari baska klasorde her seferinde yeniden uretir
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: scrollary-widget-deneme-keystore-v1
-          restore-keys: scrollary-phone-debug-keystore-v1
       # Kendini guncelleyebilmek icin imza hep ayni kalmali: anahtar, yalnizca depo sahibinin gorebildigi taslak bir surumde saklanir.
       - name: Imza anahtari
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -38,12 +35,11 @@ jobs:
           if [ -n "$A" ]; then
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$A" > ~/.android/debug.keystore; echo "anahtar taslaktan alindi"
           else
-            test -s ~/.android/debug.keystore || { echo "Imza anahtari bulunamadi"; exit 1; }
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Scrollary Deneme" -storetype PKCS12
             cp ~/.android/debug.keystore deneme.keystore
             gh release create imza-anahtari deneme.keystore --repo "$GITHUB_REPOSITORY" --draft --title "SİLME: Scrollary Deneme imza anahtarı" --notes "Uygulamanın kendini güncelleyebilmesi için gerekli. Taslak olduğu için yalnızca sen görürsün. Yayımlama, silme."
             rm deneme.keystore; echo "anahtar taslaga kondu"
           fi
-          keytool -list -keystore ~/.android/debug.keystore -storepass android 2>/dev/null | grep -i sha || true
       - name: Projeyi uret, widget'i ekle
         env: { INPUT_URL: '' }
         run: |
@@ -58,6 +54,13 @@ jobs:
         working-directory: phoneproj
         run: gradle assembleDebug -PappUrl="$(cat app_url.txt)" -PverCode=${{ github.run_number }} --no-daemon 2>&1 | tee ../derleme.txt; exit ${PIPESTATUS[0]}
       - run: cp phoneproj/app/build/outputs/apk/debug/app-debug.apk Scrollary-Deneme.apk
+      - name: Imzayi dogrula
+        run: |
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          A=$($B/apksigner verify --print-certs Scrollary-Deneme.apk | grep -i 'SHA-256 digest' | head -1 | awk '{print $NF}')
+          K=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | sha256sum | cut -d' ' -f1)
+          echo "APK: $A"; echo "Anahtar: $K"; test -n "$A" && test "$A" = "$K"
+          mkdir -p goruntu; echo "$A" > goruntu/imza.txt
       - uses: actions/upload-artifact@v4
         with: { name: Scrollary-Deneme-apk, path: Scrollary-Deneme.apk }
       - name: Deneme surumunu yayimla
