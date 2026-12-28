@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Büyük boyuttaki kaydırılan haber listesi. */
 public class ListeServis extends RemoteViewsService {
-    @Override public RemoteViewsFactory onGetViewFactory(Intent i) { return i.getBooleanExtra("oku", false) ? new Metin(getApplicationContext(), i.getIntExtra("id", 0), i.getBooleanExtra("alcak", false), i.getIntExtra("w", 330)) : new Liste(getApplicationContext(), i.getIntExtra("id", 0)); }
+    @Override public RemoteViewsFactory onGetViewFactory(Intent i) { return i.getBooleanExtra("oku", false) ? new Metin(getApplicationContext(), i.getIntExtra("id", 0), i.getBooleanExtra("alcak", false), i.getIntExtra("w", 330), i.getStringExtra("adres")) : new Liste(getApplicationContext(), i.getIntExtra("id", 0)); }
 
     private static final class Liste implements RemoteViewsFactory {
         private final Context c;
@@ -37,16 +37,16 @@ public class ListeServis extends RemoteViewsService {
         private final List<String> s = new ArrayList<>();
         private final boolean alcak;
         private final int w;
+        private final String adres;   // her liste yalnızca kendi haberini gösterir
         private Gazete g;
         private boolean bekle, dip;
         private String zekaDenendi = "";
-        Metin(Context c, int id, boolean alcak, int w) { this.c = c; this.id = id; this.alcak = alcak; this.w = w; }
+        Metin(Context c, int id, boolean alcak, int w, String adres) { this.adres = adres; this.c = c; this.id = id; this.alcak = alcak; this.w = w; }
         @Override public void onCreate() { }
         @Override public void onDataSetChanged() {
-            s.clear();
-            g = null;
             Haber h = Cizim.acikHaber(c, id);
-            if (h == null) return;
+            if (h == null || !h.adres.equals(adres)) return;   // widget başka habere geçti: bu listenin içeriği değişmez
+            s.clear();
             doldur(h);
             List<Gazete.Parca> l = new ArrayList<>();
             for (int i = 0; i < s.size(); i++) l.add(new Gazete.Parca(i == 0 ? Gazete.BASLIK : (bekle || alcak || dip) && i == s.size() - 1 ? Gazete.SOLUK : Gazete.GOVDE, s.get(i)));

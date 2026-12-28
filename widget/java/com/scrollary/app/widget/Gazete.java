@@ -52,7 +52,7 @@ final class Gazete {
         if (yanda) {   // sütuna sığmayan uzun sözcük bölünmesin: gerekirse fotoğraf biraz küçülür
             float uzun = 0;
             for (int i = 0; i < Math.min(3, ys.length); i++) for (int a = 0, b; a < Math.min(ys[i].length(), 500); a = b + 1) { b = TextUtils.indexOf(ys[i], ' ', a); if (b < 0) b = ys[i].length(); uzun = Math.max(uzun, Layout.getDesiredWidth(ys[i], a, b, firca())); }
-            fw = Math.max(Math.round(en * 0.3f), Math.min(fw, en - 10 - (int) Math.ceil(uzun / yog()) - 1));
+            fw = Math.max(Math.round(en * 0.3f), Math.min(fw, en - 13 - (int) Math.ceil(uzun / yog()) - 1));
         }
         fh = Math.round(fw * (yanda ? 0.82f : 0.56f));
         if (!yanda) {
@@ -66,7 +66,7 @@ final class Gazete {
             bas[i] = b.length();
             b.append(ys[i]);
         }
-        Layout y = olc(b, Math.round((en - fw - 10) * yog()));
+        Layout y = olc(b, Math.round((en - fw - 13) * yog()))   /* ekrandakinden 4 dp dar: satır sonları aşağıda sabitlenir */;
         if (!alcak && ys.length > 1) {   // başlık uzunsa fotoğraf biraz uzar: yanında haberin ilk satırları da dursun
             int hedef = Math.min(y.getLineCount() - 1, y.getLineForOffset(bas[1]) + 2);
             fh = Math.max(fh, Math.min(Math.round(fw * 1.08f), Math.round(y.getLineBottom(hedef) / yog()) - 3));
@@ -76,6 +76,7 @@ final class Gazete {
         while (n < y.getLineCount() && y.getLineTop(n) < sinir) n++;
         int kes = n < y.getLineCount() ? y.getLineStart(n) : b.length(), k = ys.length;
         for (int i = ys.length - 1; i >= 0; i--) if (bas[i] >= kes) k = i;   // tümüyle fotoğrafın altında kalan ilk paragraf
+        for (int i = 0; i + 1 < n; i++) { int e = y.getLineEnd(i) - 1; if (b.charAt(e) == ' ') b.replace(e, e + 1, "\n"); }   // satırlar ekranda da tam ölçülen yerde bitsin
         int son = kes;
         while (son > 0 && Character.isWhitespace(b.charAt(son - 1))) son--;
         Satir s = ekle(b.subSequence(0, son), 4);
@@ -122,7 +123,7 @@ final class Gazete {
         boolean f = s.foto && foto != null;
         r.setViewVisibility(R.id.l_foto, f ? View.VISIBLE : View.GONE);
         if (f) r.setImageViewBitmap(R.id.l_foto, foto);
-        r.setViewPadding(R.id.l_yazi, 0, f && !yanda ? Math.round((fh + 7) * d) : 0, f && yanda ? Math.round((fw + 10) * d) : 0, 0);
+        r.setViewPadding(R.id.l_yazi, 0, f && !yanda ? Math.round((fh + 7) * d) : 0, f && yanda ? Math.round((fw + 9) * d) : 0, 0);
         r.setOnClickFillInIntent(R.id.l, new android.content.Intent().putExtra("ne", "ana").putExtra("deger", ""));   // metne dokunmak ana görünüme döner
         return r;
     }

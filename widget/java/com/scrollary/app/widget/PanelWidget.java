@@ -135,6 +135,7 @@ public class PanelWidget extends AppWidgetProvider {
         final boolean yok = o == null || Ozet.sakli(a, "metinler.json", h.adres) == null;
         final boolean oz = Ayar.ozet(a, id);
         final boolean hazir = !yok && (oz ? Ozet.zekaHazir(a, h.adres, ulke) : Ozet.tam(a, h.adres, ulke) != null), kapak = Veri.kapakGerek(a, h);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> tazele(a, m, id, h), 700);   // yeniden açılan haberde eski görüntü kalmasın
         if (hazir && !kapak) return;
         arkada(a, () -> {
             Future<?> f = kapak ? Veri.yap((Callable<Object>) () -> { if (Veri.kapakCek(a, h)) tazele(a, m, id, h); return null; }) : null;   // fotoğraf metni bekletmez
