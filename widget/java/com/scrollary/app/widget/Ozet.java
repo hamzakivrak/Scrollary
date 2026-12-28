@@ -38,6 +38,17 @@ final class Ozet {
         try { l = sec(metin(Net.text(h.adres, 2500000, 7000)), h.baslik); } catch (Exception e) { android.util.Log.w("PanelWidget", "özet " + e); }
         int uz = 0;
         for (String s : l) uz += s.length();
+        if (uz < 250) try {   // sayfasını kapatan siteler: Scrollary'nin de kullandığı okuyucu servis
+            StringBuilder b = new StringBuilder();
+            for (String p : Net.text("https://r.jina.ai/" + h.adres, 1500000, 12000).split("\n+")) {
+                p = p.replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)", " ").replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replaceAll("[*_`]{1,3}", "").trim();
+                if (p.length() > 70 && !p.matches("^(#|>|\\||Title:|URL Source:|Published Time:|Markdown Content:).*") && !COP.matcher(p).find()) b.append(p).append(' ');
+            }
+            List<String> y = sec(b.toString(), h.baslik);
+            int n = 0;
+            for (String s : y) n += s.length();
+            if (n > uz) { l = y; uz = n; }
+        } catch (Exception e) { android.util.Log.w("PanelWidget", "özet yedeği " + e); }
         if (uz < h.ozet.length() || uz < 120) { l = new ArrayList<>(); if (h.ozet.length() > 20) for (String s : CUMLE.split(h.ozet)) l.add(s); }
         if (!l.isEmpty() && Ceviri.acik(c, ulke)) {
             Ceviri.yap(c, ulke, l, 6000);

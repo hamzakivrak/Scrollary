@@ -22,13 +22,13 @@ if len(n)>int(sys.argv[2]):
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
 if [ "$2" = ozet ]; then
-  ac 330 167 45; dok m 0 2; cek 80_kompakt_bekle; sleep 11; cek 81_kompakt_ozet
+  ac 330 167 45; dok m 0 2; cek 80_kompakt_bekle; sleep 11; cek 81_kompakt_ozet; adb shell input swipe 540 1300 540 1150 300; sleep 2; cek 81b_kaydi
   dok l_yazi 0 3; cek 82_ana
   ac 328 440 5; dok l_yazi 1 13; cek 83_buyuk_ozet; dok "Sonraki" 0 13; cek 84_sonraki
   adb shell input swipe 540 1400 540 1000 300; sleep 2; cek 85_kaydi
-  dok oku_ev 0 3; dok ulke; dok Almanya 0 22; dok l_yazi 0 16; cek 86_almanya_ozet
-  ac 165 330 3; dok m 0 13; cek 87_dar
-  ac 328 440 4; dok l_yazi 0 4; dok "Scrollary'de" 0 25; cek 88_scrollary
+  dok oku_ev 0 3; dok ulke; dok Almanya 0 22; dok l_yazi 0 22; cek 86_almanya_ozet
+  dok oku_ev; ac 165 330 3; dok m 0 20; cek 87_dar
+  dok oku_ev; ac 328 440 4; dok l_yazi 1 14; cek 89_almanya2; dok "Scrollary'de" 0 25; cek 88_scrollary
   adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
   exit 0
 fi

@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Büyük boyuttaki kaydırılan haber listesi. */
 public class ListeServis extends RemoteViewsService {
-    @Override public RemoteViewsFactory onGetViewFactory(Intent i) { return i.getBooleanExtra("oku", false) ? new Metin(getApplicationContext(), i.getIntExtra("id", 0)) : new Liste(getApplicationContext(), i.getIntExtra("id", 0)); }
+    @Override public RemoteViewsFactory onGetViewFactory(Intent i) { return i.getBooleanExtra("oku", false) ? new Metin(getApplicationContext(), i.getIntExtra("id", 0), i.getBooleanExtra("alcak", false)) : new Liste(getApplicationContext(), i.getIntExtra("id", 0)); }
 
     private static final class Liste implements RemoteViewsFactory {
         private final Context c;
@@ -35,8 +35,9 @@ public class ListeServis extends RemoteViewsService {
         private final Context c;
         private final int id;
         private final List<String> s = new ArrayList<>();
+        private final boolean alcak;
         private boolean bekle;
-        Metin(Context c, int id) { this.c = c; this.id = id; }
+        Metin(Context c, int id, boolean alcak) { this.c = c; this.id = id; this.alcak = alcak; }
         @Override public void onCreate() { }
         @Override public void onDataSetChanged() {
             s.clear();
@@ -49,10 +50,11 @@ public class ListeServis extends RemoteViewsService {
             else if (h.gorOzet().length() > 20) s.add(h.gorOzet());
             if (bekle) s.add("Özet hazırlanıyor…");
             else if (s.size() == 1) s.add("Bu haberin özeti alınamadı. \"Scrollary'de oku\" düğmesiyle açabilirsin.");
+            if (alcak) s.add(Cizim.alt(h));   // üst satır olmadığı için kaynak metnin sonunda
         }
         @Override public void onDestroy() { }
         @Override public int getCount() { return s.size(); }
-        @Override public RemoteViews getViewAt(int i) { return i < s.size() ? Cizim.metinSatiri(c, s.get(i), i == 0, bekle && i == s.size() - 1) : null; }
+        @Override public RemoteViews getViewAt(int i) { return i < s.size() ? Cizim.metinSatiri(c, s.get(i), i == 0, (bekle || alcak) && i == s.size() - 1, alcak) : null; }
         @Override public RemoteViews getLoadingView() { return new RemoteViews(c.getPackageName(), R.layout.l_metin); }
         @Override public int getViewTypeCount() { return 1; }
         @Override public long getItemId(int i) { return i; }

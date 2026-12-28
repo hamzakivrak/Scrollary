@@ -63,7 +63,8 @@ public class PanelWidget extends AppWidgetProvider {
                 Ayar.yaz(a, "acik_" + id + ".json", h.json().toString());
                 ac(a, id, "haber", h.adres, 3 * BIR_DK);
                 Cizim.ciz(a, m, id);
-                if (Ozet.sakli(a, h.adres) == null) arkada(a, () -> { Ozet.hazirla(a, h, Ayar.ulke(a, id)); if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin); });
+                List<String> eski = Ozet.sakli(a, h.adres);
+                if (eski == null || eski.isEmpty()) arkada(a, () -> { Ozet.hazirla(a, h, Ayar.ulke(a, id)); if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin); });
                 break;
             }
             case "dil":   // pencere açık kalır: ardından ülke seçilir
