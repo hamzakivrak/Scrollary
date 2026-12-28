@@ -111,7 +111,7 @@ final class Akis {
             if (o.find()) ham = o.group(2);
             if (ham.length() > 2500) ham = ham.substring(0, 2500);
             String d = duz(ham);
-            h.ozet = d.length() > 300 ? d.substring(0, 300) + "…" : d;
+            h.ozet = d.length() > 700 ? d.substring(0, 700) + "…" : d;
             String f = "";
             Matcher md = MEDYA.matcher(x);
             while (md.find()) { String t = md.group(); if (t.contains("audio") || t.contains("video") || t.contains(".mp")) continue; f = md.group(1); break; }

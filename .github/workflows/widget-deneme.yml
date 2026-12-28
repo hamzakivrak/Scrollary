@@ -98,7 +98,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          script: timeout 600 bash widget/sinama/vitrin.sh sinama.apk ${{ contains(github.event.head_commit.message, '[haber]') && 'haber' || contains(github.event.head_commit.message, '[kaynak]') && 'kaynak' || contains(github.event.head_commit.message, '[guncelle]') && 'guncelle' || '' }}
+          script: timeout 600 bash widget/sinama/vitrin.sh sinama.apk ${{ contains(github.event.head_commit.message, '[haber]') && 'haber' || contains(github.event.head_commit.message, '[kaynak]') && 'kaynak' || contains(github.event.head_commit.message, '[guncelle]') && 'guncelle' || contains(github.event.head_commit.message, '[ozet]') && 'ozet' || '' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
       - name: Goruntuleri dala koy
         if: always()

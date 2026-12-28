@@ -1,1 +1,1 @@
-Mobil veride daha az veri harcar, gece yenilenmez. Bundan sonra güncellemeler buradan gelir.
+Habere dokununca özeti widget'ın üzerinde açılır. Ayarlardan doğrudan Scrollary'de açılmasını da seçebilirsin.

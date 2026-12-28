@@ -21,6 +21,17 @@ if len(n)>int(sys.argv[2]):
     print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
   if [ -s yer.txt ]; then adb shell input tap $(cat yer.txt); echo "dokunuldu $1 $(cat yer.txt)"; else echo "BULUNAMADI $1"; fi; sleep ${3:-3}; }
+if [ "$2" = ozet ]; then
+  ac 330 167 45; dok m 0 2; cek 80_kompakt_bekle; sleep 11; cek 81_kompakt_ozet
+  dok l_yazi 0 3; cek 82_ana
+  ac 328 440 5; dok l_yazi 1 13; cek 83_buyuk_ozet; dok "Sonraki" 0 13; cek 84_sonraki
+  adb shell input swipe 540 1400 540 1000 300; sleep 2; cek 85_kaydi
+  dok oku_ev 0 3; dok ulke; dok Almanya 0 22; dok l_yazi 0 16; cek 86_almanya_ozet
+  ac 165 330 3; dok m 0 13; cek 87_dar
+  ac 328 440 4; dok l_yazi 0 4; dok "Scrollary'de" 0 25; cek 88_scrollary
+  adb logcat -d | grep -E "AndroidRuntime: |FATAL|PanelWidget" | tail -60 > $O/kayit.txt
+  exit 0
+fi
 if [ "$2" = guncelle ]; then   # eski sürüm (kod 1) kurulu: güncelleme görünmeli, indirilip kurulmalı
   sur() { adb shell dumpsys package $P | grep -m1 versionCode; }
   ac 330 167 45; sur; cek 70_guncelleme_var

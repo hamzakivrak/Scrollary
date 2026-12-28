@@ -118,6 +118,8 @@ public class AyarEkrani extends Activity {
         f.setMinHeight(dp(48));
         f.setOnCheckedChangeListener((x, v) -> { Ayar.koy(this, "foto", v); haberDegisti |= v; ciz(); });
         k.addView(f, ust(dp(8)));
+        k.addView(yazi("Habere dokununca", 14, SOLUK, false), ust(dp(6)));
+        k.addView(secenek(new String[] { "Widget'ta özet", "Scrollary'de aç" }, Ayar.ozetle(this) ? 0 : 1, i -> Ayar.koy(this, "ozetle", i == 0)), ust(dp(8)));
         k.addView(yazi("Yabancı ülkelerin haberleri", 14, SOLUK, false), ust(dp(6)));
         k.addView(secenek(new String[] { "Türkçe", "Orijinal dilinde" }, "orijinal".equals(Ayar.al(this, "haberdili", "turkce")) ? 1 : 0, i -> {
             final android.content.Context a = getApplicationContext();

@@ -11,6 +11,8 @@ import android.os.Handler;
 import android.os.Looper;
 
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,6 +49,23 @@ public class PanelWidget extends AppWidgetProvider {
             case "yenile": arkada(a, () -> yenile(a, true, 8500)); break;
             case "bicim": Ayar.bicim(a, id, deger); Cizim.ciz(a, m, id); arkada(a, () -> { Veri.fotoCek(a, Ayar.ulke(a, id), deger); Cizim.ciz(a, m, id); }); break;
             case "ulkeler": case "sehirler": ac(a, id, ne, "", BIR_DK); Cizim.ciz(a, m, id); break;
+            case "haber": case "sonraki": {
+                Haber x = null;
+                try { if (ne.equals("haber")) x = Haber.oku(new JSONObject(deger)); } catch (Exception ignored) { }
+                if (ne.equals("sonraki")) {
+                    List<Haber> l = Veri.liste(a, Ayar.bicim(a, id), Ayar.ulke(a, id));
+                    int k = 0;
+                    for (int j = 0; j < l.size(); j++) if (l.get(j).adres.equals(deger)) k = (j + 1) % l.size();
+                    if (!l.isEmpty()) x = l.get(k);
+                }
+                if (x == null || x.adres.isEmpty()) { Ayar.kapat(a, id); Cizim.ciz(a, m, id); break; }
+                final Haber h = x;
+                Ayar.yaz(a, "acik_" + id + ".json", h.json().toString());
+                ac(a, id, "haber", h.adres, 3 * BIR_DK);
+                Cizim.ciz(a, m, id);
+                if (Ozet.sakli(a, h.adres) == null) arkada(a, () -> { Ozet.hazirla(a, h, Ayar.ulke(a, id)); if (Ayar.pencere(a, id).equals("haber") && Ayar.deger(a, id).equals(h.adres)) m.notifyAppWidgetViewDataChanged(id, com.scrollary.app.R.id.metin); });
+                break;
+            }
             case "dil":   // pencere açık kalır: ardından ülke seçilir
                 Ayar.koy(a, "haberdili", deger);
                 ac(a, id, "ulkeler", "", BIR_DK);

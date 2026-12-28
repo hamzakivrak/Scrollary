@@ -59,7 +59,7 @@ final class Cizim {
             int w = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = o.getInt(yatay ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
             if (w <= 0 || h <= 0) { w = 330; h = 170; }
             m.updateAppWidget(id, yap(c, id, w, h));
-            m.notifyAppWidgetViewDataChanged(id, R.id.liste);
+            m.notifyAppWidgetViewDataChanged(id, Ayar.pencere(c, id).equals("haber") ? R.id.metin : R.id.liste);
         } catch (Exception e) { android.util.Log.w("PanelWidget", "çizilemedi", e); }
     }
 
@@ -74,7 +74,48 @@ final class Cizim {
     private PendingIntent is(String ne, String deger) { return is(c, id, ne, deger); }
     private PendingIntent ekran(Intent i, String ad) { return PendingIntent.getActivity(c, 0, i.setData(Uri.parse("panel://" + id + "/ekran/" + ad)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE); }
     private PendingIntent haberAc(Haber x) { return ekran(new Intent(c, MainActivity.class).putExtra(Kopru.HABER, x.json().toString()), "haber/" + Uri.encode(x.adres)); }
+    private PendingIntent ozetAc(Haber x) {
+        Intent i = new Intent(c, PanelWidget.class).setAction(PanelWidget.DOKUN).setData(Uri.parse("panel://" + id + "/ozet/" + Uri.encode(x.adres))).addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra("id", id).putExtra("ne", "haber").putExtra("deger", x.json().toString());
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+    /** Listedeki dokunuş: satır ne yapılacağını kendisi ekler, hedef hep bu widget'tır. */
+    private static PendingIntent yayinSablon(Context c, int id) {
+        Intent i = new Intent(c, PanelWidget.class).setAction(PanelWidget.DOKUN).setData(Uri.parse("panel://" + id + "/satir")).addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra("id", id);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+    }
+    static Haber acikHaber(Context c, int id) {
+        JSONObject o = Ayar.json(c, "acik_" + id + ".json");
+        return o.optString("u").isEmpty() ? null : Haber.oku(o);
+    }
+    /** Haber özeti: üstte kaynak ve ev düğmesi, ortada kaydırılan metin, altta düğmeler. */
+    private void oku(RemoteViews r) {
+        Haber x = acikHaber(c, id);
+        RemoteViews u = p(R.layout.p_oku);
+        u.setTextViewText(R.id.oku_kaynak, alt(x));
+        u.setOnClickPendingIntent(R.id.oku_ev, is("ana", ""));
+        r.addView(R.id.ust, u);
+        Intent i = new Intent(c, ListeServis.class).putExtra("id", id).putExtra("oku", true);
+        i.setData(Uri.parse("panel://" + id + "/oku"));
+        r.setRemoteAdapter(R.id.metin, i);
+        r.setPendingIntentTemplate(R.id.metin, yayinSablon(c, id));
+        RemoteViews s = p(R.layout.p_aralik);
+        s.removeAllViews(R.id.sira);
+        s.addView(R.id.sira, dugme(w < 230 ? "Oku" : "Scrollary'de oku", true, haberAc(x)));
+        s.addView(R.id.sira, dugme(w < 230 ? "Sonra" : "Sonraki haber", false, is("sonraki", x.adres)));
+        r.addView(R.id.alt, s);
+    }
+    static RemoteViews metinSatiri(Context c, CharSequence s, boolean baslik, boolean soluk) {
+        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.l_metin);
+        SpannableStringBuilder b = new SpannableStringBuilder(s);
+        if (baslik) b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        r.setTextViewText(R.id.l_yazi, b);
+        r.setTextColor(R.id.l_yazi, soluk ? 0xB3FFFFFF : baslik ? Ayar.renkOf(c, Ayar.renk(c))[1] : BEYAZ);
+        r.setTextViewTextSize(R.id.l_yazi, TypedValue.COMPLEX_UNIT_SP, new float[] { 12.5f, 14, 16 }[Ayar.yazi(c)] + (baslik ? 1.5f : 0));
+        r.setOnClickFillInIntent(R.id.l, new Intent().putExtra("ne", "ana").putExtra("deger", ""));   // metne dokunmak ana görünüme döner
+        return r;
+    }
     static PendingIntent haberSablon(Context c, int id) {
+        if (Ayar.ozetle(c)) return yayinSablon(c, id);
         return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).setData(Uri.parse("panel://" + id + "/liste")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));   // listedeki satır kendi haberini ekler; hedef ekran sabittir
     }
@@ -91,7 +132,12 @@ final class Cizim {
         r.removeAllViews(R.id.dolgu);
         boolean liste = false;
         String pen = Ayar.pencere(c, id);
-        if (w < 230) dar(r, pen);
+        r.removeAllViews(R.id.alt);
+        boolean oku = pen.equals("haber") && acikHaber(c, id) != null;
+        r.setViewVisibility(R.id.metin, oku ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.liste, oku ? View.GONE : View.VISIBLE);
+        if (oku) { oku(r); liste = true; }
+        else if (w < 230) dar(r, pen);
         else if (!pen.isEmpty()) pencere(r, pen);
         else {
             boolean buyuk = h >= 225;
@@ -247,7 +293,7 @@ final class Cizim {
                 m.setViewVisibility(R.id.m_ozet, ozet && x.gorOzet().length() > 20 ? View.VISIBLE : View.GONE);
                 if (ozet) m.setTextViewText(R.id.m_ozet, x.gorOzet());
             }
-            m.setOnClickPendingIntent(R.id.m, haberAc(x));
+            m.setOnClickPendingIntent(R.id.m, Ayar.ozetle(c) ? ozetAc(x) : haberAc(x));
             r.addView(R.id.cevir, m);
         }
     }
@@ -268,7 +314,7 @@ final class Cizim {
         Bitmap f = Ayar.foto(c) ? Veri.foto(c, x.foto) : null;
         r.setViewVisibility(R.id.l_foto, f == null ? View.GONE : View.VISIBLE);
         if (f != null) r.setImageViewBitmap(R.id.l_foto, Bitmap.createScaledBitmap(f, 112, 112, true));
-        r.setOnClickFillInIntent(R.id.l, new Intent().putExtra(Kopru.HABER, x.json().toString()));
+        r.setOnClickFillInIntent(R.id.l, Ayar.ozetle(c) ? new Intent().putExtra("ne", "haber").putExtra("deger", x.json().toString()) : new Intent().putExtra(Kopru.HABER, x.json().toString()));
         return r;
     }
     private void listeKur(RemoteViews r) {
